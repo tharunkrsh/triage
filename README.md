@@ -27,6 +27,8 @@ There is no proxy, SDK wrapper or hosted service: no third-party server ever tou
 *Excerpt of the HTML report for synthetic data: long findings tables are shortened and the
 spend concentration section is omitted.*
 
+<!-- Demo video: add the Loom link here once it is recorded. -->
+
 Try it from a clone (offline, no API key):
 
 ```bash
@@ -275,6 +277,14 @@ Design choices:
 
 Out of scope for v1: live proxying, multi-turn or agentic replay, third-party observability
 adapters and a hosted UI. See [`SPEC.md`](SPEC.md) and [`ARCHITECTURE.md`](ARCHITECTURE.md).
+
+## Help reading the results
+
+If you'd like a second opinion on an audit report or help putting together a replay set,
+[open an issue](https://github.com/tharunkrsh/triage/issues). Share the Markdown report rather
+than your logs. It contains token counts, costs and system-prompt hashes, never prompt text,
+but it can list request IDs and API key, workspace and feature names, so redact any you'd
+rather keep private.
 
 ## Development
 
