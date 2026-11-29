@@ -151,6 +151,34 @@ uv run triage audit logs/ --aliases names.yaml --alias apikey_01t7PXEC2BQaWhxdwL
 
 IDs given the same name are combined into one row.
 
+### Audit a time window (`--since` / `--until`)
+
+Audit last week, or only the traffic after a deploy, without editing the logs. Run the same
+window before and after a fix to check that it actually stopped the bleed:
+
+```bash
+uv run triage audit logs/ --since 7d -o reports/                          # the last 7 days
+uv run triage audit logs/ --since 2026-11-20 --until 2026-11-27 -o reports/
+uv run triage audit logs/ --since 2026-11-24T14:30Z -o reports/after-deploy/
+uv run triage ingest logs/ --since 24h                                     # preview the window
+```
+
+- Each bound is an ISO date (`2026-11-20`, which means midnight UTC), an ISO datetime
+  (no offset means UTC, and an offset is converted to UTC) or a relative value
+  `<n>m`, `<n>h`, `<n>d` or `<n>w`, meaning that long before now. Everything is UTC.
+- The window is **half-open**: a row at exactly `--since` is in and a row at exactly
+  `--until` is out, so back-to-back windows never count a request twice.
+- Console usage exports are time buckets. A bucket is kept **whole** when any part of it
+  overlaps the window; it is never prorated, so a daily bucket that straddles a bound counts
+  in full.
+- Rows without a timestamp are excluded whenever a bound is set. The count is printed as a
+  warning and noted in the report.
+- Rows are dropped before the detectors run, so findings such as uncached repeats only see
+  requests inside the window.
+
+The reports show `Window: … (UTC)` in their header, and `triage-audit.json` records
+`window`, `excluded_untimed` and `excluded_outside`. Without the flags, nothing changes.
+
 `triage ingest <path>` previews how a file, folder or glob will be parsed. `--format` overrides auto-detection
 (`console-csv`, `console-json`, `jsonl`, `claude-code`) and `--strict` fails on the first
 invalid row.
@@ -348,6 +376,7 @@ from the pass rate. Reports also show how often the deterministic checks and the
 | `ingest/` | Console CSV/JSON, JSONL and Claude Code adapters; file, folder and glob inputs |
 | `pricing.py` | Loads `pricing.yaml` and computes per-request cost |
 | `audit/` | Bleed detection in DuckDB SQL |
+| `timefilter.py` | `--since`/`--until` parsing and the time-window filter (applied in DuckDB) |
 | `simulate/` | Cost estimate, batch submission, graders, statistics, summaries |
 | `report/` | Report rendering and templates |
 

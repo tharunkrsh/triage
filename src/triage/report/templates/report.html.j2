@@ -126,6 +126,9 @@ svg .mark:hover { opacity: 0.8; }
 <header class="top">
 <div>
 <h1>Where does your Claude API spend go?</h1>
+{% if r.window %}
+<p class="meta">Window: {{ r.window | window }}{% if r.excluded_untimed %} · {{ r.excluded_untimed | tokens }} row{{ "s" if r.excluded_untimed != 1 }} without a timestamp excluded{% endif %}</p>
+{% endif %}
 </div>
 <svg class="logo" viewBox="4 2 186 58" role="img" aria-label="triage">
   <path class="lg-line" d="M8 6 H23 V22 H41 V38 H56"/>

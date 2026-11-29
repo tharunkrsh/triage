@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from triage.models import Seen  # defined there so triage.db can build it; re-exported here
 from triage.simulate.models import USD, WilsonInterval
+from triage.timefilter import TimeWindow
 
 
 class _Result(BaseModel):
@@ -204,6 +205,9 @@ class AuditResult(_Result):
     spend_over_time: list[TimeBucket] = Field(default_factory=list)
     untimed_spend: Decimal = Decimal(0)  # spend on rows without a timestamp
     simulation_source: str | None = None  # the simulate JSON behind any switch evidence
+    window: TimeWindow | None = None  # --since/--until; None audits every row
+    excluded_untimed: int = 0  # rows dropped by `window` for having no timestamp
+    excluded_outside: int = 0  # timed rows dropped by `window`
 
     @property
     def finding_count(self) -> int:

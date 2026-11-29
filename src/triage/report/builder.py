@@ -21,6 +21,7 @@ from triage.simulate.models import (
     SimulationResult,
     WilsonInterval,
 )
+from triage.timefilter import TimeWindow
 
 TEMPLATES = Path(__file__).parent / "templates"
 _CENT = Decimal("0.01")
@@ -45,6 +46,13 @@ VERDICT_LABELS = {
 
 def when(value: datetime | None) -> str:
     return "" if value is None else f"{value.day} {value:%b %Y %H:%M} UTC"
+
+
+def window_text(window: TimeWindow) -> str:
+    """'2026-11-20 00:00 to 2026-11-27 00:00 (UTC)'; an open bound reads earliest/latest."""
+    since = "earliest" if window.since is None else f"{window.since:%Y-%m-%d %H:%M}"
+    until = "latest" if window.until is None else f"{window.until:%Y-%m-%d %H:%M}"
+    return f"{since} to {until} (UTC)"
 
 
 def span(seen: Seen) -> str:
@@ -138,6 +146,7 @@ def _environment(*, html: bool) -> Environment:
     env.filters.update(usd=usd, tokens=tokens, pct=pct, ratio=ratio, md=md_cell)
     env.filters.update(ci=ci, usd_fine=usd_fine, md_text=md_text, quality=quality)
     env.filters.update(short=short_id, short_list=short_list, span=span, when=when)
+    env.filters.update(window=window_text)
     env.filters.update(family=audit_charts.family_name, model_family=model_family)
     env.globals["detector_label"] = DETECTOR_LABELS.get
     env.globals["verdict_label"] = VERDICT_LABELS.get

@@ -93,9 +93,12 @@ class UsageDb:
         """Create `table` from one value list per `columns` entry, in order."""
         self._con.execute(load_sql(table, columns), list(values))
 
-    def execute(self, sql: str) -> None:
-        """Run a statement that returns nothing, such as CREATE TABLE."""
-        self._con.execute(sql)
+    def execute(self, sql: str, **params: Any) -> None:
+        """Run a statement whose result is unused, such as CREATE TABLE or DELETE."""
+        if params:
+            self._con.execute(sql, params)
+        else:
+            self._con.execute(sql)
 
     def executemany(self, sql: str, params: Sequence[Sequence[Any]]) -> None:
         """Run one positional-parameter statement per entry of `params`."""

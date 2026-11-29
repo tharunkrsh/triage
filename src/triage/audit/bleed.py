@@ -18,6 +18,7 @@ from triage.db import UsageDb
 from triage.models import UsageRecord
 from triage.pricing import PricingTable, model_family
 from triage.pricing_cache import RowCost
+from triage.timefilter import TimeWindow, WindowCounts, filter_usage
 
 PRIORITY_TIER = "priority"
 
@@ -35,6 +36,7 @@ USAGE_COLUMNS: dict[str, str] = {
     "prompt_hash": "VARCHAR",
     "prompt_label": "VARCHAR",  # prompt_hash after aliasing
     "ts": "DOUBLE",  # epoch seconds
+    "ts_end": "DOUBLE",  # period_end as epoch seconds (aggregated buckets), else NULL
     "aggregated": "BOOLEAN",
     "priority": "BOOLEAN",
     "input_tokens": "BIGINT",
@@ -85,6 +87,7 @@ def _columns(
         "prompt_hash": prompt_hashes,
         "prompt_label": alias(prompt_hashes),
         "ts": [r.timestamp.timestamp() if r.timestamp else None for r in records],
+        "ts_end": [r.period_end.timestamp() if r.period_end else None for r in records],
         "aggregated": [r.request_count != 1 for r in records],  # UsageRecord.is_aggregated
         "priority": [r.service_tier == PRIORITY_TIER for r in records],
         "input_tokens": [r.input_tokens for r in records],
@@ -126,17 +129,21 @@ def run_audit(
     records: Sequence[UsageRecord],
     table: PricingTable,
     aliases: Mapping[str, str] | None = None,
+    *,
+    window: TimeWindow | None = None,
 ) -> AuditResult:
     """Price `records` and run every bleed detector. Raises ValueError without thresholds.
 
     `aliases` maps API key, workspace and system-prompt IDs to readable names; IDs sharing
-    a name are grouped together.
+    a name are grouped together. `window` drops rows outside it (see `triage.timefilter`)
+    before any detector runs.
     """
     thresholds = table.config.audit
     if thresholds is None:
         raise ValueError("pricing.yaml has no `audit:` section with bleed-detector thresholds")
 
     with _load(records, table, aliases or {}) as db:
+        dropped = WindowCounts(0, 0) if window is None else filter_usage(db, window)
         totals = spend.summarize(db)
         uncached = caching.find(db, thresholds, table.config.cache_multipliers.write_5m)
         cliffs = cliff.find(db, table.cliff_rate_multipliers())
@@ -162,4 +169,7 @@ def run_audit(
         time_unit=totals.time_unit,
         spend_over_time=totals.spend_over_time,
         untimed_spend=totals.untimed_spend,
+        window=window,
+        excluded_untimed=dropped.untimed,
+        excluded_outside=dropped.outside,
     )

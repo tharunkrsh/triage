@@ -1,5 +1,12 @@
 # Where does your Claude API spend go?
 
+{% if r.window %}
+Window: {{ r.window | window | md }}
+{% if r.excluded_untimed %}
+_{{ r.excluded_untimed | tokens }} row{{ "s" if r.excluded_untimed != 1 }} without a timestamp {{ "were" if r.excluded_untimed != 1 else "was" }} excluded._
+{% endif %}
+
+{% endif %}
 ## Summary
 
 | Metric | Value |

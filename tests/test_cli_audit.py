@@ -1,5 +1,6 @@
 """Milestone 3 `triage audit <file>` command."""
 
+import re
 from decimal import Decimal
 
 import pytest
@@ -216,3 +217,83 @@ def test_with_simulation_missing_file(tmp_path):
     )
     assert result.exit_code == 1
     assert "no triage simulate JSON" in result.output
+
+
+# ================================================================ --since/--until
+
+
+def test_audit_since_long_ago_keeps_everything(tmp_path):
+    bleed = str(AUDIT_FIXTURES / "bleed.jsonl")
+    result = audit(bleed, "--output-dir", str(tmp_path), "--since", "2000-01-01")
+    assert result.exit_code == 0, result.output
+    saved = load_audit(tmp_path)
+    assert usd(saved.total_spend) == "$1.75"
+    assert saved.window is not None and saved.window.until is None
+    md = (tmp_path / MD).read_text(encoding="utf-8")
+    assert "Window: 2000-01-01 00:00 to latest (UTC)" in md
+    assert "Window: 2000-01-01 00:00 to latest (UTC)" in (tmp_path / HTML).read_text("utf-8")
+
+
+def test_audit_without_window_has_no_window_line(tmp_path):
+    result = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "--output-dir", str(tmp_path))
+    assert result.exit_code == 0, result.output
+    assert "Window:" not in (tmp_path / MD).read_text(encoding="utf-8")
+    assert "Window:" not in (tmp_path / HTML).read_text(encoding="utf-8")
+    assert load_audit(tmp_path).window is None
+
+
+def test_audit_future_since_gives_empty_report(tmp_path):
+    bleed = str(AUDIT_FIXTURES / "bleed.jsonl")
+    result = audit(bleed, "--output-dir", str(tmp_path), "--since", "2999-01-01")
+    assert result.exit_code == 0, result.output
+    md = (tmp_path / MD).read_text(encoding="utf-8")
+    assert "$0.00" in md and "No bleed findings" in md
+    assert load_audit(tmp_path).rows == 0
+
+
+def test_audit_window_warns_about_untimed_rows(tmp_path):
+    log = tmp_path / "log.jsonl"
+    log.write_text(
+        '{"model": "test-flat", "input_tokens": 10, "timestamp": "2026-11-20T00:00:00Z"}\n'
+        '{"model": "test-flat", "input_tokens": 10}\n',
+        encoding="utf-8",
+    )
+    result = audit(str(log), "--output-dir", str(tmp_path), "--until", "2027-01-01")
+    assert result.exit_code == 0, result.output
+    assert "1 row without a timestamp excluded" in result.output
+    assert "1 row without a timestamp was excluded" in (tmp_path / MD).read_text("utf-8")
+    assert load_audit(tmp_path).excluded_untimed == 1
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--since", "last tuesday"], "cannot read time"),
+        (["--until", "7y"], "cannot read time"),
+        (["--since", "2026-11-20", "--until", "2026-11-20"], "must be before"),
+    ],
+)
+def test_audit_bad_window_fails_cleanly(tmp_path, args, message):
+    result = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "--output-dir", str(tmp_path), *args)
+    assert result.exit_code == 1
+    assert message in result.output
+    assert "Traceback" not in result.output
+    assert not (tmp_path / MD).exists()
+
+
+def test_ingest_window_filters_preview_counts():
+    bleed = str(AUDIT_FIXTURES / "bleed.jsonl")
+    everything = runner.invoke(app, ["ingest", bleed, "--since", "2000-01-01"])
+    assert everything.exit_code == 0, everything.output
+    assert "Window" in everything.output
+    nothing = runner.invoke(app, ["ingest", bleed, "--since", "2999-01-01"])
+    assert nothing.exit_code == 0, nothing.output
+    empty_rows = re.compile(r"Rows\W+0\W*$", re.MULTILINE)
+    assert empty_rows.search(nothing.output)
+    assert not empty_rows.search(everything.output)
+
+
+def test_ingest_bad_window_fails_cleanly():
+    result = runner.invoke(app, ["ingest", str(AUDIT_FIXTURES / "bleed.jsonl"), "--since", "x"])
+    assert result.exit_code == 1
+    assert "cannot read time" in result.output
