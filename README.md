@@ -24,8 +24,8 @@ There is no proxy, SDK wrapper or hosted service: no third-party server ever tou
 
 ![triage audit HTML report](docs/audit-report.png)
 
-*Excerpt of the HTML report for synthetic data: long findings tables are shortened and the
-spend concentration section is omitted.*
+*The full HTML report for synthetic data, with readable names from
+[`examples/sample-names.yaml`](examples/sample-names.yaml).*
 
 <!-- Demo video: add the Loom link here once it is recorded. -->
 
@@ -81,9 +81,34 @@ Wrote reports/triage-audit.md
 Wrote reports/triage-audit.html
 ```
 
-The reports break spend down by model, feature, API key and workspace, and list the largest
-savings opportunities. Estimated savings cover uncached repeats and cliff crossings;
-`max_tokens` findings are reported without a dollar figure.
+The reports open with the top actions ranked by estimated savings. Each finding is grouped
+into a pattern (a prompt, or a feature and model) with when it happened, and the individual
+requests sit in a collapsed list below it. Spend is broken down by model family (pie chart),
+model, feature, API key and workspace, plus a chart of spend over time. Estimated savings
+cover uncached repeats and cliff crossings. `max_tokens` findings have no dollar figure; each
+setting comes with a suggested value: the largest output seen with it × `max_tokens_headroom`
+from `pricing.yaml`.
+
+### Name keys, workspaces and prompts
+
+Reports shorten opaque IDs (`apikey_…N9DY`, `prompt cf1c8807`). To show readable names, pass
+a YAML file, individual flags, or both (flags win):
+
+```yaml
+# names.yaml
+api_keys:
+  apikey_01sKmKEzqRafckBT8bFiN9DY: Prod backend
+workspaces:
+  wrkspc_01c6rsgA7KZm69wLcTSzrNa4: Legal team
+system_prompts:
+  "sha256:cf1c8807198c7d0945fce87f9d170efcaa245d0716aded744085ac7f88a5f43b": code-review prompt v3
+```
+
+```bash
+uv run triage audit logs/ --aliases names.yaml --alias apikey_01t7PXEC2BQaWhxdwLPv9AQk="Ops jobs"
+```
+
+IDs given the same name are combined into one row.
 
 `triage ingest <path>` previews how a file, folder or glob will be parsed. `--format` overrides auto-detection
 (`console-csv`, `console-json`, `jsonl`, `claude-code`) and `--strict` fails on the first

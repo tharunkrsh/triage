@@ -127,7 +127,7 @@ def test_markdown_contents(bleed_result):
     assert "req_bloated" in md
     assert "$0.96" in md  # total estimated savings
     # Concentration + offenders.
-    assert "Top" in md and "offenders" in md.lower()
+    assert "## Top actions" in md
     assert "key_a" in md and "ws_2" in md and "summarise" in md
     assert assert_valid_markdown_tables(md) >= 2
 

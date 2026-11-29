@@ -6,19 +6,20 @@ SQL in `sql.py`. Thresholds come from the `audit:` section of pricing.yaml.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
 import duckdb
 
-from triage.audit import sql
+from triage.audit import insights, sql
+from triage.audit.insights_sql import FAMILY, UNTIMED_SPEND
 from triage.audit.models import (
     AuditResult,
     BloatedMaxTokens,
     CliffFinding,
     Concentration,
-    Offender,
     PriorityUsage,
     SpendShare,
     UncachedRepeat,
@@ -28,12 +29,13 @@ from triage.pricing import PricingTable
 
 PRIORITY_TIER = "priority"
 UNKNOWN_KEY = "(unknown)"
-# Concentration field -> `usage` column (fixed whitelist interpolated into SQL).
+# Concentration field -> `usage` column or expression (fixed whitelist interpolated into SQL).
 _DIMENSIONS = {
+    "by_family": FAMILY,
     "by_model": "model",
     "by_feature": "feature",
-    "by_api_key": "api_key_id",
-    "by_workspace": "workspace_id",
+    "by_api_key": "api_key",
+    "by_workspace": "workspace",
 }
 
 
@@ -42,7 +44,12 @@ def _usd(value: float | None) -> Decimal:
     return Decimal(f"{value or 0:.12f}")
 
 
-def _columns(records: Sequence[UsageRecord], table: PricingTable) -> list[list[Any]]:
+def _columns(
+    records: Sequence[UsageRecord], table: PricingTable, aliases: Mapping[str, str]
+) -> list[list[Any]]:
+    def alias(value: str | None) -> str | None:
+        return None if value is None else aliases.get(value, value)
+
     cols: dict[str, list[Any]] = {name: [] for name in sql.USAGE_COLUMNS}
     for idx, r in enumerate(records):
         rates = table.effective_rates(r)
@@ -55,7 +62,10 @@ def _columns(records: Sequence[UsageRecord], table: PricingTable) -> list[list[A
             "feature": r.feature,
             "api_key_id": r.api_key_id,
             "workspace_id": r.workspace_id,
+            "api_key": alias(r.api_key_id),
+            "workspace": alias(r.workspace_id),
             "prompt_hash": r.system_prompt_hash,
+            "prompt_label": alias(r.system_prompt_hash),
             "ts": r.timestamp.timestamp() if r.timestamp else None,
             "aggregated": r.is_aggregated,
             "priority": r.service_tier == PRIORITY_TIER,
@@ -75,9 +85,11 @@ def _columns(records: Sequence[UsageRecord], table: PricingTable) -> list[list[A
     return list(cols.values())
 
 
-def _connect(records: Sequence[UsageRecord], table: PricingTable) -> duckdb.DuckDBPyConnection:
+def _connect(
+    records: Sequence[UsageRecord], table: PricingTable, aliases: Mapping[str, str]
+) -> duckdb.DuckDBPyConnection:
     con = duckdb.connect(":memory:")
-    con.execute(sql.load_sql("usage", sql.USAGE_COLUMNS), _columns(records, table))
+    con.execute(sql.load_sql("usage", sql.USAGE_COLUMNS), _columns(records, table, aliases))
     cliffs = table.cliff_thresholds()
     con.execute(sql.load_sql("cliffs", sql.CLIFF_COLUMNS), [list(cliffs), list(cliffs.values())])
     return con
@@ -97,10 +109,15 @@ def _uncached(con, thresholds: AuditThresholds, table: PricingTable) -> list[Unc
         min_repeats=thresholds.uncached_min_repeats,
         ttl=thresholds.cache_5m_ttl_seconds,
         write_mult=float(table.config.cache_multipliers.write_5m),
+        unknown=UNKNOWN_KEY,
     )
     return [
         UncachedRepeat(
             system_prompt_hash=r["prompt_hash"],
+            label=r["label"],
+            features=r["features"],
+            api_keys=r["api_keys"],
+            seen=insights.seen(r),
             model=r["model"],
             requests=r["requests"],
             cacheable_tokens=r["cacheable_tokens"],
@@ -118,6 +135,8 @@ def _cliff(con, table: PricingTable) -> list[CliffFinding]:
         CliffFinding(
             request_id=r["request_id"],
             model=r["model"],
+            feature=r["feature"],
+            timestamp=insights.to_datetime(r["ts"]),
             prompt_tokens=r["prompt_tokens"],
             threshold=r["threshold"],
             excess_tokens=r["excess_tokens"],
@@ -132,7 +151,12 @@ def _cliff(con, table: PricingTable) -> list[CliffFinding]:
 
 def _bloated(con, thresholds: AuditThresholds) -> list[BloatedMaxTokens]:
     rows = _query(con, sql.BLOATED_MAX_TOKENS, ratio=float(thresholds.bloated_max_tokens_ratio))
-    return [BloatedMaxTokens(**r) for r in rows]
+    return [
+        BloatedMaxTokens(
+            **{k: v for k, v in r.items() if k != "ts"}, timestamp=insights.to_datetime(r["ts"])
+        )
+        for r in rows
+    ]
 
 
 def _concentration(con) -> Concentration:
@@ -146,47 +170,33 @@ def _concentration(con) -> Concentration:
     return Concentration(**shares)
 
 
-def _offenders(
-    uncached: list[UncachedRepeat], cliff: list[CliffFinding], top_n: int
-) -> list[Offender]:
-    candidates = [
-        Offender(
-            detector="uncached_repeat",
-            label=f.system_prompt_hash,
-            model=f.model,
-            estimated_savings=f.estimated_savings,
-        )
-        for f in uncached
-    ] + [
-        Offender(
-            detector="haiku_cliff",
-            label=f.request_id or UNKNOWN_KEY,
-            model=f.model,
-            estimated_savings=f.estimated_savings,
-        )
-        for f in cliff
-    ]
-    ranked = sorted(
-        (o for o in candidates if o.estimated_savings > 0),
-        key=lambda o: o.estimated_savings,
-        reverse=True,
-    )
-    return ranked[:top_n]
+def run_audit(
+    records: Sequence[UsageRecord],
+    table: PricingTable,
+    aliases: Mapping[str, str] | None = None,
+) -> AuditResult:
+    """Price `records` and run every bleed detector. Raises ValueError without thresholds.
 
-
-def run_audit(records: Sequence[UsageRecord], table: PricingTable) -> AuditResult:
-    """Price `records` and run every bleed detector. Raises ValueError without thresholds."""
+    `aliases` maps API key, workspace and system-prompt IDs to readable names; IDs sharing
+    a name are grouped together.
+    """
     thresholds = table.config.audit
     if thresholds is None:
         raise ValueError("pricing.yaml has no `audit:` section with bleed-detector thresholds")
 
-    con = _connect(records, table)
+    con = _connect(records, table, aliases or {})
+    query = partial(_query, con)
     try:
-        (totals,) = _query(con, sql.TOTALS)
+        (totals,) = query(sql.TOTALS)
         uncached = _uncached(con, thresholds, table)
         cliff = _cliff(con, table)
         bloated = _bloated(con, thresholds)
         concentration = _concentration(con)
+        cliff_groups = insights.cliff_groups(query, _usd, UNKNOWN_KEY)
+        max_tokens_groups = insights.max_tokens_groups(query, thresholds, UNKNOWN_KEY)
+        unit = insights.time_unit(con)
+        over_time = insights.spend_over_time(query, _usd, unit)
+        (untimed,) = query(UNTIMED_SPEND)
     finally:
         con.close()
 
@@ -205,6 +215,11 @@ def run_audit(records: Sequence[UsageRecord], table: PricingTable) -> AuditResul
         uncached_repeats=uncached,
         haiku_cliff=cliff,
         bloated_max_tokens=bloated,
+        cliff_groups=cliff_groups,
+        max_tokens_groups=max_tokens_groups,
         concentration=concentration,
-        top_offenders=_offenders(uncached, cliff, thresholds.top_n),
+        top_actions=insights.actions(uncached, cliff_groups, thresholds.top_n),
+        time_unit=unit,
+        spend_over_time=over_time,
+        untimed_spend=_usd(untimed["spend"]),
     )

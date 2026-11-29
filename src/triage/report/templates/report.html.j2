@@ -8,11 +8,17 @@
 :root {
   --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d1d9e0;
   --panel: #f6f8fa; --accent: #0969da; --good: #1a7f37; --warn: #9a6700;
+  --series-0: #8c8c8c; --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
+  --series-8: #ec4647;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
     --panel: #151b23; --accent: #4493f8; --good: #3fb950; --warn: #d29922;
+    --series-0: #6e6e6e; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
+    --series-8: #eb6263;
   }
 }
 * { box-sizing: border-box; }
@@ -24,7 +30,8 @@ main { max-width: 1080px; margin: 0 auto; }
 h1 { font-size: 1.6rem; margin: 0 0 4px; }
 h2 { font-size: 1.25rem; margin: 32px 0 8px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
 h3 { font-size: 1.05rem; margin: 20px 0 6px; }
-.meta, .note { color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
+.meta, .note, .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
+.sub { display: block; font-size: 0.8rem; margin: 0; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .tile { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
 .tile .label { color: var(--muted); font-size: 0.85rem; }
@@ -37,14 +44,40 @@ table { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 0
 th, td { border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
 th { background: var(--panel); font-weight: 600; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.when { white-space: nowrap; }
 code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.85em; word-break: break-all; }
+details { margin: 0 0 16px; }
+summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
+.charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 16px 24px; align-items: start; }
+@media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+.card h3 { margin: 0 0 8px; font-size: 0.95rem; }
+svg { display: block; width: 100%; height: auto; }
+svg.pie { max-width: 220px; margin: 0 auto 8px; }
+svg text { fill: var(--fg); font-size: 12px; }
+svg text.tick { fill: var(--muted); font-size: 11px; }
+svg text.slice-label { font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid { stroke: var(--border); stroke-opacity: 0.7; }
+svg .axis { stroke: var(--muted); stroke-opacity: 0.6; }
+svg .hit { fill: transparent; }
+svg .hit:hover { fill: var(--border); fill-opacity: 0.35; }
+svg .mark:hover { opacity: 0.8; }
+.slice { stroke: var(--panel); stroke-width: 2; }
+{% for n in range(9) %}
+.s{{ n }} { fill: var(--series-{{ n }}); background: var(--series-{{ n }}); }
+{% endfor %}
+.legend { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend .chip { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.legend .val { color: var(--muted); font-variant-numeric: tabular-nums; }
+.legend.stacked { flex-direction: column; }
 </style>
 </head>
 <body>
 <main>
 <h1>triage audit report</h1>
-<p class="meta">{% if source %}Source: <code>{{ source }}</code> · {% endif %}Generated {{ generated }}</p>
+<p class="meta">{% if source %}Source: <code>{{ source }}</code> · {% endif %}Generated {{ generated }} · times in UTC</p>
 
 <h2>Summary</h2>
 <div class="tiles">
@@ -53,6 +86,21 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
   <div class="tile"><div class="label">Usage rows</div><div class="value">{{ r.rows | tokens }}</div></div>
   <div class="tile"><div class="label">Bleed findings</div><div class="value">{{ r.finding_count | tokens }}</div></div>
 </div>
+
+<h2>Top actions</h2>
+{% if r.top_actions %}
+<p class="note">The fixes with the largest estimated savings, largest first.</p>
+<div class="scroll"><table>
+<thead><tr><th class="num">#</th><th>What to do</th><th>Model</th><th class="num">Requests</th><th class="num">Est. savings</th></tr></thead>
+<tbody>
+{% for a in r.top_actions %}
+<tr><td class="num">{{ loop.index }}</td><td><strong>{{ a.subject | short }}</strong>: {{ a.detail }}<span class="sub">{{ detector_label(a.detector) }}</span></td><td>{{ a.model }}</td><td class="num">{{ a.requests | tokens }}</td><td class="num">{{ a.estimated_savings | usd }}</td></tr>
+{% endfor %}
+</tbody>
+</table></div>
+{% else %}
+<p class="note">No fixes with estimated savings.</p>
+{% endif %}
 
 <h2>Priority Tier</h2>
 {% if r.priority.rows %}
@@ -71,66 +119,145 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 {% endif %}
 {% if r.uncached_repeats %}
 <h3>Uncached repeated prompts</h3>
-<p class="note">Identical system prompts sent without prompt caching. Savings assume a 5-minute cache write on the first request (and after each TTL lapse) and cache reads for the rest.</p>
+<p class="note">The same system prompt sent repeatedly without prompt caching. Savings assume a 5-minute cache write on the first request (and after each TTL lapse) and cache reads for the rest.</p>
 <div class="scroll"><table>
-<thead><tr><th>System prompt hash</th><th>Model</th><th class="num">Requests</th><th class="num">Cacheable tokens</th><th class="num">Current</th><th class="num">With caching</th><th class="num">Est. savings</th></tr></thead>
+<thead><tr><th>System prompt</th><th>Used by</th><th>Model</th><th class="num">Requests</th><th>When</th><th class="num">Current</th><th class="num">With caching</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for f in r.uncached_repeats %}
-<tr><td><code>{{ f.system_prompt_hash }}</code></td><td>{{ f.model }}</td><td class="num">{{ f.requests | tokens }}</td><td class="num">{{ f.cacheable_tokens | tokens }}</td><td class="num">{{ f.current_cost | usd }}</td><td class="num">{{ f.cached_cost | usd }}</td><td class="num">{{ f.estimated_savings | usd }}</td></tr>
+<tr><td>{{ f.label | short }}</td><td>{{ f.features | join(", ") }}<span class="sub">{{ f.api_keys | short_list }}</span></td><td>{{ f.model }}</td><td class="num">{{ f.requests | tokens }}</td><td class="when">{{ f.seen | span }}</td><td class="num">{{ f.current_cost | usd }}</td><td class="num">{{ f.cached_cost | usd }}</td><td class="num">{{ f.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
 {% endif %}
-{% if r.haiku_cliff %}
-<h3>100k-token cliff</h3>
-<p class="note">Requests just over a long-context pricing threshold pay the higher tier on every token. Savings price the same tokens at base rates.</p>
+{% if r.cliff_groups %}
+<h3>Long-context price cliff</h3>
+<p class="note">Requests over a model's long-context threshold are billed at the higher rate on every token, not just the excess. Savings price the same tokens at base rates.</p>
 <div class="scroll"><table>
-<thead><tr><th>Request</th><th>Model</th><th class="num">Prompt tokens</th><th class="num">Over by</th><th class="num">Rate jump</th><th class="num">Actual</th><th class="num">At base rates</th><th class="num">Est. savings</th></tr></thead>
+<thead><tr><th>Feature</th><th>Model</th><th class="num">Requests</th><th class="num">Avg prompt</th><th class="num">Threshold</th><th>When</th><th class="num">Actual</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
-{% for f in r.haiku_cliff %}
-<tr><td><code>{{ f.request_id or "" }}</code></td><td>{{ f.model }}</td><td class="num">{{ f.prompt_tokens | tokens }}</td><td class="num">{{ f.excess_tokens | tokens }}</td><td class="num">{{ f.rate_multiplier | float | ratio }}</td><td class="num">{{ f.actual_cost | usd }}</td><td class="num">{{ f.base_cost | usd }}</td><td class="num">{{ f.estimated_savings | usd }}</td></tr>
+{% for g in r.cliff_groups %}
+<tr><td>{{ g.feature }}<span class="sub">{{ g.api_keys | short_list }}</span></td><td>{{ g.model }}</td><td class="num">{{ g.requests | tokens }}</td><td class="num">{{ g.avg_prompt_tokens | tokens }}</td><td class="num">{{ g.threshold | tokens }}</td><td class="when">{{ g.seen | span }}</td><td class="num">{{ g.actual_cost | usd }}</td><td class="num">{{ g.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
+<details>
+<summary>Show {{ r.haiku_cliff | length }} request{{ "s" if r.haiku_cliff | length != 1 }}</summary>
+<div class="scroll"><table>
+<thead><tr><th>Time</th><th>Request</th><th>Feature</th><th>Model</th><th class="num">Prompt tokens</th><th class="num">Over by</th><th class="num">Actual</th><th class="num">Est. savings</th></tr></thead>
+<tbody>
+{% for f in r.haiku_cliff[:max_detail_rows] %}
+<tr><td class="when">{{ f.timestamp | when }}</td><td><code>{{ f.request_id or "" }}</code></td><td>{{ f.feature or "" }}</td><td>{{ f.model }}</td><td class="num">{{ f.prompt_tokens | tokens }}</td><td class="num">{{ f.excess_tokens | tokens }}</td><td class="num">{{ f.actual_cost | usd }}</td><td class="num">{{ f.estimated_savings | usd }}</td></tr>
+{% endfor %}
+</tbody>
+</table></div>
+{% if r.haiku_cliff | length > max_detail_rows %}<p class="note">Showing the first {{ max_detail_rows }} of {{ r.haiku_cliff | length | tokens }}.</p>{% endif %}
+</details>
 {% endif %}
-{% if r.bloated_max_tokens %}
-<h3>Bloated max_tokens</h3>
-<p class="note"><code>max_tokens</code> far above actual output reserves rate-limit capacity without being billed, so the USD saving is $0.00.</p>
+{% if r.max_tokens_groups %}
+<h3>Oversized max_tokens</h3>
+<p class="note">Settings where <code>max_tokens</code> is far above what responses use. Unused <code>max_tokens</code> is not billed, so there is no dollar saving, but it reserves rate-limit capacity.{% if r.max_tokens_groups | selectattr("suggested_max_tokens") | list %} The suggested value is the largest output seen with that setting, times the headroom in <code>pricing.yaml</code>.{% endif %}</p>
 <div class="scroll"><table>
-<thead><tr><th>Request</th><th>Model</th><th class="num">max_tokens</th><th class="num">Output tokens</th><th class="num">Ratio</th><th class="num">Unused tokens</th><th class="num">Est. savings</th></tr></thead>
+<thead><tr><th>Feature</th><th>Model</th><th class="num">max_tokens</th><th class="num">Flagged</th><th class="num">Largest output</th><th class="num">Suggested</th><th class="num">Unused tokens</th><th>When</th></tr></thead>
 <tbody>
-{% for f in r.bloated_max_tokens %}
-<tr><td><code>{{ f.request_id or "" }}</code></td><td>{{ f.model }}</td><td class="num">{{ f.max_tokens | tokens }}</td><td class="num">{{ f.output_tokens | tokens }}</td><td class="num">{{ f.ratio | ratio }}</td><td class="num">{{ f.unused_tokens | tokens }}</td><td class="num">{{ f.estimated_savings | usd }}</td></tr>
+{% for g in r.max_tokens_groups %}
+<tr><td>{{ g.feature }}</td><td>{{ g.model }}</td><td class="num">{{ g.max_tokens | tokens }}</td><td class="num">{{ g.requests | tokens }} of {{ g.total_requests | tokens }}</td><td class="num">{{ g.max_output_tokens | tokens }}</td><td class="num">{{ g.suggested_max_tokens | tokens if g.suggested_max_tokens else "–" }}</td><td class="num">{{ g.unused_tokens | tokens }}</td><td class="when">{{ g.seen | span }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
-{% endif %}
-
-<h2>Top {{ r.top_n }} offenders</h2>
-{% if r.top_offenders %}
+<details>
+<summary>Show {{ r.bloated_max_tokens | length }} request{{ "s" if r.bloated_max_tokens | length != 1 }}</summary>
 <div class="scroll"><table>
-<thead><tr><th class="num">#</th><th>Detector</th><th>Offender</th><th>Model</th><th class="num">Est. savings</th></tr></thead>
+<thead><tr><th>Time</th><th>Request</th><th>Feature</th><th>Model</th><th class="num">max_tokens</th><th class="num">Output tokens</th><th class="num">Ratio</th></tr></thead>
 <tbody>
-{% for o in r.top_offenders %}
-<tr><td class="num">{{ loop.index }}</td><td>{{ detector_label(o.detector) }}</td><td><code>{{ o.label }}</code></td><td>{{ o.model }}</td><td class="num">{{ o.estimated_savings | usd }}</td></tr>
+{% for f in r.bloated_max_tokens[:max_detail_rows] %}
+<tr><td class="when">{{ f.timestamp | when }}</td><td><code>{{ f.request_id or "" }}</code></td><td>{{ f.feature or "" }}</td><td>{{ f.model }}</td><td class="num">{{ f.max_tokens | tokens }}</td><td class="num">{{ f.output_tokens | tokens }}</td><td class="num">{{ f.ratio | ratio }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
-{% else %}
-<p class="note">No offenders with estimated savings.</p>
+{% if r.bloated_max_tokens | length > max_detail_rows %}<p class="note">Showing the first {{ max_detail_rows }} of {{ r.bloated_max_tokens | length | tokens }}.</p>{% endif %}
+</details>
 {% endif %}
 
 <h2>Spend concentration</h2>
+{% if pie or timeline %}
+<div class="charts">
+{% if pie %}
+<section class="card">
+<h3>By model family</h3>
+<svg class="pie" viewBox="0 0 {{ pie.size }} {{ pie.size }}" role="img" aria-label="Spend by model family">
+{% for s in pie.slices %}
+{% if s.path %}<path class="slice mark s{{ s.slot }}" d="{{ s.path }}"><title>{{ s.name }}: {{ s.spend | usd }} ({{ s.share | pct }})</title></path>
+{% else %}<circle class="slice mark s{{ s.slot }}" cx="{{ pie.size / 2 }}" cy="{{ pie.size / 2 }}" r="{{ pie.radius }}"><title>{{ s.name }}: {{ s.spend | usd }} ({{ s.share | pct }})</title></circle>
+{% endif %}
+{% endfor %}
+{% for s in pie.slices if s.show_label %}
+<text class="slice-label" x="{{ '%.1f' | format(s.label_x) }}" y="{{ '%.1f' | format(s.label_y) }}" text-anchor="middle" dominant-baseline="middle">{{ s.share | pct }}</text>
+{% endfor %}
+</svg>
+<ul class="legend stacked">
+{% for item in pie.legend %}
+<li><span class="chip s{{ item.slot }}"></span>{{ item.name }} <span class="val">{{ item.spend | usd }} · {{ item.share | pct }}</span></li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+{% if timeline %}
+{% set t = timeline %}
+<section class="card">
+<h3>Spend over time (per {{ t.unit }})</h3>
+<ul class="legend">
+{% for item in t.legend %}
+<li><span class="chip s{{ item.slot }}"></span>{{ item.name }}</li>
+{% endfor %}
+</ul>
+<svg viewBox="0 0 {{ t.width }} {{ t.height }}" role="img" aria-label="Spend per {{ t.unit }}, stacked by model family">
+{% for tick in t.y_ticks %}
+<line class="grid" x1="{{ t.left }}" x2="{{ t.left + t.plot_w }}" y1="{{ '%.1f' | format(tick.pos) }}" y2="{{ '%.1f' | format(tick.pos) }}"/>
+<text class="tick" x="{{ t.left - 6 }}" y="{{ '%.1f' | format(tick.pos) }}" text-anchor="end" dominant-baseline="middle">{{ tick.label }}</text>
+{% endfor %}
+<line class="axis" x1="{{ t.left }}" x2="{{ t.left + t.plot_w }}" y1="{{ t.top + t.plot_h }}" y2="{{ t.top + t.plot_h }}"/>
+{% for b in t.bars %}
+<g>
+<rect class="hit" x="{{ '%.1f' | format(b.x - 2) }}" y="{{ t.top }}" width="{{ '%.1f' | format(b.width + 4) }}" height="{{ t.plot_h }}"><title>{{ b.label }}: {{ b.total | usd }}{% for s in b.segments | reverse %}&#10;{{ s.name }}: {{ s.spend | usd }}{% endfor %}</title></rect>
+{% for s in b.segments %}
+<rect class="mark s{{ s.slot }}" x="{{ '%.1f' | format(b.x) }}" y="{{ '%.1f' | format(s.y) }}" width="{{ '%.1f' | format(b.width) }}" height="{{ '%.1f' | format(s.height) }}" pointer-events="none"/>
+{% endfor %}
+</g>
+{% endfor %}
+{% for tick in t.x_ticks %}
+<text class="tick" x="{{ '%.1f' | format(tick.pos) }}" y="{{ t.top + t.plot_h + 18 }}" text-anchor="middle">{{ tick.label }}</text>
+{% endfor %}
+</svg>
+{% if r.untimed_spend > 0 %}<p class="note">{{ r.untimed_spend | usd }} of spend has no timestamp and is not shown.</p>{% endif %}
+</section>
+{% endif %}
+</div>
+{% endif %}
+
+<h3>By model</h3>
+{% if r.concentration.by_model %}
+<table>
+<thead><tr><th>Model</th><th>Family</th><th class="num">Spend</th><th class="num">Share</th></tr></thead>
+<tbody>
+{% for row in r.concentration.by_model %}
+<tr><td>{{ row.key }}</td><td>{{ row.key | model_family | family }}</td><td class="num">{{ row.spend | usd }}</td><td class="num">{{ row.share | pct }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="note">No spend recorded.</p>
+{% endif %}
+
 <div class="grid2">
-{% for title, rows in concentration %}
+{% for title, heading, rows in concentration %}
 <section>
-<h3>By {{ title | lower }}</h3>
+<h3>{{ heading }}</h3>
 {% if rows %}
 <table>
 <thead><tr><th>{{ title }}</th><th class="num">Spend</th><th class="num">Share</th></tr></thead>
 <tbody>
 {% for row in rows %}
-<tr><td>{{ row.key }}</td><td class="num">{{ row.spend | usd }}</td><td class="num">{{ row.share | pct }}</td></tr>
+<tr><td>{{ row.key | short }}</td><td class="num">{{ row.spend | usd }}</td><td class="num">{{ row.share | pct }}</td></tr>
 {% endfor %}
 </tbody>
 </table>
@@ -140,6 +267,9 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 </section>
 {% endfor %}
 </div>
+{% if alias_tip %}
+<p class="note">Tip: give API keys and workspaces readable names with <code>--aliases names.yaml</code> or <code>--alias ID=NAME</code>.</p>
+{% endif %}
 </main>
 </body>
 </html>

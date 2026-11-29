@@ -13,7 +13,10 @@ USAGE_COLUMNS: dict[str, str] = {
     "feature": "VARCHAR",
     "api_key_id": "VARCHAR",
     "workspace_id": "VARCHAR",
+    "api_key": "VARCHAR",  # api_key_id after aliasing (display / grouping)
+    "workspace": "VARCHAR",  # workspace_id after aliasing
     "prompt_hash": "VARCHAR",
+    "prompt_label": "VARCHAR",  # prompt_hash after aliasing
     "ts": "DOUBLE",  # epoch seconds
     "aggregated": "BOOLEAN",
     "priority": "BOOLEAN",
@@ -86,13 +89,22 @@ WITH eligible AS (
         cacheable * input_rate AS current_cost,
         cacheable * input_rate
             * CASE WHEN rn = 1 OR ts - prev_ts > $ttl THEN $write_mult ELSE read_mult END
-            AS cached_cost
+            AS cached_cost,
+        prompt_label, ts,
+        coalesce(feature, $unknown) AS feature,
+        coalesce(api_key, $unknown) AS api_key
     FROM eligible
     WHERE n >= $min_repeats
 )
 SELECT
     prompt_hash,
     model,
+    any_value(prompt_label)             AS label,
+    list_sort(list_distinct(list(feature))) AS features,
+    list_sort(list_distinct(list(api_key))) AS api_keys,
+    min(ts)                             AS first_ts,
+    max(ts)                             AS last_ts,
+    histogram(CAST(floor(ts / 3600) AS BIGINT) % 24) AS hours,
     any_value(n)                        AS requests,
     any_value(cacheable)                AS cacheable_tokens,
     sum(current_cost)                   AS current_cost,
@@ -110,6 +122,8 @@ CLIFF = """
 SELECT
     u.request_id,
     u.model,
+    u.feature,
+    u.ts,
     u.prompt_tokens,
     c.threshold,
     u.prompt_tokens - c.threshold AS excess_tokens,
@@ -127,6 +141,8 @@ BLOATED_MAX_TOKENS = """
 SELECT
     request_id,
     model,
+    feature,
+    ts,
     max_tokens,
     output_tokens,
     greatest(max_tokens - output_tokens, 0)                     AS unused_tokens,

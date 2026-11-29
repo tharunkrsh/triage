@@ -15,6 +15,7 @@ from rich.markup import escape
 from rich.table import Table
 
 from triage import __version__
+from triage.aliases import load_aliases
 from triage.audit import AuditResult, run_audit
 from triage.ingest import ADAPTERS, IngestError, IngestResult, load
 from triage.ingest.base import IngestIssue
@@ -137,12 +138,24 @@ def audit(
     ] = None,
     fmt: _FormatOption = None,
     strict: _StrictOption = False,
+    aliases_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--aliases",
+            help="YAML file naming API keys, workspaces and system prompts in the report.",
+        ),
+    ] = None,
+    alias: Annotated[
+        list[str] | None,
+        typer.Option("--alias", help="Name one ID as ID=NAME; repeatable, overrides --aliases."),
+    ] = None,
 ) -> None:
     """Detect spend bleed offline and write Markdown + HTML reports. Makes no API calls."""
     try:
+        names = load_aliases(aliases_file, alias or ())
         ingested = load(path, fmt=fmt, strict=strict)
         source = ingested.source
-        result = run_audit(ingested.records, PricingTable.load())
+        result = run_audit(ingested.records, PricingTable.load(), names)
     except (IngestError, UnknownModelError, ValueError) as exc:
         raise _fail(str(exc)) from exc
 

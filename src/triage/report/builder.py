@@ -10,7 +10,9 @@ from typing import NamedTuple
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from triage.audit.models import AuditResult
+from triage.aliases import short_id
+from triage.audit.models import AuditResult, Seen
+from triage.report import audit_charts
 from triage.simulate import charts
 from triage.simulate.charts import build_charts, group_label
 from triage.simulate.models import (
@@ -23,12 +25,40 @@ TEMPLATES = Path(__file__).parent / "templates"
 _CENT = Decimal("0.01")
 _MAX_FAILURES = 20
 _MAX_EXCERPT = 500
+MAX_DETAIL_ROWS = 100  # per-request rows listed under each grouped finding
 
 DETECTOR_LABELS = {
-    "uncached_repeat": "Uncached repeated prompt",
-    "haiku_cliff": "100k-token cliff",
-    "bloated_max_tokens": "Bloated max_tokens",
+    "uncached_repeat": "Cache a repeated prompt",
+    "haiku_cliff": "Avoid the long-context price cliff",
+    "bloated_max_tokens": "Lower max_tokens",
 }
+
+
+def when(value: datetime | None) -> str:
+    return "" if value is None else f"{value.day} {value:%b %Y %H:%M} UTC"
+
+
+def span(seen: Seen) -> str:
+    """'18–24 Nov 2026 · peak 14:00 UTC', or one timestamp for a single request."""
+    first, last = seen.first, seen.last
+    if first is None or last is None:
+        return "–"
+    if first == last:
+        return when(first)
+    if first.date() == last.date():
+        dates = f"{first.day} {first:%b %Y}"
+    elif (first.year, first.month) == (last.year, last.month):
+        dates = f"{first.day}–{last.day} {last:%b %Y}"
+    elif first.year == last.year:
+        dates = f"{first.day} {first:%b} – {last.day} {last:%b %Y}"
+    else:
+        dates = f"{first.day} {first:%b %Y} – {last.day} {last:%b %Y}"
+    peak = "" if seen.peak_hour is None else f" · peak {seen.peak_hour:02d}:00 UTC"
+    return dates + peak
+
+
+def short_list(values: Sequence[str]) -> str:
+    return ", ".join(short_id(v) for v in values)
 
 
 def usd(value: Decimal | float | int) -> str:
@@ -87,7 +117,10 @@ def _environment(*, html: bool) -> Environment:
     )
     env.filters.update(usd=usd, tokens=tokens, pct=pct, ratio=ratio, md=md_cell)
     env.filters.update(ci=ci, usd_fine=usd_fine, md_text=md_text)
+    env.filters.update(short=short_id, short_list=short_list, span=span, when=when)
+    env.filters.update(family=audit_charts.family_name, model_family=audit_charts.model_family)
     env.globals["detector_label"] = DETECTOR_LABELS.get
+    env.globals["max_detail_rows"] = MAX_DETAIL_ROWS
     return env
 
 
@@ -97,16 +130,21 @@ _HTML = _environment(html=True)
 
 def _context(result: AuditResult, source: str | None) -> dict[str, object]:
     c = result.concentration
+    named = [*c.by_api_key, *c.by_workspace]
     return {
         "r": result,
         "source": source,
         "generated": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
+        "pie": audit_charts.build_pie(c.by_family),
+        "timeline": audit_charts.build_timeline(result.spend_over_time, result.time_unit),
+        # (column title, section heading, rows)
         "concentration": [
-            ("Model", c.by_model),
-            ("Feature", c.by_feature),
-            ("API key", c.by_api_key),
-            ("Workspace", c.by_workspace),
+            ("Feature", "By feature", c.by_feature),
+            ("API key", "By API key", c.by_api_key),
+            ("Workspace", "By workspace", c.by_workspace),
         ],
+        # Suggest --aliases only when the report actually shows opaque IDs.
+        "alias_tip": any(short_id(s.key) != s.key for s in named),
     }
 
 

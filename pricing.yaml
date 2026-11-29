@@ -27,7 +27,8 @@ audit:
   uncached_min_repeats: 2           # identical system prompts before caching is suggested
   cache_5m_ttl_seconds: 300         # 5-minute cache TTL (refreshed on each hit)
   bloated_max_tokens_ratio: 4       # flag max_tokens > ratio * output_tokens
-  top_n: 10                         # rows in the Top-N offenders table
+  top_n: 10                         # rows in the Top actions table
+  max_tokens_headroom: 2            # suggested max_tokens = largest observed output * headroom
 
 models:
   # --- Fable / Mythos ---

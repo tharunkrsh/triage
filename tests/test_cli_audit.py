@@ -74,3 +74,34 @@ def test_audit_listed_in_help():
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
     assert "audit" in result.output
+
+
+# ================================================================ aliases
+
+
+def test_audit_aliases_file_and_flag(tmp_path):
+    names = tmp_path / "names.yaml"
+    names.write_text(
+        "api_keys:\n  key_a: Prod backend\nworkspaces:\n  ws_2: Legal\n", encoding="utf-8"
+    )
+    result = audit(
+        str(AUDIT_FIXTURES / "bleed.jsonl"),
+        "-o",
+        str(tmp_path),
+        "--aliases",
+        str(names),
+        "--alias",
+        "key_b=Batch jobs",
+    )
+    assert result.exit_code == 0, result.output
+    md = (tmp_path / MD).read_text(encoding="utf-8")
+    for name in ("Prod backend", "Legal", "Batch jobs"):
+        assert f"| {name} |" in md
+
+
+@pytest.mark.parametrize("args", [("--alias", "no-equals"), ("--aliases", "missing.yaml")])
+def test_audit_bad_aliases_fail_cleanly(tmp_path, args):
+    result = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), *args)
+    assert result.exit_code != 0
+    assert "Traceback" not in result.output
+    assert not (tmp_path / MD).exists()

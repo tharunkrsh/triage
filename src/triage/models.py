@@ -68,6 +68,8 @@ class AuditThresholds(_Strict):
     cache_5m_ttl_seconds: Annotated[int, Field(gt=0)]
     bloated_max_tokens_ratio: Multiplier
     top_n: Annotated[int, Field(ge=1)]
+    # Suggested max_tokens = largest observed output * headroom; None: no suggestion.
+    max_tokens_headroom: Multiplier | None = None
 
 
 class PricingConfig(_Strict):

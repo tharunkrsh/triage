@@ -361,17 +361,18 @@ def test_console_aggregated_rows_in_spend_not_per_request_checks(m3_table):
     assert result.priority.total_tokens == 1_100_000
 
 
-# ================================================================ top offenders
+# ================================================================ top actions
 
 
-def test_top_offenders_sorted_by_savings(m3_table):
+def test_top_actions_sorted_by_savings(m3_table):
     records = load(AUDIT_FIXTURES / "bleed.jsonl").records
-    offenders = run_audit(records, m3_table).top_offenders
-    assert [(o.detector, o.label) for o in offenders[:2]] == [
+    actions = run_audit(records, m3_table).top_actions
+    assert [(a.detector, a.subject) for a in actions[:2]] == [
         ("uncached_repeat", "sha256:repeat-a"),
-        ("haiku_cliff", "req_cliff_over"),
+        ("haiku_cliff", "classify"),  # cliff actions name the feature, not a request id
     ]
-    savings = [float(o.estimated_savings) for o in offenders]
+    assert "summarise" in actions[0].detail
+    savings = [float(a.estimated_savings) for a in actions]
     assert savings == sorted(savings, reverse=True)
     assert all(s > 0 for s in savings)
 
@@ -379,8 +380,8 @@ def test_top_offenders_sorted_by_savings(m3_table):
 def test_top_n_read_from_pricing(tmp_path):
     t = table_with(tmp_path, "top_n: 5", "top_n: 1")
     records = load(AUDIT_FIXTURES / "bleed.jsonl").records
-    offenders = run_audit(records, t).top_offenders
-    assert [o.label for o in offenders] == ["sha256:repeat-a"]
+    actions = run_audit(records, t).top_actions
+    assert [a.subject for a in actions] == ["sha256:repeat-a"]
 
 
 # ================================================================ empty / clean
@@ -391,7 +392,7 @@ def test_empty_input_is_clean(m3_table):
     assert result.total_spend == 0
     assert result.total_estimated_savings == 0
     assert result.uncached_repeats == result.haiku_cliff == result.bloated_max_tokens == []
-    assert result.top_offenders == []
+    assert result.top_actions == []
     c = result.concentration
     assert c.by_model == c.by_feature == c.by_api_key == c.by_workspace == []
     assert result.priority.total_tokens == 0
@@ -407,5 +408,5 @@ def test_clean_log_has_no_findings(m3_table):
     result = run_audit(load(AUDIT_FIXTURES / "clean.jsonl").records, m3_table)
     assert float(result.total_spend) > 0
     assert result.uncached_repeats == result.haiku_cliff == result.bloated_max_tokens == []
-    assert result.top_offenders == []
+    assert result.top_actions == []
     assert result.total_estimated_savings == 0
