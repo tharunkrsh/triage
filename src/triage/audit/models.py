@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from triage.models import Seen  # defined there so triage.db can build it; re-exported here
+
 
 class _Result(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -24,14 +26,6 @@ class PriorityUsage(_Result):
     @property
     def total_tokens(self) -> int:
         return self.input_tokens + self.output_tokens + self.cache_tokens
-
-
-class Seen(_Result):
-    """When a pattern occurred (UTC); all None when the rows carry no timestamps."""
-
-    first: datetime | None = None
-    last: datetime | None = None
-    peak_hour: int | None = None  # most common hour of day, 0-23
 
 
 class UncachedRepeat(_Result):

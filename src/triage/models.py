@@ -199,6 +199,14 @@ class UsageRecord(_Strict):
         return self.prompt_tokens // self.request_count
 
 
+class Seen(_Strict):
+    """When a pattern occurred (UTC); all None when the rows carry no timestamps."""
+
+    first: datetime | None = None
+    last: datetime | None = None
+    peak_hour: int | None = None  # most common hour of day, 0-23
+
+
 class CostBreakdown(_Strict):
     model: str
     input_cost: Decimal

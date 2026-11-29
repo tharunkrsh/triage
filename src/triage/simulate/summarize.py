@@ -10,8 +10,7 @@ from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import Any
 
-import duckdb
-
+from triage.db import UsageDb, usd
 from triage.simulate.models import (
     CandidateOutcome,
     CandidateSummary,
@@ -19,8 +18,6 @@ from triage.simulate.models import (
     WilsonInterval,
 )
 from triage.simulate.stats import mark_frontier, wilson_interval
-
-_USD_QUANTUM = Decimal("1e-12")
 
 _CREATE = """
 CREATE TABLE outcomes (
@@ -50,10 +47,6 @@ _BY_MODEL = f"SELECT model, {_AGGREGATES} FROM outcomes GROUP BY model"
 _AGREEMENT = f"SELECT {_AGGREGATES} FROM outcomes"
 
 
-def _usd(value: Decimal) -> Decimal:
-    return value.quantize(_USD_QUANTUM)
-
-
 def _row(outcome: CandidateOutcome) -> tuple[Any, ...]:
     return (
         outcome.feature,
@@ -63,15 +56,9 @@ def _row(outcome: CandidateOutcome) -> tuple[Any, ...]:
         outcome.passed,
         outcome.det.passed if outcome.det is not None else None,
         outcome.judge.passed if outcome.judge is not None else None,
-        _usd(outcome.sim_cost),
-        _usd(outcome.projected_cost),
+        usd(outcome.sim_cost),
+        usd(outcome.projected_cost),
     )
-
-
-def _query(con: duckdb.DuckDBPyConnection, sql: str) -> list[dict[str, Any]]:
-    cursor = con.execute(sql)
-    names = [column[0] for column in cursor.description]
-    return [dict(zip(names, values, strict=True)) for values in cursor.fetchall()]
 
 
 def _agreement(row: dict[str, Any]) -> WilsonInterval | None:
@@ -90,8 +77,8 @@ def _summary(row: dict[str, Any], *, logged_model: str | None = None) -> Candida
         errored=row["errored"],
         pass_rate=wilson_interval(passes, n),
         sim_cost=row["sim_cost"],
-        projected_cost_per_task=_usd(row["projected"] / successes) if successes else Decimal(0),
-        cost_per_success=_usd(row["graded_projected"] / passes) if passes else None,
+        projected_cost_per_task=usd(row["projected"] / successes) if successes else Decimal(0),
+        cost_per_success=usd(row["graded_projected"] / passes) if passes else None,
         agreement=_agreement(row),
         logged_model=logged_model,
     )
@@ -124,16 +111,16 @@ def summarize_simulation(
 
     `logged_models` names the production model of each (feature, prompt_version) slice.
     """
-    with duckdb.connect(":memory:") as con:
-        con.execute(_CREATE)
+    with UsageDb() as db:
+        db.execute(_CREATE)
         if outcomes:
-            con.executemany(
+            db.executemany(
                 "INSERT INTO outcomes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [_row(o) for o in outcomes],
             )
-        groups = _query(con, _BY_GROUP)
-        models = {row["model"]: row for row in _query(con, _BY_MODEL)}
-        (totals,) = _query(con, _AGREEMENT)
+        groups = db.rows(_BY_GROUP)
+        models = {row["model"]: row for row in db.rows(_BY_MODEL)}
+        (totals,) = db.rows(_AGREEMENT)
 
     order = {model: index for index, model in enumerate(targets)}
     groups.sort(

@@ -24,6 +24,7 @@ triage/
 │       ├── cli.py               # Typer entrypoint (`ingest`, `audit`, `simulate`)
 │       ├── models.py            # Canonical Pydantic schemas
 │       ├── pricing.py           # Loads pricing.yaml + cost calculation logic
+│       ├── db.py                # UsageDb: in-memory DuckDB rows, USD and timestamp helpers
 │       ├── ingest/
 │       │   ├── __init__.py      # Format detection and `load` (file, folder or glob)
 │       │   ├── base.py          # Adapter interface, result models and shared helpers
@@ -33,8 +34,13 @@ triage/
 │       │   ├── claude_code.py   # Claude Code session logs, deduplicated across files
 │       │   └── replay.py        # Loads replay tasks for `simulate`
 │       ├── audit/
-│       │   ├── bleed.py         # Runs the bleed detectors
-│       │   ├── sql.py           # DuckDB SQL for Mode 1 bleed detection
+│       │   ├── bleed.py         # Builds the priced `usage` table, runs each finding, assembles AuditResult
+│       │   ├── caching.py       # Uncached repeated system prompts (SQL + mapping)
+│       │   ├── cliff.py         # Long-context price cliff, per request and per feature
+│       │   ├── max_tokens.py    # Bloated max_tokens, per request and per setting
+│       │   ├── switch.py        # Cheaper-model switch candidates
+│       │   ├── spend.py         # Totals, Priority Tier, concentration, spend over time
+│       │   ├── actions.py       # Ranks the top actions from the findings
 │       │   └── models.py        # Audit result schemas
 │       ├── simulate/
 │       │   ├── estimate.py      # Batch API spend estimate (shown before any paid call)
