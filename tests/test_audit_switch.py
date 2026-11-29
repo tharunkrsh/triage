@@ -123,10 +123,9 @@ def test_actions_include_untested_switches(switch_table):
 def test_reports_show_candidates_as_untested(switch_table):
     result = run_audit(load(AUDIT_FIXTURES / "bleed.jsonl").records, switch_table)
     html, md = render_html(result), render_markdown(result)
-    assert "<h2>Cheaper model candidates</h2>" in html
+    assert "<h2>Cheaper model candidates" in html
     assert "Switch to cheaper models</div>" in html
-    assert "## Cheaper model candidates" in md and "_(untested)_" in md
-    assert "Savings can overlap" in md
+    assert "## Cheaper model candidates _(untested)_" in md
 
 
 def test_reports_omit_section_without_candidates(m3_table):

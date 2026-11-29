@@ -130,13 +130,17 @@ _MD = _environment(html=False)
 _HTML = _environment(html=True)
 
 
+def _report_date(now: datetime) -> str:
+    return f"{now.day} {now:%b %Y, %H:%M}"
+
+
 def _context(result: AuditResult, source: str | None) -> dict[str, object]:
     c = result.concentration
     named = [*c.by_api_key, *c.by_workspace]
     return {
         "r": result,
         "source": source,
-        "generated": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
+        "generated": _report_date(datetime.now(UTC)),
         "pie": audit_charts.build_pie(c.by_family),
         "timeline": audit_charts.build_timeline(result.spend_over_time, result.time_unit),
         # (column title, section heading, rows)

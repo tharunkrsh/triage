@@ -169,3 +169,42 @@ def test_html_header_has_inline_logo_and_section_nav(bleed_result):
     for anchor in ("#summary", "#actions", "#findings", "#spend"):
         assert f'href="{anchor}"' in html
         assert f'id="{anchor[1:]}"' in html
+
+
+def test_header_shows_title_and_date_and_source_sits_at_the_bottom(m3_table):
+    records = load(AUDIT_FIXTURES / "bleed.jsonl").records
+    result = run_audit(records, m3_table)
+    for text in (
+        render_html(result, source="usage.jsonl"),
+        render_markdown(result, source="usage.jsonl"),
+    ):
+        assert "Where does your Claude API spend go?" in text
+        assert "Generated" not in text and "times in UTC" not in text
+        assert text.rindex("usage.jsonl") > text.index("Spend concentration")
+
+
+def test_priority_tier_is_a_footnote(m3_table):
+    records = [rec_priority() for _ in range(2)]
+    for text in (
+        render_html(run_audit(records, m3_table)),
+        render_markdown(run_audit(records, m3_table)),
+    ):
+        note = text.index("tokens ran on Priority Tier")
+        assert note > text.index("Spend concentration")
+        assert "Priority Tier</h2>" not in text and "## Priority Tier" not in text
+
+
+def test_no_priority_note_without_priority_usage(m3_table):
+    result = run_audit(load(AUDIT_FIXTURES / "clean.jsonl").records, m3_table)
+    assert result.priority.rows == 0
+    assert "ran on Priority Tier" not in render_html(result)
+
+
+def test_priority_note_singular(m3_table):
+    assert "(1 row)" in render_html(run_audit([rec_priority()], m3_table))
+
+
+def rec_priority():
+    from triage.models import UsageRecord
+
+    return UsageRecord(model="test-flat", input_tokens=1_000, service_tier="priority")

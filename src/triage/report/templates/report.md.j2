@@ -1,6 +1,4 @@
-# triage audit report
-
-{% if source %}Source: `{{ source | md }}` · {% endif %}Generated {{ generated }} · times in UTC
+# Where does your Claude API spend go?
 
 ## Summary
 
@@ -17,27 +15,13 @@
 ## Top actions
 
 {% if r.top_actions %}
-The fixes with the largest estimated savings, largest first.
-
 | # | What to do | Model | Requests | Est. savings |
 |---:|---|---|---:|---:|
 {% for a in r.top_actions %}
 | {{ loop.index }} | **{{ a.subject | short | md }}**: {{ a.detail | md }}{% if a.untested %} _(untested)_{% endif %} | {{ a.model | md }} | {{ a.requests | tokens }} | {% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }} |
 {% endfor %}
-{% if r.top_actions | selectattr("untested") | list %}
-
-Savings can overlap: caching a prompt and moving it to a cheaper model act on the same tokens, so don't add the two together.
-{% endif %}
 {% else %}
 No fixes with estimated savings.
-{% endif %}
-
-## Priority Tier
-
-{% if r.priority.rows %}
-> **{{ r.priority.total_tokens | tokens }} tokens** ran on Priority Tier across {{ r.priority.rows | tokens }} rows ({{ r.priority.input_tokens | tokens }} input, {{ r.priority.output_tokens | tokens }} output, {{ r.priority.cache_tokens | tokens }} cache). They carry $0 marginal cost (covered by the capacity commitment) and are excluded from total spend.
-{% else %}
-No Priority Tier usage.
 {% endif %}
 
 ## Bleed findings
@@ -48,7 +32,6 @@ No bleed findings.
 {% if r.uncached_repeats %}
 ### Uncached repeated prompts
 
-The same system prompt sent repeatedly without prompt caching. Savings assume a 5-minute cache write on the first request (and after each TTL lapse) and cache reads for the rest.
 
 | System prompt | Used by | API keys | Model | Requests | When | Current | With caching | Est. savings |
 |---|---|---|---|---:|---|---:|---:|---:|
@@ -60,7 +43,6 @@ The same system prompt sent repeatedly without prompt caching. Savings assume a 
 {% if r.cliff_groups %}
 ### Long-context price cliff
 
-Requests over a model's long-context threshold are billed at the higher rate on every token, not just the excess. Savings price the same tokens at base rates.
 
 | Feature | Model | API keys | Requests | Avg prompt | Threshold | When | Actual | Est. savings |
 |---|---|---|---:|---:|---:|---|---:|---:|
@@ -87,7 +69,6 @@ Showing the first {{ max_detail_rows }} of {{ r.haiku_cliff | length | tokens }}
 {% if r.max_tokens_groups %}
 ### Oversized max_tokens
 
-Settings where `max_tokens` is far above what responses use. Unused `max_tokens` is not billed, so there is no dollar saving, but it reserves rate-limit capacity.{% if r.max_tokens_groups | selectattr("suggested_max_tokens") | list %} The suggested value is the largest output seen with that setting, times the headroom in `pricing.yaml`.{% endif %}
 
 | Feature | Model | max_tokens | Flagged | Largest output | Suggested | Unused tokens | When |
 |---|---|---:|---:|---:|---:|---:|---|
@@ -112,19 +93,14 @@ Showing the first {{ max_detail_rows }} of {{ r.bloated_max_tokens | length | to
 
 {% endif %}
 {% if r.switch_candidates %}
-## Cheaper model candidates
+## Cheaper model candidates _(untested)_
 
-What the same tokens would cost on the next model down (`audit.downgrade_targets` in `pricing.yaml`). This is an upper bound: it assumes the cheaper model's answers are good enough, which the audit cannot see. Check quality on real requests with `triage simulate replay.jsonl -t MODEL --dry-run` first.
 
 | Feature | Model | Try | Requests | Avg output | When | Current | On cheaper model | Up to |
 |---|---|---|---:|---:|---|---:|---:|---:|
 {% for s in r.switch_candidates %}
 | {{ s.feature | md }} | {{ s.model | md }} | {{ s.target | md }}{% if s.fast_dropped %} (without fast mode){% endif %} | {{ s.requests | tokens }} | {{ s.avg_output_tokens | tokens }} | {{ s.seen | span }} | {{ s.current_cost | usd }} | {{ s.target_cost | usd }} | {{ s.estimated_savings | usd }} ({{ s.saving_share | pct }} less) |
 {% endfor %}
-{% if r.switch_candidates | selectattr("fast_dropped") | list %}
-
-"Without fast mode": these requests used fast mode, which the cheaper model doesn't offer, so part of the saving comes from giving up that speed.
-{% endif %}
 
 {% endif %}
 ## Spend concentration
@@ -168,3 +144,11 @@ No spend recorded.
 {% if alias_tip %}
 Tip: give API keys and workspaces readable names with `--aliases names.yaml` or `--alias ID=NAME`.
 {% endif %}
+
+---
+
+{% if r.priority.rows %}
+{{ r.priority.total_tokens | tokens }} tokens ran on Priority Tier ({{ r.priority.rows | tokens }} row{{ "s" if r.priority.rows != 1 }}). Your capacity commitment already covers them, so they cost nothing extra and aren't counted in total spend.
+
+{% endif %}
+{% if source %}Source: `{{ source | md }}` · {% endif %}{{ generated }}

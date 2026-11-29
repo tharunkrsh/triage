@@ -162,7 +162,7 @@ uv run triage simulate "replays/**/*.jsonl" -t haiku-5-5 --dry-run
 ### Estimate a simulation (`--dry-run`, free)
 
 ```bash
-uv run triage simulate tests/fixtures/simulate/replay.jsonl -t claude-haiku-5-5 -t claude-sonnet-5-5 --dry-run
+uv run triage simulate examples/sample-replay.jsonl -t claude-haiku-5-5 -t claude-sonnet-5-5 --dry-run
 ```
 
 ```text
@@ -170,18 +170,18 @@ uv run triage simulate tests/fixtures/simulate/replay.jsonl -t claude-haiku-5-5 
 ┌─────────────────────┬───────────┬──────────┬──────────┬─────────────┐
 │ Model               │ Role      │ Requests │ Expected │ Upper bound │
 ├─────────────────────┼───────────┼──────────┼──────────┼─────────────┤
-│ claude-haiku-5-5    │ candidate │        4 │    $0.04 │       $0.05 │
-│ claude-sonnet-5-5   │ candidate │        4 │    $0.16 │       $0.22 │
-│ claude-sonnet-5-5 * │ judge     │        8 │    $0.33 │       $0.50 │
-│ Total               │           │       16 │    $0.52 │       $0.76 │
+│ claude-haiku-5-5    │ candidate │       30 │   <$0.01 │      <$0.01 │
+│ claude-sonnet-5-5   │ candidate │       30 │    $0.01 │       $0.08 │
+│ claude-sonnet-5-5 * │ judge     │       60 │    $0.17 │       $1.28 │
+│ Total               │           │      120 │    $0.18 │       $1.36 │
 └─────────────────────┴───────────┴──────────┴──────────┴─────────────┘
                   * token counts partly approximated
 Dry run: nothing was submitted.
 ```
 
-A dry run needs no API key. The fixture deliberately includes invalid rows, so you will also
-see warnings for the lines that were skipped. The upper bound assumes every response runs to
-`max_tokens`; input token counts are still estimates.
+`examples/sample-replay.jsonl` holds 30 synthetic tasks (support triage, ticket tagging and code
+review) matching the features in the sample usage log. A dry run needs no API key. The upper
+bound assumes every response runs to `max_tokens`; input token counts are still estimates.
 
 <details>
 <summary>Sample simulation report</summary>
