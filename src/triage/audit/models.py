@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from triage.models import Seen  # defined there so triage.db can build it; re-exported here
+from triage.simulate.models import USD, WilsonInterval
 
 
 class _Result(BaseModel):
@@ -102,8 +103,29 @@ class MaxTokensGroup(_Result):
     seen: Seen = Field(default_factory=Seen)
 
 
+Verdict = Literal["holds", "below", "unrated"]
+
+
+class SwitchEvidence(_Result):
+    """Simulated quality of a switch candidate's target model, from `triage simulate`.
+
+    Pooled over every prompt_version slice of the feature on the target model.
+    """
+
+    pass_rate: WilsonInterval
+    n: int
+    passes: int
+    cost_per_task: USD | None = None  # n-weighted projected cost per task on the target
+    verdict: Verdict  # 'unrated' without --min-pass-rate
+    prompt_versions: int  # prompt_version slices pooled
+    match: Literal["feature_model", "feature"]  # 'feature': no slice logged on this model
+
+
 class SwitchCandidate(_Result):
-    """A feature x model whose tokens would cost less on a cheaper model. Quality untested."""
+    """A feature x model whose tokens would cost less on a cheaper model.
+
+    Quality is untested unless `evidence` carries simulated pass rates.
+    """
 
     feature: str
     model: str
@@ -115,6 +137,7 @@ class SwitchCandidate(_Result):
     estimated_savings: Decimal  # upper bound: assumes the target matches quality
     fast_dropped: int = 0  # rows that used fast mode, which the target lacks
     seen: Seen = Field(default_factory=Seen)
+    evidence: SwitchEvidence | None = None  # set by `audit --with-simulation`
 
     @property
     def saving_share(self) -> float:
@@ -148,6 +171,7 @@ class Action(_Result):
     detail: str
     estimated_savings: Decimal
     untested: bool = False  # model switches: savings hold only if quality does
+    evidence: SwitchEvidence | None = None  # model switches with simulated quality
 
 
 TimeUnit = Literal["hour", "day", "week"]
@@ -179,6 +203,7 @@ class AuditResult(_Result):
     time_unit: TimeUnit = "day"
     spend_over_time: list[TimeBucket] = Field(default_factory=list)
     untimed_spend: Decimal = Decimal(0)  # spend on rows without a timestamp
+    simulation_source: str | None = None  # the simulate JSON behind any switch evidence
 
     @property
     def finding_count(self) -> int:

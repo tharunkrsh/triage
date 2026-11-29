@@ -11,7 +11,7 @@ from typing import NamedTuple
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from triage.aliases import short_id
-from triage.audit.models import AuditResult, Seen
+from triage.audit.models import AuditResult, Seen, SwitchEvidence
 from triage.pricing import model_family
 from triage.report import audit_charts
 from triage.simulate import charts
@@ -33,6 +33,13 @@ DETECTOR_LABELS = {
     "haiku_cliff": "Price cliff",
     "bloated_max_tokens": "max_tokens",
     "model_switch": "Cheaper model · untested",
+}
+
+# Switch evidence from `audit --with-simulation`; replaces the "untested" wording.
+VERDICT_LABELS = {
+    "holds": "quality holds",
+    "below": "below threshold",
+    "unrated": "simulated, unrated",
 }
 
 
@@ -95,6 +102,17 @@ def ci(interval: WilsonInterval | None) -> str:
     return f"{pct(interval.p_hat)} [{pct(interval.low)}–{pct(interval.high)}], n={interval.n}"
 
 
+def quality(evidence: SwitchEvidence | None) -> str:
+    """'92.0% (CI 85.1%–96.2%, n=40)', always with the interval and sample size."""
+    if evidence is None:
+        return "untested"
+    rate = evidence.pass_rate
+    if rate.p_hat is None:
+        return "n/a (n=0)"
+    text = f"{pct(rate.p_hat)} (CI {pct(rate.low)}–{pct(rate.high)}, n={rate.n})"
+    return text + (", feature-only match" if evidence.match == "feature" else "")
+
+
 def usd_fine(value: Decimal | None) -> str:
     """Per-task amounts are often far below a cent."""
     return "n/a" if value is None else f"${value:,.6f}"
@@ -118,10 +136,11 @@ def _environment(*, html: bool) -> Environment:
         keep_trailing_newline=True,
     )
     env.filters.update(usd=usd, tokens=tokens, pct=pct, ratio=ratio, md=md_cell)
-    env.filters.update(ci=ci, usd_fine=usd_fine, md_text=md_text)
+    env.filters.update(ci=ci, usd_fine=usd_fine, md_text=md_text, quality=quality)
     env.filters.update(short=short_id, short_list=short_list, span=span, when=when)
     env.filters.update(family=audit_charts.family_name, model_family=model_family)
     env.globals["detector_label"] = DETECTOR_LABELS.get
+    env.globals["verdict_label"] = VERDICT_LABELS.get
     env.globals["max_detail_rows"] = MAX_DETAIL_ROWS
     return env
 

@@ -98,6 +98,38 @@ cheaper model is good enough. `triage simulate` answers that on real requests. B
 switch and a caching fix can act on the same tokens, switch savings are shown separately and
 never added to the estimated savings total.
 
+**Add measured quality to the candidates.** Run `simulate` on the features you want to
+switch, then point the audit at its JSON output:
+
+```bash
+uv run triage simulate replay.jsonl -t claude-sonnet-5-5 -o sim/
+uv run triage audit logs/ --with-simulation sim/ --min-pass-rate 0.9 -o reports/
+```
+
+`--with-simulation` takes `triage-simulate.json` or the folder that holds it. Each candidate
+then gets a **Quality** column with the simulated pass rate on its own target model, its
+Wilson 95% interval and the number of graded tasks (`95.0% (CI 83.5%–98.6%, n=40)`), or
+`untested` when the simulation has no rows for that feature on that target.
+
+- **Matching.** Simulation rows for the same feature and target model are used, preferring
+  slices whose logged production model is the candidate's model (or a mix of models). If
+  none is, every slice for the feature on the target is used and the cell says
+  `feature-only match`. Prompt versions are pooled: tasks and passes are summed and the
+  interval is recomputed. Rows for other target models are ignored.
+- **Verdict.** With `--min-pass-rate` (0 to 1, only valid with `--with-simulation`), a
+  candidate **holds** when the interval's *lower bound* reaches the threshold and is **below
+  threshold** otherwise, so a high rate on a few tasks does not count as holding. Without it,
+  the verdict is `unrated` and only the interval is shown.
+- **Top actions.** A switch that holds loses its untested flag. A switch below threshold
+  stays flagged and moves after every non-switch action.
+- **Feature labels must match exactly.** The audit compares the `feature` values in the
+  simulate JSON with its own. `--aliases` renames only audit-side IDs (keys, workspaces,
+  prompts), never simulate features, so label both logs the same way.
+
+The evidence is also written to `triage-audit.json` (`evidence` on each switch candidate and
+action, `simulation_source` on the result). Without `--with-simulation` the reports are
+unchanged.
+
 ### Name keys, workspaces and prompts
 
 Reports shorten opaque IDs (`apikey_…N9DY`, `prompt cf1c8807`). To show readable names, pass

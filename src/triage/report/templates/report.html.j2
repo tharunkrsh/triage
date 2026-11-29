@@ -114,6 +114,11 @@ svg .mark:hover { opacity: 0.8; }
 .legend .chip { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .legend .val { color: var(--muted); font-variant-numeric: tabular-nums; }
 .legend.stacked { flex-direction: column; }
+{% if r.simulation_source %}
+.b-holds { color: var(--good); }
+.b-below { color: var(--warn); }
+.b-unrated { color: var(--muted); }
+{% endif %}
 </style>
 </head>
 <body>
@@ -155,7 +160,7 @@ svg .mark:hover { opacity: 0.8; }
 <thead><tr><th class="num">#</th><th>What to do</th><th>Model</th><th class="num">Requests</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for a in r.top_actions %}
-<tr><td class="num">{{ loop.index }}</td><td><strong>{{ a.subject | short }}</strong>: {{ a.detail }}<br><span class="badge b-{{ a.detector }}">{{ detector_label(a.detector) }}</span></td><td class="model">{{ a.model }}</td><td class="num">{{ a.requests | tokens }}</td><td class="num save{% if a.untested %} maybe{% endif %}">{% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }}</td></tr>
+<tr><td class="num">{{ loop.index }}</td><td><strong>{{ a.subject | short }}</strong>: {{ a.detail }}<br>{% if a.evidence %}<span class="badge b-{{ a.evidence.verdict }}">Cheaper model · {{ verdict_label(a.evidence.verdict) }}</span><span class="sub">Simulated pass rate {{ a.evidence | quality }}</span>{% else %}<span class="badge b-{{ a.detector }}">{{ detector_label(a.detector) }}</span>{% endif %}</td><td class="model">{{ a.model }}</td><td class="num">{{ a.requests | tokens }}</td><td class="num save{% if a.untested %} maybe{% endif %}">{% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -232,12 +237,19 @@ svg .mark:hover { opacity: 0.8; }
 
 {% if r.switch_candidates %}
 <section class="part" id="switch">
+{% if r.simulation_source %}
+<h2>Cheaper model candidates</h2>
+<p class="meta">Quality evidence: <code>{{ r.simulation_source }}</code></p>
+<div class="scroll"><table>
+<thead><tr><th>Feature</th><th>Model</th><th>Try</th><th class="num">Requests</th><th class="num">Avg output</th><th>When</th><th class="num">Current</th><th class="num">On cheaper model</th><th class="num">Up to</th><th>Quality</th></tr></thead>
+{% else %}
 <h2>Cheaper model candidates <span class="badge b-model_switch">untested</span></h2>
 <div class="scroll"><table>
 <thead><tr><th>Feature</th><th>Model</th><th>Try</th><th class="num">Requests</th><th class="num">Avg output</th><th>When</th><th class="num">Current</th><th class="num">On cheaper model</th><th class="num">Up to</th></tr></thead>
+{% endif %}
 <tbody>
 {% for s in r.switch_candidates %}
-<tr><td class="model">{{ s.feature }}</td><td class="model">{{ s.model }}</td><td class="model">{{ s.target }}{% if s.fast_dropped %}<span class="sub">without fast mode</span>{% endif %}</td><td class="num">{{ s.requests | tokens }}</td><td class="num">{{ s.avg_output_tokens | tokens }}</td><td class="when">{{ s.seen | span }}</td><td class="num">{{ s.current_cost | usd }}</td><td class="num">{{ s.target_cost | usd }}</td><td class="num save maybe">{{ s.estimated_savings | usd }}<span class="sub">{{ s.saving_share | pct }} less</span></td></tr>
+<tr><td class="model">{{ s.feature }}</td><td class="model">{{ s.model }}</td><td class="model">{{ s.target }}{% if s.fast_dropped %}<span class="sub">without fast mode</span>{% endif %}</td><td class="num">{{ s.requests | tokens }}</td><td class="num">{{ s.avg_output_tokens | tokens }}</td><td class="when">{{ s.seen | span }}</td><td class="num">{{ s.current_cost | usd }}</td><td class="num">{{ s.target_cost | usd }}</td><td class="num save maybe">{{ s.estimated_savings | usd }}<span class="sub">{{ s.saving_share | pct }} less</span></td>{% if r.simulation_source %}<td>{% if s.evidence %}{{ s.evidence | quality }}<br><span class="badge b-{{ s.evidence.verdict }}">{{ verdict_label(s.evidence.verdict) }}</span>{% else %}<span class="badge b-model_switch">untested</span>{% endif %}</td>{% endif %}</tr>
 {% endfor %}
 </tbody>
 </table></div>

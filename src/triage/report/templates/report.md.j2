@@ -18,7 +18,7 @@
 | # | What to do | Model | Requests | Est. savings |
 |---:|---|---|---:|---:|
 {% for a in r.top_actions %}
-| {{ loop.index }} | **{{ a.subject | short | md }}**: {{ a.detail | md }}{% if a.untested %} _(untested)_{% endif %} | {{ a.model | md }} | {{ a.requests | tokens }} | {% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }} |
+| {{ loop.index }} | **{{ a.subject | short | md }}**: {{ a.detail | md }}{% if a.evidence %} _({{ verdict_label(a.evidence.verdict) }}: {{ a.evidence | quality | md }})_{% elif a.untested %} _(untested)_{% endif %} | {{ a.model | md }} | {{ a.requests | tokens }} | {% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }} |
 {% endfor %}
 {% else %}
 No fixes with estimated savings.
@@ -93,13 +93,23 @@ Showing the first {{ max_detail_rows }} of {{ r.bloated_max_tokens | length | to
 
 {% endif %}
 {% if r.switch_candidates %}
+{% if r.simulation_source %}
+## Cheaper model candidates
+
+Quality evidence: `{{ r.simulation_source | md }}`
+
+| Feature | Model | Try | Requests | Avg output | When | Current | On cheaper model | Up to | Quality |
+|---|---|---|---:|---:|---|---:|---:|---:|---|
+{% else %}
 ## Cheaper model candidates _(untested)_
 
 
 | Feature | Model | Try | Requests | Avg output | When | Current | On cheaper model | Up to |
 |---|---|---|---:|---:|---|---:|---:|---:|
+{% endif %}
 {% for s in r.switch_candidates %}
-| {{ s.feature | md }} | {{ s.model | md }} | {{ s.target | md }}{% if s.fast_dropped %} (without fast mode){% endif %} | {{ s.requests | tokens }} | {{ s.avg_output_tokens | tokens }} | {{ s.seen | span }} | {{ s.current_cost | usd }} | {{ s.target_cost | usd }} | {{ s.estimated_savings | usd }} ({{ s.saving_share | pct }} less) |
+| {{ s.feature | md }} | {{ s.model | md }} | {{ s.target | md }}{% if s.fast_dropped %} (without fast mode){% endif %} | {{ s.requests | tokens }} | {{ s.avg_output_tokens | tokens }} | {{ s.seen | span }} | {{ s.current_cost | usd }} | {{ s.target_cost | usd }} | {{ s.estimated_savings | usd }} ({{ s.saving_share | pct }} less) |{% if r.simulation_source %} {{ s.evidence | quality | md }}{% if s.evidence %} · {{ verdict_label(s.evidence.verdict) }}{% endif %} |{% endif %}
+
 {% endfor %}
 
 {% endif %}

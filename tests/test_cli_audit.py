@@ -1,5 +1,7 @@
 """Milestone 3 `triage audit <file>` command."""
 
+from decimal import Decimal
+
 import pytest
 from typer.testing import CliRunner
 
@@ -7,7 +9,9 @@ from tests.conftest import AUDIT_FIXTURES, M3_PRICING
 from triage.cli import app
 from triage.pricing import PRICING_ENV_VAR
 from triage.report.builder import usd
-from triage.report.json_out import load_audit
+from triage.report.json_out import load_audit, write_simulation_json
+from triage.simulate.models import CandidateSummary, SimulationResult
+from triage.simulate.stats import wilson_interval
 
 runner = CliRunner()
 MD = "triage-audit.md"
@@ -125,3 +129,90 @@ def test_audit_bad_aliases_fail_cleanly(tmp_path, args):
     assert result.exit_code != 0
     assert "Traceback" not in result.output
     assert not (tmp_path / MD).exists()
+
+
+# --------------------------------------------------------------------------- --with-simulation
+
+# test-flat moves to test-cliff, so bleed.jsonl yields cheaper-model candidates.
+_SWITCH_TARGETS = "top_n: 5\n  downgrade_targets:\n    test-flat: test-cliff"
+
+
+@pytest.fixture
+def switch_pricing(tmp_path, monkeypatch):
+    p = tmp_path / "pricing.yaml"
+    text = M3_PRICING.read_text(encoding="utf-8").replace("top_n: 5", _SWITCH_TARGETS)
+    p.write_text(text, encoding="utf-8")
+    monkeypatch.setenv(PRICING_ENV_VAR, str(p))
+
+
+def _write_sim(directory, feature: str, *, n: int, passes: int):
+    directory.mkdir(parents=True, exist_ok=True)
+    row = CandidateSummary(
+        feature=feature,
+        prompt_version=None,
+        model="test-cliff",
+        n=n,
+        passes=passes,
+        pass_rate=wilson_interval(passes, n),
+        sim_cost=Decimal(0),
+        projected_cost_per_task=Decimal("0.001"),
+        cost_per_success=None,
+        logged_model="test-flat",
+    )
+    result = SimulationResult(targets=["test-cliff"], summaries=[row])
+    return write_simulation_json(result, "replay.jsonl", directory)
+
+
+def test_audit_with_simulation_adds_quality(tmp_path, switch_pricing):
+    _write_sim(tmp_path / "sim", "summarise", n=50, passes=49)
+    out = tmp_path / "out"
+    result = audit(
+        str(AUDIT_FIXTURES / "bleed.jsonl"),
+        "-o",
+        str(out),
+        "--with-simulation",
+        str(tmp_path / "sim"),
+        "--min-pass-rate",
+        "0.8",
+    )
+    assert result.exit_code == 0, result.output
+    md = (out / MD).read_text(encoding="utf-8")
+    assert "| Quality |" in md
+    assert "Quality evidence:" in md
+    assert "quality holds" in md
+    assert "n=50" in md
+    assert "<th>Quality</th>" in (out / HTML).read_text(encoding="utf-8")
+    saved = load_audit(out)
+    rated = [s for s in saved.switch_candidates if s.evidence is not None]
+    assert rated and rated[0].evidence.verdict == "holds"
+    assert saved.simulation_source is not None
+    assert "Switches with simulated quality" in result.output
+
+
+def test_min_pass_rate_needs_with_simulation(tmp_path):
+    result = audit(
+        str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), "--min-pass-rate", "0.5"
+    )
+    assert result.exit_code != 0
+    assert "--with-simulation" in result.output
+    assert not (tmp_path / MD).exists()
+
+
+def test_with_simulation_bad_file(tmp_path):
+    bad = tmp_path / "triage-simulate.json"
+    bad.write_text('{"kind": "audit"}', encoding="utf-8")
+    result = audit(
+        str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), "--with-simulation", str(bad)
+    )
+    assert result.exit_code == 1
+    assert "error:" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_with_simulation_missing_file(tmp_path):
+    missing = tmp_path / "nowhere"
+    result = audit(
+        str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), "--with-simulation", str(missing)
+    )
+    assert result.exit_code == 1
+    assert "no triage simulate JSON" in result.output

@@ -17,12 +17,13 @@ from rich.table import Table
 from triage import __version__
 from triage.aliases import load_aliases
 from triage.audit import AuditResult, run_audit
+from triage.audit.evidence import attach_evidence
 from triage.ingest import ADAPTERS, IngestError, IngestResult, load
 from triage.ingest.base import IngestIssue
 from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.builder import render_html, render_markdown, tokens, usd
-from triage.report.json_out import write_audit_json
+from triage.report.json_out import load_simulation, write_audit_json
 
 # Modules rather than functions, so spend estimation and the paid steps can be swapped in tests.
 from triage.simulate import batch, cli_helpers, estimate, eval_judge, summarize
@@ -139,6 +140,10 @@ def _audit_table(source: str, audit_result: AuditResult) -> Table:
     table.add_row("Uncached repeated prompts", str(len(audit_result.uncached_repeats)))
     table.add_row("100k-token cliff requests", str(len(audit_result.haiku_cliff)))
     table.add_row("Bloated max_tokens requests", str(len(audit_result.bloated_max_tokens)))
+    if audit_result.simulation_source is not None:
+        switches = audit_result.switch_candidates
+        rated = sum(s.evidence is not None for s in switches)
+        table.add_row("Switches with simulated quality", f"{rated} of {len(switches)}")
     return table
 
 
@@ -162,16 +167,38 @@ def audit(
         list[str] | None,
         typer.Option("--alias", help="Name one ID as ID=NAME; repeatable, overrides --aliases."),
     ] = None,
+    with_simulation: Annotated[
+        Path | None,
+        typer.Option(
+            "--with-simulation",
+            help="triage-simulate.json (or its folder): show pass rates on switch candidates.",
+        ),
+    ] = None,
+    min_pass_rate: Annotated[
+        float | None,
+        typer.Option(
+            "--min-pass-rate",
+            min=0.0,
+            max=1.0,
+            help="With --with-simulation: a switch holds if its 95% lower bound reaches this.",
+        ),
+    ] = None,
     no_json: _NoJsonOption = False,
 ) -> None:
     """Detect spend bleed offline and write Markdown, HTML and JSON reports. No API calls."""
+    if min_pass_rate is not None and with_simulation is None:
+        raise _fail("--min-pass-rate needs --with-simulation")
     try:
         names = load_aliases(aliases_file, alias or ())
+        sim = None if with_simulation is None else load_simulation(with_simulation)
         ingested = load(path, fmt=fmt, strict=strict)
         source = ingested.source
         result = run_audit(ingested.records, PricingTable.load(), names)
     except (IngestError, UnknownModelError, ValueError) as exc:
         raise _fail(str(exc)) from exc
+    if sim is not None:
+        sim_source = str(with_simulation)
+        result = attach_evidence(result, sim, source=sim_source, min_pass_rate=min_pass_rate)
 
     _print_issues(ingested.issues)
     out = _out_dir(output_dir)
