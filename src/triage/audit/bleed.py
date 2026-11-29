@@ -26,6 +26,7 @@ from triage.audit.models import (
 )
 from triage.models import AuditThresholds, UsageRecord
 from triage.pricing import PricingTable
+from triage.pricing_cache import RowCost
 
 PRIORITY_TIER = "priority"
 UNKNOWN_KEY = "(unknown)"
@@ -47,47 +48,50 @@ def _usd(value: float | None) -> Decimal:
 def _columns(
     records: Sequence[UsageRecord], table: PricingTable, aliases: Mapping[str, str]
 ) -> list[list[Any]]:
-    def alias(value: str | None) -> str | None:
-        return None if value is None else aliases.get(value, value)
+    """One list per `sql.USAGE_COLUMNS` entry, in order. Built column-wise for speed."""
 
-    cols: dict[str, list[Any]] = {name: [] for name in sql.USAGE_COLUMNS}
-    for idx, r in enumerate(records):
-        rates = table.effective_rates(r)
-        cost = table.cost(r)
-        base = table.cost(r, tiered=False).total if cost.tier_applied is not None else cost.total
-        alt = table.downgrade_cost(r)
-        row = {
-            "idx": idx,
-            "request_id": r.request_id,
-            "model": rates.model,
-            "feature": r.feature,
-            "api_key_id": r.api_key_id,
-            "workspace_id": r.workspace_id,
-            "api_key": alias(r.api_key_id),
-            "workspace": alias(r.workspace_id),
-            "prompt_hash": r.system_prompt_hash,
-            "prompt_label": alias(r.system_prompt_hash),
-            "ts": r.timestamp.timestamp() if r.timestamp else None,
-            "aggregated": r.is_aggregated,
-            "priority": r.service_tier == PRIORITY_TIER,
-            "input_tokens": r.input_tokens,
-            "output_tokens": r.output_tokens,
-            "cache_read": r.cache_read_input_tokens,
-            "cache_write": r.cache_creation_5m_input_tokens + r.cache_creation_1h_input_tokens,
-            "prompt_tokens": r.prompt_tokens,
-            "max_tokens": r.max_tokens,
-            "requests": r.request_count,
-            "alt_model": alt.target if alt else None,
-            "alt_cost": float(alt.cost) if alt else None,
-            "alt_drops_fast": bool(alt and alt.fast_dropped),
-            "cost": float(cost.total),
-            "base_cost": float(base),
-            "input_rate": float(rates.input),
-            "read_mult": float(rates.cache_read_multiplier),
-        }
-        for name, value in row.items():
-            cols[name].append(value)
-    return list(cols.values())
+    def alias(values: list[str | None]) -> list[str | None]:
+        return [None if v is None else aliases.get(v, v) for v in values]
+
+    # Cached per-key rates and float sums; no per-row pydantic models (see pricing_cache).
+    priced = table.rate_cache.price_rows(records)
+    by_field = [list(col) for col in zip(*priced, strict=True)] or [[] for _ in RowCost._fields]
+    model, cost, base, alt_model, alt_cost, drops_fast, input_rate, read_mult = by_field
+    api_key_ids = [r.api_key_id for r in records]
+    workspace_ids = [r.workspace_id for r in records]
+    prompt_hashes = [r.system_prompt_hash for r in records]
+    cols: dict[str, list[Any]] = {
+        "idx": list(range(len(records))),
+        "request_id": [r.request_id for r in records],
+        "model": model,
+        "feature": [r.feature for r in records],
+        "api_key_id": api_key_ids,
+        "workspace_id": workspace_ids,
+        "api_key": alias(api_key_ids),
+        "workspace": alias(workspace_ids),
+        "prompt_hash": prompt_hashes,
+        "prompt_label": alias(prompt_hashes),
+        "ts": [r.timestamp.timestamp() if r.timestamp else None for r in records],
+        "aggregated": [r.request_count != 1 for r in records],  # UsageRecord.is_aggregated
+        "priority": [r.service_tier == PRIORITY_TIER for r in records],
+        "input_tokens": [r.input_tokens for r in records],
+        "output_tokens": [r.output_tokens for r in records],
+        "cache_read": [r.cache_read_input_tokens for r in records],
+        "cache_write": [
+            r.cache_creation_5m_input_tokens + r.cache_creation_1h_input_tokens for r in records
+        ],
+        "prompt_tokens": [r.prompt_tokens for r in records],
+        "max_tokens": [r.max_tokens for r in records],
+        "requests": [r.request_count for r in records],
+        "alt_model": alt_model,
+        "alt_cost": alt_cost,
+        "alt_drops_fast": drops_fast,
+        "cost": cost,
+        "base_cost": base,
+        "input_rate": input_rate,
+        "read_mult": read_mult,
+    }
+    return [cols[name] for name in sql.USAGE_COLUMNS]
 
 
 def _connect(

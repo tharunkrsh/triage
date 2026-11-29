@@ -9,13 +9,16 @@ from __future__ import annotations
 import os
 import re
 from decimal import Decimal
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import yaml
 
 from triage.models import CostBreakdown, ModelPricing, PricingConfig, UsageRecord
+
+if TYPE_CHECKING:
+    from triage.pricing_cache import RateCache, RowCost
 
 PRICING_ENV_VAR = "TRIAGE_PRICING"
 _PACKAGED_PRICING = Path(__file__).resolve().with_name("pricing.yaml")  # in installed wheels
@@ -206,6 +209,21 @@ class PricingTable:
             service_tier_multiplier=rates.service_tier_multiplier,
             **parts,
         )
+
+    @cached_property
+    def rate_cache(self) -> RateCache:
+        """This table's memo of effective rates per rate key (see pricing_cache)."""
+        from triage.pricing_cache import RateCache  # imports this module
+
+        return RateCache(self)
+
+    def unit_rates(self, record: UsageRecord, *, tiered: bool = True) -> EffectiveRates:
+        """Memoized `effective_rates`: computed once per distinct rate key."""
+        return self.rate_cache.unit_rates(record, tiered=tiered)
+
+    def row_costs(self, record: UsageRecord) -> RowCost:
+        """Float cost, base cost and downgrade cost for one record, from cached rates."""
+        return self.rate_cache.row_costs(record)
 
     def downgrade_cost(self, record: UsageRecord) -> Downgrade | None:
         """Cost of the same tokens on the family's `audit.downgrade_targets` model.
