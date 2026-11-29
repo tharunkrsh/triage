@@ -6,10 +6,13 @@ from typer.testing import CliRunner
 from tests.conftest import AUDIT_FIXTURES, M3_PRICING
 from triage.cli import app
 from triage.pricing import PRICING_ENV_VAR
+from triage.report.builder import usd
+from triage.report.json_out import load_audit
 
 runner = CliRunner()
 MD = "triage-audit.md"
 HTML = "triage-audit.html"
+JSON = "triage-audit.json"
 
 
 @pytest.fixture(autouse=True)
@@ -34,6 +37,23 @@ def test_audit_writes_markdown_and_html(tmp_path):
     # Terminal summary.
     assert "$1.75" in result.output
     assert MD in result.output and HTML in result.output
+
+
+def test_audit_writes_json_by_default(tmp_path):
+    result = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "--output-dir", str(tmp_path))
+    assert result.exit_code == 0, result.output
+    assert JSON in result.output
+    saved = load_audit(tmp_path)
+    assert usd(saved.total_spend) == "$1.75"
+    assert saved.uncached_repeats
+
+
+def test_audit_no_json_skips_the_json_report(tmp_path):
+    result = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "--output-dir", str(tmp_path), "--no-json")
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / MD).is_file()
+    assert not (tmp_path / JSON).exists()
+    assert JSON not in result.output
 
 
 def test_audit_defaults_to_cwd(tmp_path, monkeypatch):

@@ -79,6 +79,7 @@ uv run triage audit tests/fixtures/ingest/sample.jsonl -o reports/
 └─────────────────────────────┴───────┘
 Wrote reports/triage-audit.md
 Wrote reports/triage-audit.html
+Wrote reports/triage-audit.json
 ```
 
 The reports open with the top actions ranked by estimated savings. Each finding is grouped
@@ -212,7 +213,8 @@ uv run triage simulate replay.jsonl -t haiku-5-5 -t sonnet-5-5 -o reports/
 | `--sample N`, `--seed S` | Replay a reproducible random subset |
 | `--yes`, `-y` | Skip the spend confirmation |
 | `--min-pass-rate P` | Exit 1 if any target's 95% lower bound is below `P` (0 to 1) |
-| `--output-dir`, `-o` | Where to write `triage-simulate.md` and `.html` |
+| `--output-dir`, `-o` | Where to write `triage-simulate.md`, `.html` and `.json` |
+| `--no-json` | Skip `triage-simulate.json` |
 
 ### Gate CI on quality (`--min-pass-rate`)
 
@@ -240,6 +242,26 @@ of tasks still fails. With every task passing, clearing 0.8 takes at least 16 gr
 clearing 0.95 takes at least 73. Reports are written before the command exits non-zero. A dry
 run never applies the gate. Errored requests are counted separately and excluded from the pass
 rate, so check that column too.
+
+### JSON output
+
+Alongside the Markdown and HTML reports, `triage audit` writes `triage-audit.json` and a paid
+`triage simulate` run writes `triage-simulate.json` (a dry run writes no files). Pass
+`--no-json` to either command to skip it. Each file is a versioned envelope:
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | Envelope format version, currently `1`; bumped on breaking changes |
+| `kind` | `"audit"` or `"simulate"` |
+| `triage_version` | Version of triage that wrote the file |
+| `source` | The input file, folder or glob the result came from |
+| `generated_at` | UTC timestamp (ISO 8601, timezone-aware) |
+| `result` | The full audit or simulation result, field for field |
+
+USD amounts are serialised as JSON **strings** (for example `"326.8269245"`) so they stay
+exact; parse them with a decimal type, not a float. Token counts and rates are plain numbers.
+From Python, `triage.report.json_out.load_audit(path)` and `load_simulation(path)` accept the
+file or the folder holding it, validate the envelope and return the typed result.
 
 ## Input format
 

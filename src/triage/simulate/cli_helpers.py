@@ -23,6 +23,7 @@ from triage.report.builder import (
     usd,
     usd_fine,
 )
+from triage.report.json_out import write_simulation_json
 from triage.simulate.batch import check_unique_task_ids
 from triage.simulate.models import (
     MIXED_MODELS,
@@ -146,13 +147,25 @@ def simulation_table(result: SimulationResult, console: Console | None = None) -
 
 
 def write_reports(
-    result: SimulationResult, outcomes: Sequence[CandidateOutcome], out: Path
-) -> tuple[Path, Path]:
-    """Write the Markdown and HTML reports into the existing directory `out`."""
+    result: SimulationResult,
+    outcomes: Sequence[CandidateOutcome],
+    out: Path,
+    *,
+    source: str | None = None,
+    json_output: bool = True,
+) -> tuple[Path, Path, Path | None]:
+    """Write the Markdown, HTML and (unless disabled) JSON reports into the directory `out`.
+
+    The JSON path is None when `json_output` is False.
+    """
     md_path, html_path = out / f"{REPORT_STEM}.md", out / f"{REPORT_STEM}.html"
     md_path.write_text(render_simulation_markdown(result, outcomes), encoding="utf-8")
     html_path.write_text(render_simulation_html(result, outcomes), encoding="utf-8")
-    return md_path, html_path
+    json_path = None
+    if json_output:
+        json_source = source if source is not None else result.source or ""
+        json_path = write_simulation_json(result, json_source, out)
+    return md_path, html_path, json_path
 
 
 def below_pass_rate(result: SimulationResult, minimum: float) -> list[CandidateSummary]:

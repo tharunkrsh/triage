@@ -22,6 +22,7 @@ from tests.simulate_fakes import (
 from triage.cli import app
 from triage.pricing import PricingTable
 from triage.report.builder import usd
+from triage.report.json_out import load_simulation
 from triage.simulate import estimate, summarize
 from triage.simulate.stats import wilson_interval
 
@@ -30,6 +31,7 @@ SONNET = "claude-sonnet-5-5"
 HAIKU = "claude-haiku-5-5"
 VALID_TASKS = 4  # replay.jsonl also holds invalid rows
 REPORTS = ("triage-simulate.md", "triage-simulate.html")
+JSON_REPORT = "triage-simulate.json"
 
 runner = CliRunner()
 
@@ -86,7 +88,7 @@ def test_dry_run_needs_no_key_and_never_constructs_a_client(monkeypatch, tmp_pat
     assert usd(cost.expected_usd) in result.output
     assert usd(cost.upper_bound_usd) in result.output
     assert "estimate" in result.output.lower()
-    assert not any((tmp_path / name).exists() for name in REPORTS)
+    assert not any((tmp_path / name).exists() for name in (*REPORTS, JSON_REPORT))
 
 
 def test_dry_run_reports_skipped_rows(monkeypatch):
@@ -135,7 +137,7 @@ def test_unknown_judge_model_fails_upfront(monkeypatch, tmp_path, extra):
     assert result.exit_code == 1, result.output
     assert "claude-nope" in result.output
     assert attempts == []
-    assert not any((tmp_path / name).exists() for name in REPORTS)
+    assert not any((tmp_path / name).exists() for name in (*REPORTS, JSON_REPORT))
 
 
 @pytest.mark.parametrize("extra", [[], ["--judge-model", "claude-nope"]])
@@ -240,6 +242,19 @@ def test_run_replays_judges_and_writes_reports(monkeypatch, tmp_path):
         assert HAIKU in report
         assert REPLAY.name in report
     assert "<svg" in html
+    saved = load_simulation(out)
+    assert saved.targets == [SONNET, HAIKU]
+    assert JSON_REPORT in result.output
+
+
+def test_no_json_skips_the_json_report(monkeypatch, tmp_path):
+    _client(monkeypatch)
+
+    result = _simulate("-m", SONNET, "--no-judge", "--no-json")
+
+    assert result.exit_code == 0, result.output
+    assert _reports_exist(tmp_path)
+    assert not (tmp_path / JSON_REPORT).exists()
 
 
 def test_reports_default_to_the_working_directory(monkeypatch, tmp_path):

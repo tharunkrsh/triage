@@ -22,6 +22,7 @@ from triage.ingest.base import IngestIssue
 from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.builder import render_html, render_markdown, tokens, usd
+from triage.report.json_out import write_audit_json
 
 # Modules rather than functions, so spend estimation and the paid steps can be swapped in tests.
 from triage.simulate import batch, cli_helpers, estimate, eval_judge, summarize
@@ -86,6 +87,9 @@ _FormatOption = Annotated[
     typer.Option("--format", help=f"Override auto-detection: {', '.join(ADAPTERS)}."),
 ]
 _StrictOption = Annotated[bool, typer.Option("--strict", help="Fail on the first invalid row.")]
+_NoJsonOption = Annotated[
+    bool, typer.Option("--no-json", help="Skip the machine-readable JSON report.")
+]
 # A str, so that glob patterns reach the ingest path resolver untouched.
 _UsagePath = Annotated[
     str,
@@ -98,6 +102,13 @@ _UsagePath = Annotated[
 
 def _out_dir(output_dir: Path | None) -> Path:
     return output_dir.expanduser() if output_dir else Path.cwd()
+
+
+def _echo_written(*paths: Path | None) -> None:
+    # Plain echo so long paths are never wrapped mid-name.
+    for written in paths:
+        if written is not None:
+            typer.echo(f"Wrote {written}")
 
 
 @app.command()
@@ -151,8 +162,9 @@ def audit(
         list[str] | None,
         typer.Option("--alias", help="Name one ID as ID=NAME; repeatable, overrides --aliases."),
     ] = None,
+    no_json: _NoJsonOption = False,
 ) -> None:
-    """Detect spend bleed offline and write Markdown + HTML reports. Makes no API calls."""
+    """Detect spend bleed offline and write Markdown, HTML and JSON reports. No API calls."""
     try:
         names = load_aliases(aliases_file, alias or ())
         ingested = load(path, fmt=fmt, strict=strict)
@@ -167,11 +179,10 @@ def audit(
     md_path, html_path = out / f"{REPORT_STEM}.md", out / f"{REPORT_STEM}.html"
     md_path.write_text(render_markdown(result, source=source), encoding="utf-8")
     html_path.write_text(render_html(result, source=source), encoding="utf-8")
+    json_path = None if no_json else write_audit_json(result, source, out)
 
     console.print(_audit_table(source, result))
-    # Plain echo so long paths are never wrapped mid-name.
-    typer.echo(f"Wrote {md_path}")
-    typer.echo(f"Wrote {html_path}")
+    _echo_written(md_path, html_path, json_path)
 
 
 # --------------------------------------------------------------------------- simulate
@@ -219,6 +230,7 @@ def simulate(
         Path | None,
         typer.Option("--output-dir", "-o", help="Where to write the reports (default: cwd)."),
     ] = None,
+    no_json: _NoJsonOption = False,
 ) -> None:
     """Replay logged requests against other models via the Batch API; compare cost and quality."""
     try:
@@ -271,12 +283,13 @@ def simulate(
         judge_cost=judge_cost,
         source=source,
     )
-    md_path, html_path = cli_helpers.write_reports(result, outcomes, out)
+    written = cli_helpers.write_reports(
+        result, outcomes, out, source=source, json_output=not no_json
+    )
 
     console.print(cli_helpers.simulation_table(result, console))
     console.print(f"Batch API spend (from reported usage): {usd(result.total_sim_cost)}")
-    typer.echo(f"Wrote {md_path}")
-    typer.echo(f"Wrote {html_path}")
+    _echo_written(*written)
 
     if judge_error is not None:
         raise _fail(judge_error)
