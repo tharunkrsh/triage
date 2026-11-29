@@ -11,6 +11,7 @@ from triage.pricing import (
     UnknownGeoError,
     UnknownModelError,
     load_pricing,
+    model_family,
 )
 
 M = 1_000_000
@@ -281,3 +282,20 @@ def test_long_context_label_overrides_average(table, long_context, tier):
 
 def test_long_context_ignored_for_untiered_model(table):
     assert table.cost(rec("flat", input_tokens=M, long_context=True)).total == D(2)
+
+
+@pytest.mark.parametrize(
+    ("model", "family"),
+    [
+        ("claude-opus-5-5", "opus"),
+        ("claude-opus-5", "opus"),
+        ("claude-sonnet-4-6", "sonnet"),
+        ("claude-3-5-sonnet-20241022", "sonnet"),
+        ("claude-3-haiku-20240307", "haiku"),
+        ("claude-fable-5-2", "fable"),
+        ("test-flat", "test-flat"),
+        ("gpt-4o", "gpt-4o"),
+    ],
+)
+def test_model_family(model, family):
+    assert model_family(model) == family

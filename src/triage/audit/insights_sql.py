@@ -4,10 +4,6 @@ Runs over the same `usage` table as `sql.py`. Timestamps are epoch seconds (UTC)
 hour of day is `floor(ts / 3600) % 24` with no session time-zone involved.
 """
 
-# Model family ("opus", "sonnet", ...) from the canonical id: claude-opus-5-5, claude-3-5-sonnet.
-# Ids that don't follow the pattern are their own family.
-FAMILY = "coalesce(nullif(regexp_extract(model, 'claude-(?:[0-9]+-)*([a-z]+)', 1), ''), model)"
-
 _SEEN = """
     min(ts)                                     AS first_ts,
     max(ts)                                     AS last_ts,
@@ -84,10 +80,10 @@ TIME_SPAN = "SELECT min(ts) AS first_ts, max(ts) AS last_ts FROM usage WHERE ts 
 UNTIMED_SPEND = "SELECT coalesce(sum(cost), 0) AS spend FROM usage WHERE ts IS NULL"
 
 # Spend per time bucket and model family. `$unit` is 'hour', 'day' or 'week'.
-SPEND_OVER_TIME = f"""
+SPEND_OVER_TIME = """
 SELECT
     date_trunc($unit, make_timestamp(CAST(ts * 1000000 AS BIGINT))) AS bucket,
-    {FAMILY}                                                         AS family,
+    family,
     sum(cost)                                                        AS spend
 FROM usage
 WHERE ts IS NOT NULL

@@ -2,15 +2,12 @@
 
 from datetime import UTC, datetime, timedelta
 
-import duckdb
 import pytest
 
 from tests.conftest import AUDIT_FIXTURES
 from tests.test_audit_bleed import T0, rec, repeats, table_with
 from triage.audit import run_audit
-from triage.audit.insights_sql import FAMILY
 from triage.ingest import load
-from triage.pricing import model_family
 
 
 def cliff(feature: str, tokens: int, at: datetime, key: str = "key_b"):
@@ -127,22 +124,6 @@ def test_empty_audit_has_no_series(m3_table):
 # ================================================================ families
 
 
-@pytest.mark.parametrize(
-    ("model", "family"),
-    [
-        ("claude-opus-5-5", "opus"),
-        ("claude-sonnet-4-6", "sonnet"),
-        ("claude-3-5-sonnet-20241022", "sonnet"),
-        ("claude-3-haiku-20240307", "haiku"),
-        ("claude-fable-5-2", "fable"),
-        ("test-flat", "test-flat"),
-    ],
-)
-def test_family_sql_and_python_agree(model, family):
-    ((sql_family,),) = duckdb.sql(f"SELECT {FAMILY} FROM (SELECT '{model}' AS model)").fetchall()
-    assert sql_family == model_family(model) == family
-
-
 def test_concentration_by_family_merges_versions(real_table):
     records = [
         rec("claude-opus-5", input_tokens=1_000_000),
@@ -152,6 +133,26 @@ def test_concentration_by_family_merges_versions(real_table):
     shares = run_audit(records, real_table).concentration.by_family
     assert [s.key for s in shares] == ["opus", "haiku"]
     assert sum(s.share for s in shares) == pytest.approx(1.0)
+
+
+def test_concentration_by_family_groups_aliases_dated_and_old_style_ids(real_table):
+    records = [
+        rec("fable-5-2", input_tokens=1_000_000),  # alias of claude-fable-5-2
+        rec("claude-sonnet-4-6", input_tokens=1_000_000),
+        rec("claude-3-5-sonnet-20241022", input_tokens=1_000_000),  # old-style id
+        rec("claude-3-haiku-20240307", input_tokens=1_000_000),
+    ]
+    assert {s.key for s in run_audit(records, real_table).concentration.by_family} == {
+        "fable",
+        "sonnet",
+        "haiku",
+    }
+
+
+def test_family_of_non_claude_id_is_the_id(m3_table):
+    result = run_audit([rec("test-flat", input_tokens=1, timestamp=T0)], m3_table)
+    assert [s.key for s in result.concentration.by_family] == ["test-flat"]
+    assert [b.family for b in result.spend_over_time] == ["test-flat"]
 
 
 # ================================================================ aliases

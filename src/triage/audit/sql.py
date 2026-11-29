@@ -10,6 +10,7 @@ USAGE_COLUMNS: dict[str, str] = {
     "idx": "BIGINT",
     "request_id": "VARCHAR",
     "model": "VARCHAR",  # canonical pricing.yaml id
+    "family": "VARCHAR",  # pricing.model_family(model)
     "feature": "VARCHAR",
     "api_key_id": "VARCHAR",
     "workspace_id": "VARCHAR",

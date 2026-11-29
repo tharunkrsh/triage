@@ -14,7 +14,7 @@ from typing import Any
 import duckdb
 
 from triage.audit import insights, sql
-from triage.audit.insights_sql import FAMILY, UNTIMED_SPEND
+from triage.audit.insights_sql import UNTIMED_SPEND
 from triage.audit.models import (
     AuditResult,
     BloatedMaxTokens,
@@ -25,14 +25,14 @@ from triage.audit.models import (
     UncachedRepeat,
 )
 from triage.models import AuditThresholds, UsageRecord
-from triage.pricing import PricingTable
+from triage.pricing import PricingTable, model_family
 from triage.pricing_cache import RowCost
 
 PRIORITY_TIER = "priority"
 UNKNOWN_KEY = "(unknown)"
-# Concentration field -> `usage` column or expression (fixed whitelist interpolated into SQL).
+# Concentration field -> `usage` column (fixed whitelist interpolated into SQL).
 _DIMENSIONS = {
-    "by_family": FAMILY,
+    "by_family": "family",
     "by_model": "model",
     "by_feature": "feature",
     "by_api_key": "api_key",
@@ -60,10 +60,12 @@ def _columns(
     api_key_ids = [r.api_key_id for r in records]
     workspace_ids = [r.workspace_id for r in records]
     prompt_hashes = [r.system_prompt_hash for r in records]
+    families = {m: model_family(m) for m in set(model)}  # one regex per distinct model
     cols: dict[str, list[Any]] = {
         "idx": list(range(len(records))),
         "request_id": [r.request_id for r in records],
         "model": model,
+        "family": [families[m] for m in model],
         "feature": [r.feature for r in records],
         "api_key_id": api_key_ids,
         "workspace_id": workspace_ids,
