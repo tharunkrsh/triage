@@ -29,10 +29,10 @@ _MAX_EXCERPT = 500
 MAX_DETAIL_ROWS = 100  # per-request rows listed under each grouped finding
 
 DETECTOR_LABELS = {
-    "uncached_repeat": "Cache a repeated prompt",
-    "haiku_cliff": "Avoid the long-context price cliff",
-    "bloated_max_tokens": "Lower max_tokens",
-    "model_switch": "Try a cheaper model · untested",
+    "uncached_repeat": "Prompt caching",
+    "haiku_cliff": "Price cliff",
+    "bloated_max_tokens": "max_tokens",
+    "model_switch": "Cheaper model · untested",
 }
 
 

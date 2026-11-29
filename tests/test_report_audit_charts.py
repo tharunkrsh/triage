@@ -160,3 +160,12 @@ def test_aliases_shown_in_report(m3_table):
     records = load(AUDIT_FIXTURES / "bleed.jsonl").records
     md = render_markdown(run_audit(records, m3_table, {"key_a": "Prod backend"}))
     assert "| Prod backend |" in md
+
+
+def test_html_header_has_inline_logo_and_section_nav(bleed_result):
+    html = render_html(bleed_result)
+    assert '<svg class="logo"' in html and ">triage</text>" in html
+    assert "<img" not in html  # the logo is inline: the report stays one self-contained file
+    for anchor in ("#summary", "#actions", "#findings", "#spend"):
+        assert f'href="{anchor}"' in html
+        assert f'id="{anchor[1:]}"' in html

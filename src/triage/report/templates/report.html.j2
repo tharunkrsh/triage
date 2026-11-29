@@ -22,36 +22,75 @@
   }
 }
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 body {
-  margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--fg);
+  margin: 0; padding: 0 16px 56px; background: var(--bg); color: var(--fg);
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 main { max-width: 1080px; margin: 0 auto; }
-h1 { font-size: 1.6rem; margin: 0 0 4px; }
-h2 { font-size: 1.25rem; margin: 32px 0 8px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
-h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+header.top {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 24px 0 16px; border-bottom: 1px solid var(--border);
+}
+header.top .logo { flex: none; width: 128px; height: auto; }
+.logo .lg-line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.logo .lg-bar1 { fill: var(--border); }
+.logo .lg-bar2 { fill: var(--accent); }
+.logo .lg-bar3 { fill: var(--fg); }
+svg.logo text.lg-text { fill: var(--fg); font-size: 38px; font-weight: 600; letter-spacing: -0.5px; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+nav.toc {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border);
+}
+nav.toc a {
+  color: var(--muted); text-decoration: none; font-size: 0.85rem; padding: 3px 10px;
+  border: 1px solid var(--border); border-radius: 999px;
+}
+nav.toc a:hover { color: var(--accent); border-color: var(--accent); }
+section.part { scroll-margin-top: 56px; }
+h1 { font-size: 1.5rem; margin: 0 0 2px; letter-spacing: -0.01em; }
+h2 { font-size: 1.2rem; margin: 36px 0 10px; letter-spacing: -0.01em; }
+h3 { font-size: 1rem; margin: 22px 0 6px; }
 .meta, .note, .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
 .sub { display: block; font-size: 0.8rem; margin: 0; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-.tile { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+.tile { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
 .tile .label { color: var(--muted); font-size: 0.85rem; }
-.tile .value { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile .value { font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.tile .value small { font-size: 0.55em; font-weight: 500; color: var(--muted); margin-right: 4px; }
+.tile.savings { border-left: 4px solid var(--good); }
 .tile.savings .value { color: var(--good); }
+.tile.switch { border-left: 4px solid var(--accent); }
+.tile.switch .value { color: var(--accent); }
 .callout { border-left: 4px solid var(--accent); background: var(--panel); padding: 10px 14px; border-radius: 4px; }
 .clean { color: var(--good); font-weight: 600; }
-.scroll { overflow-x: auto; }
+.scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin: 6px 0 12px; }
+.scroll table { margin: 0; }
 table { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 0.9rem; }
-th, td { border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
-th { background: var(--panel); font-weight: 600; }
+th, td { border-bottom: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; font-size: 0.8rem; color: var(--muted); }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: var(--panel); }
+td.save { color: var(--good); font-weight: 600; }
+td.save.maybe { color: var(--accent); }
+.badge {
+  display: inline-block; margin-top: 3px; padding: 0 8px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 500; border: 1px solid currentColor;
+}
+.b-uncached_repeat { color: var(--accent); }
+.b-haiku_cliff { color: var(--warn); }
+.b-bloated_max_tokens { color: var(--muted); }
+.b-model_switch { color: var(--series-7); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-td.when, td.model { white-space: nowrap; }
+td.model { white-space: nowrap; }
+td.when { min-width: 150px; }
 code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.85em; word-break: break-all; }
 details { margin: 0 0 16px; }
 summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
 .charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 16px 24px; align-items: start; }
 @media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } }
-.card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
 .card h3 { margin: 0 0 8px; font-size: 0.95rem; }
 svg { display: block; width: 100%; height: auto; }
 svg.pie { max-width: 220px; margin: 0 auto 8px; }
@@ -76,20 +115,38 @@ svg .mark:hover { opacity: 0.8; }
 </head>
 <body>
 <main>
-<h1>triage audit report</h1>
+<header class="top">
+<div>
+<h1>Audit report</h1>
 <p class="meta">{% if source %}Source: <code>{{ source }}</code> · {% endif %}Generated {{ generated }} · times in UTC</p>
+</div>
+<svg class="logo" viewBox="4 2 186 58" role="img" aria-label="triage">
+  <path class="lg-line" d="M8 6 H23 V22 H41 V38 H56"/>
+  <rect class="lg-bar1" x="8" y="13" width="12" height="43" rx="2"/>
+  <rect class="lg-bar2" x="26" y="29" width="12" height="27" rx="2"/>
+  <rect class="lg-bar3" x="44" y="45" width="12" height="11" rx="2"/>
+  <text class="lg-text" x="70" y="50" font-size="38" font-weight="600" letter-spacing="-0.5">triage</text>
+</svg>
+</header>
+<nav class="toc" aria-label="Sections">
+<a href="#summary">Summary</a><a href="#actions">Top actions</a><a href="#findings">Bleed findings</a>{% if r.switch_candidates %}<a href="#switch">Cheaper models</a>{% endif %}<a href="#spend">Spend</a>
+</nav>
 
+<section class="part" id="summary">
 <h2>Summary</h2>
 <div class="tiles">
   <div class="tile"><div class="label">Total spend</div><div class="value">{{ r.total_spend | usd }}</div></div>
   <div class="tile savings"><div class="label">Estimated savings</div><div class="value">{{ r.total_estimated_savings | usd }}</div></div>
   {% if r.switch_candidates %}
-  <div class="tile"><div class="label">Switch to cheaper models</div><div class="value">up to {{ r.total_switch_savings | usd }}</div></div>
+  <div class="tile switch"><div class="label">Switch to cheaper models</div><div class="value"><small>up to</small>{{ r.total_switch_savings | usd }}</div></div>
   {% endif %}
   <div class="tile"><div class="label">Usage rows</div><div class="value">{{ r.rows | tokens }}</div></div>
   <div class="tile"><div class="label">Bleed findings</div><div class="value">{{ r.finding_count | tokens }}</div></div>
 </div>
 
+</section>
+
+<section class="part" id="actions">
 <h2>Top actions</h2>
 {% if r.top_actions %}
 <p class="note">The fixes with the largest estimated savings, largest first.</p>
@@ -97,7 +154,7 @@ svg .mark:hover { opacity: 0.8; }
 <thead><tr><th class="num">#</th><th>What to do</th><th>Model</th><th class="num">Requests</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for a in r.top_actions %}
-<tr><td class="num">{{ loop.index }}</td><td><strong>{{ a.subject | short }}</strong>: {{ a.detail }}<span class="sub">{{ detector_label(a.detector) }}</span></td><td class="model">{{ a.model }}</td><td class="num">{{ a.requests | tokens }}</td><td class="num">{% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }}</td></tr>
+<tr><td class="num">{{ loop.index }}</td><td><strong>{{ a.subject | short }}</strong>: {{ a.detail }}<br><span class="badge b-{{ a.detector }}">{{ detector_label(a.detector) }}</span></td><td class="model">{{ a.model }}</td><td class="num">{{ a.requests | tokens }}</td><td class="num save{% if a.untested %} maybe{% endif %}">{% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -108,6 +165,9 @@ svg .mark:hover { opacity: 0.8; }
 <p class="note">No fixes with estimated savings.</p>
 {% endif %}
 
+</section>
+
+<section class="part" id="priority">
 <h2>Priority Tier</h2>
 {% if r.priority.rows %}
 <div class="callout">
@@ -119,6 +179,9 @@ svg .mark:hover { opacity: 0.8; }
 <p class="note">No Priority Tier usage.</p>
 {% endif %}
 
+</section>
+
+<section class="part" id="findings">
 <h2>Bleed findings</h2>
 {% if not r.finding_count %}
 <p class="clean">No bleed findings.</p>
@@ -130,7 +193,7 @@ svg .mark:hover { opacity: 0.8; }
 <thead><tr><th>System prompt</th><th>Used by</th><th>Model</th><th class="num">Requests</th><th>When</th><th class="num">Current</th><th class="num">With caching</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for f in r.uncached_repeats %}
-<tr><td>{{ f.label | short }}</td><td>{{ f.features | join(", ") }}<span class="sub">{{ f.api_keys | short_list }}</span></td><td class="model">{{ f.model }}</td><td class="num">{{ f.requests | tokens }}</td><td class="when">{{ f.seen | span }}</td><td class="num">{{ f.current_cost | usd }}</td><td class="num">{{ f.cached_cost | usd }}</td><td class="num">{{ f.estimated_savings | usd }}</td></tr>
+<tr><td>{{ f.label | short }}</td><td>{{ f.features | join(", ") }}<span class="sub">{{ f.api_keys | short_list }}</span></td><td class="model">{{ f.model }}</td><td class="num">{{ f.requests | tokens }}</td><td class="when">{{ f.seen | span }}</td><td class="num">{{ f.current_cost | usd }}</td><td class="num">{{ f.cached_cost | usd }}</td><td class="num save">{{ f.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -142,7 +205,7 @@ svg .mark:hover { opacity: 0.8; }
 <thead><tr><th>Feature</th><th>Model</th><th class="num">Requests</th><th class="num">Avg prompt</th><th class="num">Threshold</th><th>When</th><th class="num">Actual</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for g in r.cliff_groups %}
-<tr><td>{{ g.feature }}<span class="sub">{{ g.api_keys | short_list }}</span></td><td class="model">{{ g.model }}</td><td class="num">{{ g.requests | tokens }}</td><td class="num">{{ g.avg_prompt_tokens | tokens }}</td><td class="num">{{ g.threshold | tokens }}</td><td class="when">{{ g.seen | span }}</td><td class="num">{{ g.actual_cost | usd }}</td><td class="num">{{ g.estimated_savings | usd }}</td></tr>
+<tr><td>{{ g.feature }}<span class="sub">{{ g.api_keys | short_list }}</span></td><td class="model">{{ g.model }}</td><td class="num">{{ g.requests | tokens }}</td><td class="num">{{ g.avg_prompt_tokens | tokens }}</td><td class="num">{{ g.threshold | tokens }}</td><td class="when">{{ g.seen | span }}</td><td class="num">{{ g.actual_cost | usd }}</td><td class="num save">{{ g.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -184,22 +247,27 @@ svg .mark:hover { opacity: 0.8; }
 </details>
 {% endif %}
 
+</section>
+
 {% if r.switch_candidates %}
+<section class="part" id="switch">
 <h2>Cheaper model candidates</h2>
 <p class="note">What the same tokens would cost on the next model down (<code>audit.downgrade_targets</code> in <code>pricing.yaml</code>). This is an upper bound: it assumes the cheaper model's answers are good enough, which the audit cannot see. Short average outputs often mean classification or extraction, which tend to move down well. Check quality on real requests with <code>triage simulate replay.jsonl -t MODEL --dry-run</code> first.</p>
 <div class="scroll"><table>
 <thead><tr><th>Feature</th><th>Model</th><th>Try</th><th class="num">Requests</th><th class="num">Avg output</th><th>When</th><th class="num">Current</th><th class="num">On cheaper model</th><th class="num">Up to</th></tr></thead>
 <tbody>
 {% for s in r.switch_candidates %}
-<tr><td class="model">{{ s.feature }}</td><td class="model">{{ s.model }}</td><td class="model">{{ s.target }}{% if s.fast_dropped %}<span class="sub">without fast mode</span>{% endif %}</td><td class="num">{{ s.requests | tokens }}</td><td class="num">{{ s.avg_output_tokens | tokens }}</td><td class="when">{{ s.seen | span }}</td><td class="num">{{ s.current_cost | usd }}</td><td class="num">{{ s.target_cost | usd }}</td><td class="num">{{ s.estimated_savings | usd }}<span class="sub">{{ s.saving_share | pct }} less</span></td></tr>
+<tr><td class="model">{{ s.feature }}</td><td class="model">{{ s.model }}</td><td class="model">{{ s.target }}{% if s.fast_dropped %}<span class="sub">without fast mode</span>{% endif %}</td><td class="num">{{ s.requests | tokens }}</td><td class="num">{{ s.avg_output_tokens | tokens }}</td><td class="when">{{ s.seen | span }}</td><td class="num">{{ s.current_cost | usd }}</td><td class="num">{{ s.target_cost | usd }}</td><td class="num save maybe">{{ s.estimated_savings | usd }}<span class="sub">{{ s.saving_share | pct }} less</span></td></tr>
 {% endfor %}
 </tbody>
 </table></div>
 {% if r.switch_candidates | selectattr("fast_dropped") | list %}
 <p class="note">"Without fast mode": these requests used fast mode, which the cheaper model doesn't offer, so part of the saving comes from giving up that speed.</p>
 {% endif %}
+</section>
 {% endif %}
 
+<section class="part" id="spend">
 <h2>Spend concentration</h2>
 {% if pie or timeline %}
 <div class="charts">
@@ -292,6 +360,7 @@ svg .mark:hover { opacity: 0.8; }
 {% if alias_tip %}
 <p class="note">Tip: give API keys and workspaces readable names with <code>--aliases names.yaml</code> or <code>--alias ID=NAME</code>.</p>
 {% endif %}
+</section>
 </main>
 </body>
 </html>
