@@ -7,7 +7,6 @@ Colours follow the family, never its rank, so a family keeps its colour across c
 from __future__ import annotations
 
 import math
-import re
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import datetime, timedelta
@@ -23,15 +22,6 @@ _SLOTS = 8
 _MIN_LABEL_SHARE = 0.08  # pie slices smaller than this get no in-slice percentage
 _MAX_X_LABELS = 8
 _STEP = {"hour": timedelta(hours=1), "day": timedelta(days=1), "week": timedelta(weeks=1)}
-
-
-# Mirrors `insights_sql.FAMILY` (checked by a test) for display of single model ids.
-_FAMILY = re.compile(r"claude-(?:[0-9]+-)*([a-z]+)")
-
-
-def model_family(model: str) -> str:
-    m = _FAMILY.match(model)
-    return m.group(1) if m else model
 
 
 def family_name(family: str) -> str:

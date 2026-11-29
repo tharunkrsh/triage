@@ -29,6 +29,13 @@ audit:
   bloated_max_tokens_ratio: 4       # flag max_tokens > ratio * output_tokens
   top_n: 10                         # rows in the Top actions table
   max_tokens_headroom: 2            # suggested max_tokens = largest observed output * headroom
+  # "Cheaper model candidates": price the same tokens on this model, per model family.
+  # An upper bound on savings; whether quality holds is what `triage simulate` tests.
+  downgrade_targets:
+    fable: claude-opus-5-5
+    mythos: claude-opus-5-5
+    opus: claude-sonnet-5-5
+    sonnet: claude-haiku-5-5
 
 models:
   # --- Fable / Mythos ---

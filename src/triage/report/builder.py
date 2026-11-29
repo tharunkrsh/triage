@@ -12,6 +12,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from triage.aliases import short_id
 from triage.audit.models import AuditResult, Seen
+from triage.pricing import model_family
 from triage.report import audit_charts
 from triage.simulate import charts
 from triage.simulate.charts import build_charts, group_label
@@ -31,6 +32,7 @@ DETECTOR_LABELS = {
     "uncached_repeat": "Cache a repeated prompt",
     "haiku_cliff": "Avoid the long-context price cliff",
     "bloated_max_tokens": "Lower max_tokens",
+    "model_switch": "Try a cheaper model · untested",
 }
 
 
@@ -118,7 +120,7 @@ def _environment(*, html: bool) -> Environment:
     env.filters.update(usd=usd, tokens=tokens, pct=pct, ratio=ratio, md=md_cell)
     env.filters.update(ci=ci, usd_fine=usd_fine, md_text=md_text)
     env.filters.update(short=short_id, short_list=short_list, span=span, when=when)
-    env.filters.update(family=audit_charts.family_name, model_family=audit_charts.model_family)
+    env.filters.update(family=audit_charts.family_name, model_family=model_family)
     env.globals["detector_label"] = DETECTOR_LABELS.get
     env.globals["max_detail_rows"] = MAX_DETAIL_ROWS
     return env

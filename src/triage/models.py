@@ -70,6 +70,8 @@ class AuditThresholds(_Strict):
     top_n: Annotated[int, Field(ge=1)]
     # Suggested max_tokens = largest observed output * headroom; None: no suggestion.
     max_tokens_headroom: Multiplier | None = None
+    # Model family ("opus", "sonnet", ...) -> cheaper model id to price the same tokens on.
+    downgrade_targets: dict[str, str] = Field(default_factory=dict)
 
 
 class PricingConfig(_Strict):
@@ -90,6 +92,16 @@ class PricingConfig(_Strict):
         if isinstance(data, dict) and data.get("retrieved") is not None:
             data = {**data, "retrieved": str(data["retrieved"])}
         return data
+
+    @model_validator(mode="after")
+    def _downgrade_targets_known(self) -> PricingConfig:
+        targets = self.audit.downgrade_targets if self.audit else {}
+        for family, target in targets.items():
+            if target not in self.models:
+                raise ValueError(
+                    f"audit.downgrade_targets.{family}: {target!r} is not a model id in models"
+                )
+        return self
 
     @model_validator(mode="after")
     def _names_unique(self) -> PricingConfig:

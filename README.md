@@ -89,6 +89,14 @@ cover uncached repeats and cliff crossings. `max_tokens` findings have no dollar
 setting comes with a suggested value: the largest output seen with it × `max_tokens_headroom`
 from `pricing.yaml`.
 
+**Cheaper model candidates.** The audit also prices each feature's tokens on the next model
+down (`audit.downgrade_targets` in `pricing.yaml`: Opus → Sonnet 5.5, Sonnet → Haiku 5.5,
+Fable → Opus 5.5), with the target's own tiers and cliffs applied. These are upper bounds
+marked untested: the audit never sees prompts or responses, so it can't tell whether the
+cheaper model is good enough. `triage simulate` answers that on real requests. Because a
+switch and a caching fix can act on the same tokens, switch savings are shown separately and
+never added to the estimated savings total.
+
 ### Name keys, workspaces and prompts
 
 Reports shorten opaque IDs (`apikey_…N9DY`, `prompt cf1c8807`). To show readable names, pass

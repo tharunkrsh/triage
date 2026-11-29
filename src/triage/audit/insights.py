@@ -20,6 +20,7 @@ from triage.audit.models import (
     CliffGroup,
     MaxTokensGroup,
     Seen,
+    SwitchCandidate,
     TimeBucket,
     TimeUnit,
     UncachedRepeat,
@@ -101,6 +102,24 @@ def max_tokens_groups(
     ]
 
 
+def switch_candidates(query: Query, usd: ToUsd, unknown: str) -> list[SwitchCandidate]:
+    return [
+        SwitchCandidate(
+            feature=r["feature"],
+            model=r["model"],
+            target=r["target"],
+            requests=r["requests"],
+            avg_output_tokens=r["avg_output_tokens"] or 0,
+            current_cost=usd(r["current_cost"]),
+            target_cost=usd(r["target_cost"]),
+            estimated_savings=usd(r["savings"]),
+            fast_dropped=r["fast_dropped"],
+            seen=seen(r),
+        )
+        for r in query(sql.SWITCH_CANDIDATES, unknown=unknown)
+    ]
+
+
 def time_unit(con: duckdb.DuckDBPyConnection) -> TimeUnit:
     first, last = con.execute(sql.TIME_SPAN).fetchone() or (None, None)
     span = 0 if first is None else last - first
@@ -117,35 +136,62 @@ def spend_over_time(query: Query, usd: ToUsd, unit: TimeUnit) -> list[TimeBucket
 
 
 def actions(
-    uncached: Sequence[UncachedRepeat], cliffs: Sequence[CliffGroup], top_n: int
+    uncached: Sequence[UncachedRepeat],
+    cliffs: Sequence[CliffGroup],
+    switches: Sequence[SwitchCandidate],
+    top_n: int,
 ) -> list[Action]:
-    """Rank fixes with a dollar figure; bloated max_tokens has none, so it is reported apart."""
-    candidates = [
-        Action(
-            detector="uncached_repeat",
-            subject=f.label or f.system_prompt_hash,
-            model=f.model,
-            requests=f.requests,
-            detail=(
-                f"Turn on prompt caching for this system prompt (used by {', '.join(f.features)})"
-            ),
-            estimated_savings=f.estimated_savings,
-        )
-        for f in uncached
-    ] + [
-        Action(
-            detector="haiku_cliff",
-            subject=g.feature,
-            model=g.model,
-            requests=g.requests,
-            detail=(
-                f"Keep prompts under {g.threshold:,} tokens "
-                f"(these averaged {g.avg_prompt_tokens:,}), or route them to another model"
-            ),
-            estimated_savings=g.estimated_savings,
-        )
-        for g in cliffs
-    ]
+    """Rank fixes with a dollar figure; bloated max_tokens has none, so it is reported apart.
+
+    Model switches are included but flagged untested: their savings hold only if the cheaper
+    model's answers are good enough, which `triage simulate` checks.
+    """
+    candidates = (
+        [
+            Action(
+                detector="uncached_repeat",
+                subject=f.label or f.system_prompt_hash,
+                model=f.model,
+                requests=f.requests,
+                detail=(
+                    "Turn on prompt caching for this system prompt "
+                    f"(used by {', '.join(f.features)})"
+                ),
+                estimated_savings=f.estimated_savings,
+            )
+            for f in uncached
+        ]
+        + [
+            Action(
+                detector="haiku_cliff",
+                subject=g.feature,
+                model=g.model,
+                requests=g.requests,
+                detail=(
+                    f"Keep prompts under {g.threshold:,} tokens "
+                    f"(these averaged {g.avg_prompt_tokens:,}), or route them to another model"
+                ),
+                estimated_savings=g.estimated_savings,
+            )
+            for g in cliffs
+        ]
+        + [
+            Action(
+                detector="model_switch",
+                subject=s.feature,
+                model=s.model,
+                requests=s.requests,
+                detail=(
+                    f"Test {s.target} with triage simulate: the same tokens would cost "
+                    f"{s.saving_share:.0%} less if quality holds"
+                    + (" (and without fast mode, which it lacks)" if s.fast_dropped else "")
+                ),
+                estimated_savings=s.estimated_savings,
+                untested=True,
+            )
+            for s in switches
+        ]
+    )
     ranked = sorted(
         (a for a in candidates if a.estimated_savings > 0),
         key=lambda a: a.estimated_savings,

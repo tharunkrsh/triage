@@ -55,6 +55,7 @@ def _columns(
         rates = table.effective_rates(r)
         cost = table.cost(r)
         base = table.cost(r, tiered=False).total if cost.tier_applied is not None else cost.total
+        alt = table.downgrade_cost(r)
         row = {
             "idx": idx,
             "request_id": r.request_id,
@@ -75,6 +76,10 @@ def _columns(
             "cache_write": r.cache_creation_5m_input_tokens + r.cache_creation_1h_input_tokens,
             "prompt_tokens": r.prompt_tokens,
             "max_tokens": r.max_tokens,
+            "requests": r.request_count,
+            "alt_model": alt.target if alt else None,
+            "alt_cost": float(alt.cost) if alt else None,
+            "alt_drops_fast": bool(alt and alt.fast_dropped),
             "cost": float(cost.total),
             "base_cost": float(base),
             "input_rate": float(rates.input),
@@ -194,6 +199,7 @@ def run_audit(
         concentration = _concentration(con)
         cliff_groups = insights.cliff_groups(query, _usd, UNKNOWN_KEY)
         max_tokens_groups = insights.max_tokens_groups(query, thresholds, UNKNOWN_KEY)
+        switches = insights.switch_candidates(query, _usd, UNKNOWN_KEY)
         unit = insights.time_unit(con)
         over_time = insights.spend_over_time(query, _usd, unit)
         (untimed,) = query(UNTIMED_SPEND)
@@ -217,8 +223,10 @@ def run_audit(
         bloated_max_tokens=bloated,
         cliff_groups=cliff_groups,
         max_tokens_groups=max_tokens_groups,
+        switch_candidates=switches,
+        total_switch_savings=sum((s.estimated_savings for s in switches), Decimal(0)),
         concentration=concentration,
-        top_actions=insights.actions(uncached, cliff_groups, thresholds.top_n),
+        top_actions=insights.actions(uncached, cliff_groups, switches, thresholds.top_n),
         time_unit=unit,
         spend_over_time=over_time,
         untimed_spend=_usd(untimed["spend"]),

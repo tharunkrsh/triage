@@ -122,6 +122,8 @@ def _audit_table(source: str, audit_result: AuditResult) -> Table:
     table.add_column(justify="right")
     table.add_row("Total spend", usd(audit_result.total_spend))
     table.add_row("Estimated savings", usd(audit_result.total_estimated_savings))
+    if audit_result.switch_candidates:
+        table.add_row("Switch to cheaper models", f"up to {usd(audit_result.total_switch_savings)}")
     table.add_row("Priority Tier tokens ($0)", tokens(audit_result.priority.total_tokens))
     table.add_row("Uncached repeated prompts", str(len(audit_result.uncached_repeats)))
     table.add_row("100k-token cliff requests", str(len(audit_result.haiku_cliff)))

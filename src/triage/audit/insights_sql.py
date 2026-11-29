@@ -58,6 +58,27 @@ HAVING count(*) FILTER (WHERE bloated) > 0
 ORDER BY unused_tokens DESC, feature, model, max_tokens
 """
 
+# Feature x model groups that would cost less on their family's downgrade target. Priority
+# Tier rows cost $0 at the margin, so moving them saves nothing and they are left out.
+SWITCH_CANDIDATES = f"""
+SELECT
+    coalesce(feature, $unknown)                    AS feature,
+    model,
+    alt_model                                      AS target,
+    sum(coalesce(requests, 1))                     AS requests,
+    CAST(round(sum(output_tokens) / sum(coalesce(requests, 1))) AS BIGINT) AS avg_output_tokens,
+    sum(cost)                                      AS current_cost,
+    sum(alt_cost)                                  AS target_cost,
+    sum(cost) - sum(alt_cost)                      AS savings,
+    count(*) FILTER (WHERE alt_drops_fast)         AS fast_dropped,
+    {_SEEN}
+FROM usage
+WHERE alt_model IS NOT NULL AND NOT priority
+GROUP BY 1, 2, 3
+HAVING sum(cost) - sum(alt_cost) > 0
+ORDER BY savings DESC, feature, model
+"""
+
 TIME_SPAN = "SELECT min(ts) AS first_ts, max(ts) AS last_ts FROM usage WHERE ts IS NOT NULL"
 
 UNTIMED_SPEND = "SELECT coalesce(sum(cost), 0) AS spend FROM usage WHERE ts IS NULL"

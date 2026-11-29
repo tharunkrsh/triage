@@ -44,7 +44,7 @@ table { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 0
 th, td { border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
 th { background: var(--panel); font-weight: 600; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-td.when { white-space: nowrap; }
+td.when, td.model { white-space: nowrap; }
 code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.85em; word-break: break-all; }
 details { margin: 0 0 16px; }
 summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
@@ -83,6 +83,9 @@ svg .mark:hover { opacity: 0.8; }
 <div class="tiles">
   <div class="tile"><div class="label">Total spend</div><div class="value">{{ r.total_spend | usd }}</div></div>
   <div class="tile savings"><div class="label">Estimated savings</div><div class="value">{{ r.total_estimated_savings | usd }}</div></div>
+  {% if r.switch_candidates %}
+  <div class="tile"><div class="label">Switch to cheaper models</div><div class="value">up to {{ r.total_switch_savings | usd }}</div></div>
+  {% endif %}
   <div class="tile"><div class="label">Usage rows</div><div class="value">{{ r.rows | tokens }}</div></div>
   <div class="tile"><div class="label">Bleed findings</div><div class="value">{{ r.finding_count | tokens }}</div></div>
 </div>
@@ -94,10 +97,13 @@ svg .mark:hover { opacity: 0.8; }
 <thead><tr><th class="num">#</th><th>What to do</th><th>Model</th><th class="num">Requests</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for a in r.top_actions %}
-<tr><td class="num">{{ loop.index }}</td><td><strong>{{ a.subject | short }}</strong>: {{ a.detail }}<span class="sub">{{ detector_label(a.detector) }}</span></td><td>{{ a.model }}</td><td class="num">{{ a.requests | tokens }}</td><td class="num">{{ a.estimated_savings | usd }}</td></tr>
+<tr><td class="num">{{ loop.index }}</td><td><strong>{{ a.subject | short }}</strong>: {{ a.detail }}<span class="sub">{{ detector_label(a.detector) }}</span></td><td class="model">{{ a.model }}</td><td class="num">{{ a.requests | tokens }}</td><td class="num">{% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
+{% if r.top_actions | selectattr("untested") | list %}
+<p class="note">Savings can overlap: caching a prompt and moving it to a cheaper model act on the same tokens, so don't add the two together.</p>
+{% endif %}
 {% else %}
 <p class="note">No fixes with estimated savings.</p>
 {% endif %}
@@ -124,7 +130,7 @@ svg .mark:hover { opacity: 0.8; }
 <thead><tr><th>System prompt</th><th>Used by</th><th>Model</th><th class="num">Requests</th><th>When</th><th class="num">Current</th><th class="num">With caching</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for f in r.uncached_repeats %}
-<tr><td>{{ f.label | short }}</td><td>{{ f.features | join(", ") }}<span class="sub">{{ f.api_keys | short_list }}</span></td><td>{{ f.model }}</td><td class="num">{{ f.requests | tokens }}</td><td class="when">{{ f.seen | span }}</td><td class="num">{{ f.current_cost | usd }}</td><td class="num">{{ f.cached_cost | usd }}</td><td class="num">{{ f.estimated_savings | usd }}</td></tr>
+<tr><td>{{ f.label | short }}</td><td>{{ f.features | join(", ") }}<span class="sub">{{ f.api_keys | short_list }}</span></td><td class="model">{{ f.model }}</td><td class="num">{{ f.requests | tokens }}</td><td class="when">{{ f.seen | span }}</td><td class="num">{{ f.current_cost | usd }}</td><td class="num">{{ f.cached_cost | usd }}</td><td class="num">{{ f.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -136,7 +142,7 @@ svg .mark:hover { opacity: 0.8; }
 <thead><tr><th>Feature</th><th>Model</th><th class="num">Requests</th><th class="num">Avg prompt</th><th class="num">Threshold</th><th>When</th><th class="num">Actual</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for g in r.cliff_groups %}
-<tr><td>{{ g.feature }}<span class="sub">{{ g.api_keys | short_list }}</span></td><td>{{ g.model }}</td><td class="num">{{ g.requests | tokens }}</td><td class="num">{{ g.avg_prompt_tokens | tokens }}</td><td class="num">{{ g.threshold | tokens }}</td><td class="when">{{ g.seen | span }}</td><td class="num">{{ g.actual_cost | usd }}</td><td class="num">{{ g.estimated_savings | usd }}</td></tr>
+<tr><td>{{ g.feature }}<span class="sub">{{ g.api_keys | short_list }}</span></td><td class="model">{{ g.model }}</td><td class="num">{{ g.requests | tokens }}</td><td class="num">{{ g.avg_prompt_tokens | tokens }}</td><td class="num">{{ g.threshold | tokens }}</td><td class="when">{{ g.seen | span }}</td><td class="num">{{ g.actual_cost | usd }}</td><td class="num">{{ g.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -146,7 +152,7 @@ svg .mark:hover { opacity: 0.8; }
 <thead><tr><th>Time</th><th>Request</th><th>Feature</th><th>Model</th><th class="num">Prompt tokens</th><th class="num">Over by</th><th class="num">Actual</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for f in r.haiku_cliff[:max_detail_rows] %}
-<tr><td class="when">{{ f.timestamp | when }}</td><td><code>{{ f.request_id or "" }}</code></td><td>{{ f.feature or "" }}</td><td>{{ f.model }}</td><td class="num">{{ f.prompt_tokens | tokens }}</td><td class="num">{{ f.excess_tokens | tokens }}</td><td class="num">{{ f.actual_cost | usd }}</td><td class="num">{{ f.estimated_savings | usd }}</td></tr>
+<tr><td class="when">{{ f.timestamp | when }}</td><td><code>{{ f.request_id or "" }}</code></td><td>{{ f.feature or "" }}</td><td class="model">{{ f.model }}</td><td class="num">{{ f.prompt_tokens | tokens }}</td><td class="num">{{ f.excess_tokens | tokens }}</td><td class="num">{{ f.actual_cost | usd }}</td><td class="num">{{ f.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -160,7 +166,7 @@ svg .mark:hover { opacity: 0.8; }
 <thead><tr><th>Feature</th><th>Model</th><th class="num">max_tokens</th><th class="num">Flagged</th><th class="num">Largest output</th><th class="num">Suggested</th><th class="num">Unused tokens</th><th>When</th></tr></thead>
 <tbody>
 {% for g in r.max_tokens_groups %}
-<tr><td>{{ g.feature }}</td><td>{{ g.model }}</td><td class="num">{{ g.max_tokens | tokens }}</td><td class="num">{{ g.requests | tokens }} of {{ g.total_requests | tokens }}</td><td class="num">{{ g.max_output_tokens | tokens }}</td><td class="num">{{ g.suggested_max_tokens | tokens if g.suggested_max_tokens else "–" }}</td><td class="num">{{ g.unused_tokens | tokens }}</td><td class="when">{{ g.seen | span }}</td></tr>
+<tr><td>{{ g.feature }}</td><td class="model">{{ g.model }}</td><td class="num">{{ g.max_tokens | tokens }}</td><td class="num">{{ g.requests | tokens }} of {{ g.total_requests | tokens }}</td><td class="num">{{ g.max_output_tokens | tokens }}</td><td class="num">{{ g.suggested_max_tokens | tokens if g.suggested_max_tokens else "–" }}</td><td class="num">{{ g.unused_tokens | tokens }}</td><td class="when">{{ g.seen | span }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -170,12 +176,28 @@ svg .mark:hover { opacity: 0.8; }
 <thead><tr><th>Time</th><th>Request</th><th>Feature</th><th>Model</th><th class="num">max_tokens</th><th class="num">Output tokens</th><th class="num">Ratio</th></tr></thead>
 <tbody>
 {% for f in r.bloated_max_tokens[:max_detail_rows] %}
-<tr><td class="when">{{ f.timestamp | when }}</td><td><code>{{ f.request_id or "" }}</code></td><td>{{ f.feature or "" }}</td><td>{{ f.model }}</td><td class="num">{{ f.max_tokens | tokens }}</td><td class="num">{{ f.output_tokens | tokens }}</td><td class="num">{{ f.ratio | ratio }}</td></tr>
+<tr><td class="when">{{ f.timestamp | when }}</td><td><code>{{ f.request_id or "" }}</code></td><td>{{ f.feature or "" }}</td><td class="model">{{ f.model }}</td><td class="num">{{ f.max_tokens | tokens }}</td><td class="num">{{ f.output_tokens | tokens }}</td><td class="num">{{ f.ratio | ratio }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
 {% if r.bloated_max_tokens | length > max_detail_rows %}<p class="note">Showing the first {{ max_detail_rows }} of {{ r.bloated_max_tokens | length | tokens }}.</p>{% endif %}
 </details>
+{% endif %}
+
+{% if r.switch_candidates %}
+<h2>Cheaper model candidates</h2>
+<p class="note">What the same tokens would cost on the next model down (<code>audit.downgrade_targets</code> in <code>pricing.yaml</code>). This is an upper bound: it assumes the cheaper model's answers are good enough, which the audit cannot see. Short average outputs often mean classification or extraction, which tend to move down well. Check quality on real requests with <code>triage simulate replay.jsonl -t MODEL --dry-run</code> first.</p>
+<div class="scroll"><table>
+<thead><tr><th>Feature</th><th>Model</th><th>Try</th><th class="num">Requests</th><th class="num">Avg output</th><th>When</th><th class="num">Current</th><th class="num">On cheaper model</th><th class="num">Up to</th></tr></thead>
+<tbody>
+{% for s in r.switch_candidates %}
+<tr><td class="model">{{ s.feature }}</td><td class="model">{{ s.model }}</td><td class="model">{{ s.target }}{% if s.fast_dropped %}<span class="sub">without fast mode</span>{% endif %}</td><td class="num">{{ s.requests | tokens }}</td><td class="num">{{ s.avg_output_tokens | tokens }}</td><td class="when">{{ s.seen | span }}</td><td class="num">{{ s.current_cost | usd }}</td><td class="num">{{ s.target_cost | usd }}</td><td class="num">{{ s.estimated_savings | usd }}<span class="sub">{{ s.saving_share | pct }} less</span></td></tr>
+{% endfor %}
+</tbody>
+</table></div>
+{% if r.switch_candidates | selectattr("fast_dropped") | list %}
+<p class="note">"Without fast mode": these requests used fast mode, which the cheaper model doesn't offer, so part of the saving comes from giving up that speed.</p>
+{% endif %}
 {% endif %}
 
 <h2>Spend concentration</h2>

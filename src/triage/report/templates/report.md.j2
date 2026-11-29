@@ -8,6 +8,9 @@
 |---|---:|
 | Total spend | {{ r.total_spend | usd }} |
 | Estimated savings | {{ r.total_estimated_savings | usd }} |
+{% if r.switch_candidates %}
+| Switch to cheaper models | up to {{ r.total_switch_savings | usd }} |
+{% endif %}
 | Usage rows | {{ r.rows | tokens }} |
 | Bleed findings | {{ r.finding_count | tokens }} |
 
@@ -19,8 +22,12 @@ The fixes with the largest estimated savings, largest first.
 | # | What to do | Model | Requests | Est. savings |
 |---:|---|---|---:|---:|
 {% for a in r.top_actions %}
-| {{ loop.index }} | **{{ a.subject | short | md }}**: {{ a.detail | md }} | {{ a.model | md }} | {{ a.requests | tokens }} | {{ a.estimated_savings | usd }} |
+| {{ loop.index }} | **{{ a.subject | short | md }}**: {{ a.detail | md }}{% if a.untested %} _(untested)_{% endif %} | {{ a.model | md }} | {{ a.requests | tokens }} | {% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }} |
 {% endfor %}
+{% if r.top_actions | selectattr("untested") | list %}
+
+Savings can overlap: caching a prompt and moving it to a cheaper model act on the same tokens, so don't add the two together.
+{% endif %}
 {% else %}
 No fixes with estimated savings.
 {% endif %}
@@ -102,6 +109,22 @@ Showing the first {{ max_detail_rows }} of {{ r.bloated_max_tokens | length | to
 {% endif %}
 
 </details>
+
+{% endif %}
+{% if r.switch_candidates %}
+## Cheaper model candidates
+
+What the same tokens would cost on the next model down (`audit.downgrade_targets` in `pricing.yaml`). This is an upper bound: it assumes the cheaper model's answers are good enough, which the audit cannot see. Check quality on real requests with `triage simulate replay.jsonl -t MODEL --dry-run` first.
+
+| Feature | Model | Try | Requests | Avg output | When | Current | On cheaper model | Up to |
+|---|---|---|---:|---:|---|---:|---:|---:|
+{% for s in r.switch_candidates %}
+| {{ s.feature | md }} | {{ s.model | md }} | {{ s.target | md }}{% if s.fast_dropped %} (without fast mode){% endif %} | {{ s.requests | tokens }} | {{ s.avg_output_tokens | tokens }} | {{ s.seen | span }} | {{ s.current_cost | usd }} | {{ s.target_cost | usd }} | {{ s.estimated_savings | usd }} ({{ s.saving_share | pct }} less) |
+{% endfor %}
+{% if r.switch_candidates | selectattr("fast_dropped") | list %}
+
+"Without fast mode": these requests used fast mode, which the cheaper model doesn't offer, so part of the saving comes from giving up that speed.
+{% endif %}
 
 {% endif %}
 ## Spend concentration

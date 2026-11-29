@@ -26,6 +26,10 @@ USAGE_COLUMNS: dict[str, str] = {
     "cache_write": "BIGINT",
     "prompt_tokens": "BIGINT",
     "max_tokens": "BIGINT",
+    "requests": "BIGINT",  # request_count; NULL when an aggregate does not report one
+    "alt_model": "VARCHAR",  # cheaper model from audit.downgrade_targets, if any
+    "alt_cost": "DOUBLE",  # USD for the same tokens on alt_model
+    "alt_drops_fast": "BOOLEAN",  # fast-mode request; alt_model has no fast mode
     "cost": "DOUBLE",  # USD, as billed
     "base_cost": "DOUBLE",  # USD at base (pre-cliff) rates
     "input_rate": "DOUBLE",  # USD per uncached input token, all multipliers applied

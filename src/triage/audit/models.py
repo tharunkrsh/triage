@@ -108,6 +108,25 @@ class MaxTokensGroup(_Result):
     seen: Seen = Field(default_factory=Seen)
 
 
+class SwitchCandidate(_Result):
+    """A feature x model whose tokens would cost less on a cheaper model. Quality untested."""
+
+    feature: str
+    model: str
+    target: str
+    requests: int
+    avg_output_tokens: int
+    current_cost: Decimal
+    target_cost: Decimal
+    estimated_savings: Decimal  # upper bound: assumes the target matches quality
+    fast_dropped: int = 0  # rows that used fast mode, which the target lacks
+    seen: Seen = Field(default_factory=Seen)
+
+    @property
+    def saving_share(self) -> float:
+        return float(self.estimated_savings / self.current_cost) if self.current_cost else 0.0
+
+
 class SpendShare(_Result):
     key: str
     spend: Decimal
@@ -122,7 +141,7 @@ class Concentration(_Result):
     by_workspace: list[SpendShare] = Field(default_factory=list)
 
 
-Detector = Literal["uncached_repeat", "haiku_cliff", "bloated_max_tokens"]
+Detector = Literal["uncached_repeat", "haiku_cliff", "bloated_max_tokens", "model_switch"]
 
 
 class Action(_Result):
@@ -134,6 +153,7 @@ class Action(_Result):
     requests: int
     detail: str
     estimated_savings: Decimal
+    untested: bool = False  # model switches: savings hold only if quality does
 
 
 TimeUnit = Literal["hour", "day", "week"]
@@ -156,6 +176,10 @@ class AuditResult(_Result):
     bloated_max_tokens: list[BloatedMaxTokens] = Field(default_factory=list)
     cliff_groups: list[CliffGroup] = Field(default_factory=list)
     max_tokens_groups: list[MaxTokensGroup] = Field(default_factory=list)
+    switch_candidates: list[SwitchCandidate] = Field(default_factory=list)
+    # Upper bound if every candidate's cheaper model passes. Overlaps with the cache and
+    # cliff savings (same tokens), so it is reported separately, never added to them.
+    total_switch_savings: Decimal = Decimal(0)
     concentration: Concentration = Field(default_factory=Concentration)
     top_actions: list[Action] = Field(default_factory=list)
     time_unit: TimeUnit = "day"

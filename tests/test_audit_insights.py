@@ -10,7 +10,7 @@ from tests.test_audit_bleed import T0, rec, repeats, table_with
 from triage.audit import run_audit
 from triage.audit.insights_sql import FAMILY
 from triage.ingest import load
-from triage.report.audit_charts import model_family
+from triage.pricing import model_family
 
 
 def cliff(feature: str, tokens: int, at: datetime, key: str = "key_b"):
