@@ -19,6 +19,7 @@ from triage import __version__
 from triage.aliases import load_aliases
 from triage.audit import AuditResult, run_audit
 from triage.audit.evidence import attach_evidence
+from triage.audit.gate import GateLimits, audit_gate, parse_limit
 from triage.ingest import ADAPTERS, IngestError, IngestResult, load
 from triage.ingest.base import IngestIssue
 from triage.ingest.replay import load_replays
@@ -102,6 +103,46 @@ _UntilOption = Annotated[
 ]
 _NoJsonOption = Annotated[
     bool, typer.Option("--no-json", help="Skip the machine-readable JSON report.")
+]
+
+
+def _limit_callback(value: str | None) -> Decimal | None:
+    # Parsed here as Decimal, never float, so a limit of 0.000000000001 means exactly that.
+    if value is None:
+        return None
+    try:
+        return parse_limit(value)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+
+
+# Typed str for Typer; the callback hands the command a Decimal (or None).
+_MaxSavingsOption = Annotated[
+    str | None,
+    typer.Option(
+        "--max-savings",
+        metavar="USD",
+        callback=_limit_callback,
+        help="Exit 1 after writing reports if estimated savings exceed USD.",
+    ),
+]
+_MaxSpendOption = Annotated[
+    str | None,
+    typer.Option(
+        "--max-spend",
+        metavar="USD",
+        callback=_limit_callback,
+        help="Exit 1 after writing reports if total spend exceeds USD.",
+    ),
+]
+_MaxSwitchOption = Annotated[
+    str | None,
+    typer.Option(
+        "--max-switch-savings",
+        metavar="USD",
+        callback=_limit_callback,
+        help="Exit 1 after writing reports if model-switch savings exceed USD.",
+    ),
 ]
 # A str, so that glob patterns reach the ingest path resolver untouched.
 _UsagePath = Annotated[
@@ -224,6 +265,9 @@ def audit(
     since: _SinceOption = None,
     until: _UntilOption = None,
     no_json: _NoJsonOption = False,
+    max_savings: _MaxSavingsOption = None,
+    max_spend: _MaxSpendOption = None,
+    max_switch_savings: _MaxSwitchOption = None,
 ) -> None:
     """Detect spend bleed offline and write Markdown, HTML and JSON reports. No API calls."""
     if min_pass_rate is not None and with_simulation is None:
@@ -252,6 +296,16 @@ def audit(
 
     console.print(_audit_table(source, result))
     _echo_written(md_path, html_path, json_path)
+
+    # After the reports, so a failing CI job still has them as artifacts.
+    limits = GateLimits(
+        max_savings=max_savings, max_spend=max_spend, max_switch_savings=max_switch_savings
+    )
+    breaches = audit_gate(result, limits)
+    for breach in breaches:
+        console.print(f"[red]gate:[/red] {escape(breach)}")
+    if breaches:
+        raise typer.Exit(1)
 
 
 # --------------------------------------------------------------------------- simulate

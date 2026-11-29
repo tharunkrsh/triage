@@ -179,6 +179,43 @@ uv run triage ingest logs/ --since 24h                                     # pre
 The reports show `Window: … (UTC)` in their header, and `triage-audit.json` records
 `window`, `excluded_untimed` and `excluded_outside`. Without the flags, nothing changes.
 
+### CI gate (`--max-savings` / `--max-spend`)
+
+Fail a nightly job when avoidable spend crosses a dollar limit. For example, a prompt change
+that broke caching shows up as uncached repeats the next morning:
+
+```yaml
+# .github/workflows/spend.yml (excerpt)
+- name: Spend guardrail
+  run: uv run triage audit logs/ --since 24h --max-savings 50 -o reports/
+- uses: actions/upload-artifact@v4
+  if: always()
+  with:
+    name: triage-audit
+    path: reports/
+```
+
+| Option | Exits 1 when |
+| --- | --- |
+| `--max-savings USD` | Estimated savings (uncached repeats + cliff crossings) exceed `USD` |
+| `--max-spend USD` | Total spend in the audited rows exceeds `USD` |
+| `--max-switch-savings USD` | Model-switch savings (untested upper bound) exceed `USD` |
+
+- A breach means **strictly greater than**: savings of exactly `$50` pass `--max-savings 50`.
+  Limits are parsed as exact decimals (`50`, `0.25`, `$1,000`), never floats, and must be
+  0 or more. An invalid value is rejected before anything runs.
+- Model-switch savings are **excluded** from `--max-savings`, because they hold only if the
+  cheaper model's quality does. Gate them separately with `--max-switch-savings`.
+- The `.md`, `.html` and `.json` reports are **written before the gate fails**, so the job
+  still has them as artifacts. Each breach is printed in red with the actual value, the
+  limit and the top contributing action:
+
+```text
+gate: avoidable spend $0.960004 exceeds --max-savings $0; top contributor: sha256:repeat-a on test-flat (uncached_repeat, $0.52)
+```
+
+Without these flags, the exit code is unchanged.
+
 `triage ingest <path>` previews how a file, folder or glob will be parsed. `--format` overrides auto-detection
 (`console-csv`, `console-json`, `jsonl`, `claude-code`) and `--strict` fails on the first
 invalid row.

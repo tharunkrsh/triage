@@ -298,3 +298,64 @@ def test_ingest_bad_window_fails_cleanly():
     result = runner.invoke(app, ["ingest", str(AUDIT_FIXTURES / "bleed.jsonl"), "--since", "x"])
     assert result.exit_code == 1
     assert "cannot read time" in result.output
+
+
+# --------------------------------------------------------------------------- CI gate
+
+
+def test_gate_breach_exits_1_after_writing_reports(tmp_path):
+    result = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), "--max-savings", "0")
+    assert result.exit_code == 1, result.output
+    for name in (MD, HTML, JSON):
+        assert (tmp_path / name).is_file()
+    assert "--max-savings" in result.output
+    assert "sha256:repeat-a" in result.output
+
+
+def test_gate_just_over_exact_savings_is_a_breach(tmp_path):
+    first = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path))
+    assert first.exit_code == 0, first.output
+    savings = load_audit(tmp_path).total_estimated_savings
+    at = audit(
+        str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), "--max-savings", str(savings)
+    )
+    assert at.exit_code == 0, at.output
+    under = str(savings - Decimal("0.000000000001"))
+    over = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), "--max-savings", under)
+    assert over.exit_code == 1, over.output
+
+
+def test_gate_huge_limits_exit_0(tmp_path):
+    result = audit(
+        str(AUDIT_FIXTURES / "bleed.jsonl"),
+        "-o",
+        str(tmp_path),
+        "--max-savings",
+        "1000000",
+        "--max-spend",
+        "1000000",
+        "--max-switch-savings",
+        "1000000",
+    )
+    assert result.exit_code == 0, result.output
+    assert "gate:" not in result.output
+
+
+def test_gate_max_spend_breach(tmp_path):
+    result = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), "--max-spend", "$1")
+    assert result.exit_code == 1, result.output
+    assert "--max-spend" in result.output
+
+
+@pytest.mark.parametrize("bad", ["abc", "-1"])
+def test_gate_rejects_invalid_limits(tmp_path, bad):
+    result = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), "--max-savings", bad)
+    assert result.exit_code != 0
+    assert "--max-savings" in result.output
+    assert not (tmp_path / MD).exists()  # rejected before any work
+
+
+def test_gate_clean_fixture_passes_a_zero_limit(tmp_path):
+    result = audit(str(AUDIT_FIXTURES / "clean.jsonl"), "-o", str(tmp_path), "--max-savings", "0")
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / MD).is_file()
