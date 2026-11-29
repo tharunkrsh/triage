@@ -157,15 +157,18 @@ class UsageRecord(_Strict):
     def _normalise_inputs(cls, data: Any) -> Any:
         if not isinstance(data, dict):
             return data
-        data = dict(data)
         # Console/API report "not_available" (or null) for models without geo routing.
-        if "inference_geo" in data and data["inference_geo"] in _NO_GEO:
+        fix_geo = "inference_geo" in data and data["inference_geo"] in _NO_GEO
+        speed = data.get("speed")
+        new_speed = speed.strip().lower() if isinstance(speed, str) and speed else "standard"
+        fix_speed = "speed" in data and new_speed != speed
+        if not (fix_geo or fix_speed or "cache_creation_input_tokens" in data):
+            return data  # nothing to rewrite: skip the per-row copy
+        data = dict(data)  # never mutate the caller's dict
+        if fix_geo:
             data["inference_geo"] = "global"
-        if "speed" in data:
-            speed = data["speed"]
-            data["speed"] = (
-                speed.strip().lower() if isinstance(speed, str) and speed else "standard"
-            )
+        if fix_speed:
+            data["speed"] = new_speed
         if "cache_creation_input_tokens" not in data:
             return data
         flat = data.pop("cache_creation_input_tokens")
