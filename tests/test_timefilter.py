@@ -58,6 +58,12 @@ def test_invalid_values(value):
         parse_when(value, now=NOW)
 
 
+@pytest.mark.parametrize("value", ["99999999999d", "99999999w", "0001-01-01T00:00+05:00"])
+def test_out_of_range_values_raise_value_error(value):
+    with pytest.raises(ValueError, match="too far|out of range"):
+        parse_when(value, now=NOW)
+
+
 # ================================================================ TimeWindow
 
 

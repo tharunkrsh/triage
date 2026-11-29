@@ -45,7 +45,10 @@ def parse_when(value: str, *, now: datetime) -> datetime:
     text = value.strip()
     if match := _RELATIVE.fullmatch(text):
         amount, unit = match.groups()
-        return _utc(now) - timedelta(**{_UNITS[unit]: int(amount)})
+        try:
+            return _utc(now) - timedelta(**{_UNITS[unit]: int(amount)})
+        except OverflowError:
+            raise ValueError(f"time {value!r} is too far in the past") from None
     if _DATE.fullmatch(text):
         try:
             return datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=UTC)
@@ -55,7 +58,10 @@ def parse_when(value: str, *, now: datetime) -> datetime:
         parsed = datetime.fromisoformat(text)
     except ValueError:
         raise ValueError(f"cannot read time {value!r}: expected {FORMATS_HELP}") from None
-    return _utc(parsed)
+    try:
+        return _utc(parsed)
+    except OverflowError:
+        raise ValueError(f"time {value!r} is out of range once converted to UTC") from None
 
 
 class WindowCounts(NamedTuple):

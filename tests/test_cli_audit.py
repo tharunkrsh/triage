@@ -270,6 +270,7 @@ def test_audit_window_warns_about_untimed_rows(tmp_path):
     [
         (["--since", "last tuesday"], "cannot read time"),
         (["--until", "7y"], "cannot read time"),
+        (["--since", "99999999999d"], "too far in the past"),
         (["--since", "2026-11-20", "--until", "2026-11-20"], "must be before"),
     ],
 )
