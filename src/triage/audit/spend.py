@@ -60,7 +60,7 @@ ORDER BY 1, 2
 
 # Chart granularity: hourly for spans up to this many seconds, daily up to the next, else weekly.
 _HOURLY_SPAN = 3 * 86_400
-_DAILY_SPAN = 180 * 86_400
+_DAILY_SPAN = 28 * 86_400  # past four weeks, daily bars get too thin to read
 
 
 class Spend(NamedTuple):

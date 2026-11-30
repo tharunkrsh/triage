@@ -92,7 +92,13 @@ def test_suggestion_omitted_when_not_lower(tmp_path):
 
 @pytest.mark.parametrize(
     ("span", "unit"),
-    [(timedelta(hours=5), "hour"), (timedelta(days=10), "day"), (timedelta(days=400), "week")],
+    [
+        (timedelta(hours=5), "hour"),
+        (timedelta(days=10), "day"),
+        (timedelta(days=28), "day"),
+        (timedelta(days=29), "week"),
+        (timedelta(days=400), "week"),
+    ],
 )
 def test_time_unit_follows_span(m3_table, span, unit):
     records = [rec(input_tokens=1_000, timestamp=T0), rec(input_tokens=1_000, timestamp=T0 + span)]
