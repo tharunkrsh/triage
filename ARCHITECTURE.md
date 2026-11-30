@@ -49,7 +49,8 @@ triage/
 │       │   ├── eval_judge.py    # LLM-as-a-judge scorer
 │       │   ├── stats.py         # Wilson score 95% confidence intervals
 │       │   ├── summarize.py     # DuckDB aggregates per feature, prompt version and model
-│       │   ├── cli_helpers.py   # Sampling and terminal tables
+│       │   ├── run.py           # plan() offline, execute() with the client passed in
+│       │   ├── cli_helpers.py   # Batch announcements and terminal tables
 │       │   └── models.py        # Replay task and outcome schemas
 │       └── report/
 │           ├── audit.py         # Audit report: render Markdown/HTML, write_audit_reports

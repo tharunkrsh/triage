@@ -1,13 +1,11 @@
-"""Task selection and terminal tables for `triage simulate`.
+"""Terminal output for `triage simulate`: batch announcements and Rich tables.
 
 Nothing here constructs a client or submits a batch; `cli.py` owns those steps.
 """
 
 from __future__ import annotations
 
-import random
 from collections.abc import Callable, Sequence
-from pathlib import Path
 
 import typer
 from rich.console import Console
@@ -15,50 +13,17 @@ from rich.markup import escape
 from rich.measure import Measurement
 from rich.table import Table
 
-from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import ci, usd, usd_fine
-from triage.simulate.batch import check_unique_task_ids
 from triage.simulate.models import (
-    MIXED_MODELS,
-    CandidateSummary,
     CostEstimate,
-    ReplayTask,
     SimulationResult,
     WilsonInterval,
 )
 
 
-def select_tasks(
-    tasks: Sequence[ReplayTask], source: Path | str, *, sample: int | None, seed: int
-) -> list[ReplayTask]:
-    """Validate the loaded tasks and apply `--sample`, keeping file order."""
-    if not tasks:
-        raise ValueError(f"no replayable tasks in {source}")
-    check_unique_task_ids(tasks)
-    if sample is None or sample >= len(tasks):
-        return list(tasks)
-    # Seeded, so a dry run prices exactly the tasks the paid run will submit.
-    chosen = sorted(random.Random(seed).sample(range(len(tasks)), sample))
-    return [tasks[i] for i in chosen]
-
-
-def logged_models(
-    tasks: Sequence[ReplayTask], pricing: PricingTable
-) -> dict[tuple[str | None, str | None], str]:
-    """The production model of each (feature, prompt_version) slice, or "mixed"."""
-    seen: dict[tuple[str | None, str | None], set[str]] = {}
-    for task in tasks:
-        try:
-            model = pricing.resolve(task.baseline_model)  # aliases count as one model
-        except UnknownModelError:
-            model = task.baseline_model  # unpriced, but still what production ran
-        seen.setdefault((task.feature, task.prompt_version), set()).add(model)
-    return {key: min(names) if len(names) == 1 else MIXED_MODELS for key, names in seen.items()}
-
-
-def announce(kind: str) -> Callable[[str], None]:
+def announce(kind: str, batch_id: str) -> None:
     """Print a batch id at once: paid results stay retrievable if polling is interrupted."""
-    return lambda batch_id: typer.echo(f"Submitted {kind} batch {batch_id}; waiting for results.")
+    typer.echo(f"Submitted {kind} batch {batch_id}; waiting for results.")
 
 
 def _table(title: str, headers: Sequence[str], *, compact: bool) -> Table:
@@ -134,8 +99,3 @@ def simulation_table(result: SimulationResult, console: Console | None = None) -
         return table
 
     return _fit(build, console)
-
-
-def below_pass_rate(result: SimulationResult, minimum: float) -> list[CandidateSummary]:
-    """Targets whose 95% Wilson lower bound falls short of `minimum`."""
-    return [row for row in result.overall if minimum > row.pass_rate.low]

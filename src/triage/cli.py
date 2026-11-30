@@ -22,15 +22,15 @@ from triage.audit.evidence import attach_evidence
 from triage.audit.gate import GateLimits, audit_gate, parse_limit
 from triage.ingest import ADAPTERS, IngestError, IngestResult, load
 from triage.ingest.base import IngestIssue
-from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.audit import write_audit_reports
 from triage.report.format import tokens, usd, window_text
 from triage.report.json_out import load_simulation
 from triage.report.simulate import write_simulation_reports
 
-# Modules rather than functions, so spend estimation and the paid steps can be swapped in tests.
-from triage.simulate import batch, cli_helpers, estimate, eval_judge, summarize
+# A module, so tests can swap `batch.create_client` for the offline fake.
+from triage.simulate import batch, cli_helpers
+from triage.simulate import run as simulation
 from triage.timefilter import FORMATS_HELP, TimeWindow
 
 app = typer.Typer(
@@ -356,19 +356,26 @@ def simulate(
     """Replay logged requests against other models via the Batch API; compare cost and quality."""
     try:
         pricing = PricingTable.load()
-        targets = batch.resolve_targets(target, pricing)
-        judge = None if no_judge else pricing.resolve(judge_model)
-        replays = load_replays(path)
-        source = replays.source
-        _print_issues(replays.issues)
-        tasks = cli_helpers.select_tasks(replays.tasks, source, sample=sample, seed=seed)
-        if len(tasks) < len(replays.tasks):
-            console.print(f"Sampled {len(tasks):,} of {len(replays.tasks):,} tasks (seed {seed}).")
-        cost = estimate.estimate_cost(tasks, targets, pricing, judge_model=judge)
+        sim_plan = simulation.plan(
+            path,
+            target,
+            judge_model=None if no_judge else judge_model,
+            sample=sample,
+            seed=seed,
+            pricing=pricing,
+        )
+    except simulation.PlanError as exc:
+        _print_issues(exc.issues)
+        raise _fail(str(exc)) from exc
     except (OSError, UnknownModelError, ValueError) as exc:
         raise _fail(str(exc)) from exc
 
-    console.print(cli_helpers.estimate_table(cost, console))
+    _print_issues(sim_plan.issues)
+    if len(sim_plan.tasks) < sim_plan.total_tasks:
+        console.print(
+            f"Sampled {len(sim_plan.tasks):,} of {sim_plan.total_tasks:,} tasks (seed {seed})."
+        )
+    console.print(cli_helpers.estimate_table(sim_plan.cost, console))
     if dry_run:
         console.print("Dry run: nothing was submitted.")
         return
@@ -380,43 +387,27 @@ def simulate(
     try:
         out.mkdir(parents=True, exist_ok=True)  # fail on a bad path before spending
         client = batch.create_client()
-        outcomes = batch.run_replay(
-            client, tasks, targets, pricing, on_submit=cli_helpers.announce("replay")
-        )
     except Exception as exc:  # SDK, auth and network errors all end the run the same way
         raise _fail(f"replay failed: {exc}") from exc
+    try:
+        sim_run = simulation.execute(sim_plan, client, pricing, on_submit=cli_helpers.announce)
+    except simulation.ReplayError as exc:
+        raise _fail(f"replay failed: {exc}") from exc
 
-    judge_cost, judge_error = Decimal(0), None
-    if judge is not None:
-        try:
-            judged = eval_judge.run_judge(
-                client, tasks, outcomes, judge, pricing, on_submit=cli_helpers.announce("judge")
-            )
-            outcomes, judge_cost = judged.outcomes, judged.cost
-        except Exception as exc:  # still report the replay results that are already paid for
-            judge_error = f"judge failed, reports have no verdicts: {exc}"
-
-    result = summarize.summarize_simulation(
-        outcomes,
-        targets=targets,
-        logged_models=cli_helpers.logged_models(tasks, pricing),
-        judge_model=judge,
-        judge_cost=judge_cost,
-        source=source,
-    )
+    result = sim_run.result
     written = write_simulation_reports(
-        result, outcomes, out, source=source, json_output=not no_json
+        result, sim_run.outcomes, out, source=sim_plan.source, json_output=not no_json
     )
 
     console.print(cli_helpers.simulation_table(result, console))
     console.print(f"Batch API spend (from reported usage): {usd(result.total_sim_cost)}")
     _echo_written(*written)
 
-    if judge_error is not None:
-        raise _fail(judge_error)
+    if sim_run.judge_error is not None:
+        raise _fail(sim_run.judge_error)
     if min_pass_rate is None:
         return
-    below = cli_helpers.below_pass_rate(result, min_pass_rate)
+    below = simulation.below_pass_rate(result, min_pass_rate)
     for row in below:
         console.print(
             f"[red]below --min-pass-rate:[/red] {escape(row.model)} lower bound "

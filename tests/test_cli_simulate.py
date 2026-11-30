@@ -1,10 +1,9 @@
 """`triage simulate` end to end against the fake Batch API.
 
-Seam contract: cli.py calls `estimate.estimate_cost`, `summarize.summarize_simulation` and
-`batch.create_client` through their modules, so they can be observed or replaced here.
+Seam contract: cli.py builds the client with `batch.create_client`, so the fake replaces it
+here. Planning and execution themselves are tested directly in test_simulate_run.py.
 """
 
-from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -19,11 +18,11 @@ from tests.simulate_fakes import (
     install_client,
     is_judge_request,
 )
-from triage.cli import app
+from triage.cli import DEFAULT_JUDGE_MODEL, app
 from triage.pricing import PricingTable
 from triage.report.format import usd
 from triage.report.json_out import load_simulation
-from triage.simulate import estimate, summarize
+from triage.simulate import run
 from triage.simulate.stats import wilson_interval
 
 REPLAY = Path(__file__).parent / "fixtures" / "simulate" / "replay.jsonl"
@@ -44,19 +43,16 @@ def _offline(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
 
 
-@pytest.fixture
-def estimates(monkeypatch):
-    """Record each estimate_cost() call as (kwargs, returned estimate)."""
-    calls = []
-    original = estimate.estimate_cost
-
-    def spy(*args, **kwargs):
-        result = original(*args, **kwargs)
-        calls.append((kwargs, result))
-        return result
-
-    monkeypatch.setattr(estimate, "estimate_cost", spy)
-    return calls
+def _expected_plan(*targets, judge_model=DEFAULT_JUDGE_MODEL):
+    """The plan the CLI should be printing, computed directly."""
+    return run.plan(
+        str(REPLAY),
+        list(targets),
+        judge_model=judge_model,
+        sample=None,
+        seed=0,
+        pricing=PricingTable.load(),
+    )
 
 
 def _client(monkeypatch, responder=fixture_perfect_responder) -> FakeAnthropic:
@@ -76,14 +72,14 @@ def _reports_exist(directory: Path) -> bool:
 # --------------------------------------------------------------------------- dry run
 
 
-def test_dry_run_needs_no_key_and_never_constructs_a_client(monkeypatch, tmp_path, estimates):
+def test_dry_run_needs_no_key_and_never_constructs_a_client(monkeypatch, tmp_path):
     attempts = forbid_client(monkeypatch)
 
     result = _simulate("-m", SONNET, "-m", HAIKU, "--dry-run")
 
     assert result.exit_code == 0, result.output
     assert attempts == []
-    ((_, cost),) = estimates
+    cost = _expected_plan(SONNET, HAIKU).cost
     assert [line.requests for line in cost.lines] == [VALID_TASKS, VALID_TASKS, VALID_TASKS * 2]
     assert usd(cost.expected_usd) in result.output
     assert usd(cost.upper_bound_usd) in result.output
@@ -110,22 +106,23 @@ def test_dry_run_does_not_apply_the_pass_rate_gate(monkeypatch):
 # --------------------------------------------------------------------------- judge model
 
 
-def test_judge_model_is_resolved_before_estimating(monkeypatch, estimates):
+def test_judge_model_is_resolved_before_estimating(monkeypatch):
     forbid_client(monkeypatch)
 
     result = _simulate("-m", SONNET, "--judge-model", "opus-5-5", "--dry-run")
 
     assert result.exit_code == 0, result.output
-    assert estimates[0][0]["judge_model"] == "claude-opus-5-5"
+    assert "claude-opus-5-5" in result.output
 
 
-def test_default_judge_model_is_a_priced_model(monkeypatch, estimates):
+def test_default_judge_model_is_a_priced_model(monkeypatch):
     forbid_client(monkeypatch)
 
     result = _simulate("-m", SONNET, "--dry-run")
 
     assert result.exit_code == 0, result.output
-    assert estimates[0][0]["judge_model"] in PricingTable.load().config.models
+    assert DEFAULT_JUDGE_MODEL in PricingTable.load().config.models
+    assert DEFAULT_JUDGE_MODEL in result.output
 
 
 @pytest.mark.parametrize("extra", [["--dry-run"], []], ids=["dry-run", "paid"])
@@ -141,15 +138,14 @@ def test_unknown_judge_model_fails_upfront(monkeypatch, tmp_path, extra):
 
 
 @pytest.mark.parametrize("extra", [[], ["--judge-model", "claude-nope"]])
-def test_no_judge_passes_none_and_ignores_the_judge_model(monkeypatch, estimates, extra):
+def test_no_judge_ignores_the_judge_model(monkeypatch, extra):
     forbid_client(monkeypatch)
 
     result = _simulate("-m", SONNET, "--no-judge", "--dry-run", *extra)
 
     assert result.exit_code == 0, result.output
-    kwargs, cost = estimates[0]
-    assert kwargs["judge_model"] is None
-    assert {line.role for line in cost.lines} == {"candidate"}
+    assert "candidate" in result.output
+    assert "judge" not in result.output
 
 
 def test_no_judge_submits_only_the_candidate_batch(monkeypatch):
@@ -206,7 +202,7 @@ def test_min_pass_rate_must_be_a_proportion(monkeypatch, value):
 # --------------------------------------------------------------------------- full run
 
 
-def test_run_shows_the_estimate_before_spending(monkeypatch, estimates):
+def test_run_shows_the_estimate_before_spending(monkeypatch):
     client = _client(monkeypatch)
 
     def refuse(**kwargs):
@@ -217,8 +213,10 @@ def test_run_shows_the_estimate_before_spending(monkeypatch, estimates):
     result = _simulate("-m", SONNET)
 
     assert result.exit_code != 0
-    assert usd(estimates[0][1].expected_usd) in result.output
-    assert usd(estimates[0][1].upper_bound_usd) in result.output
+    assert "replay failed: stop at submission" in result.output
+    cost = _expected_plan(SONNET).cost
+    assert usd(cost.expected_usd) in result.output
+    assert usd(cost.upper_bound_usd) in result.output
 
 
 def test_run_replays_judges_and_writes_reports(monkeypatch, tmp_path):
@@ -314,22 +312,3 @@ def test_judged_run_gates_on_all_graded_tasks(monkeypatch):
     result = _simulate("-m", SONNET, "--min-pass-rate", str(minimum))
 
     assert result.exit_code == 0, result.output
-
-
-def test_total_spend_in_the_report_includes_the_judge(monkeypatch, tmp_path):
-    _client(monkeypatch)
-    captured = []
-    original = summarize.summarize_simulation
-
-    def spy(*args, **kwargs):
-        captured.append(original(*args, **kwargs))
-        return captured[-1]
-
-    monkeypatch.setattr(summarize, "summarize_simulation", spy)
-
-    result = _simulate("-m", SONNET)
-
-    assert result.exit_code == 0, result.output
-    (summary,) = captured
-    assert summary.judge_model is not None
-    assert summary.total_sim_cost > sum((s.sim_cost for s in summary.overall), Decimal(0))
