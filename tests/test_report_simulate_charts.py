@@ -1,4 +1,4 @@
-"""SVG geometry (`simulate/charts.py`), frontier and baseline rules, and the drawn report."""
+"""SVG geometry (`report/simulate_charts.py`), frontier and baseline rules, and the drawn report."""
 
 import itertools
 import re
@@ -7,8 +7,8 @@ from xml.etree import ElementTree
 import pytest
 
 from tests.simulate_fakes import make_outcome
-from triage.report.builder import render_simulation_html, render_simulation_markdown
-from triage.simulate import charts
+from triage.report import simulate_charts as charts
+from triage.report.simulate import render_html, render_markdown
 from triage.simulate.summarize import summarize_simulation
 
 HAIKU = "claude-haiku-5-5"
@@ -115,8 +115,8 @@ def test_models_without_a_pass_are_never_on_the_frontier():
 
     assert not any(row.on_frontier for row in [*result.summaries, *result.overall])
     assert charts.build_charts(result).overall.frontier_path == ""
-    assert 'class="frontier" data-model' not in render_simulation_html(result)
-    assert "| yes |" not in render_simulation_markdown(result)
+    assert 'class="frontier" data-model' not in render_html(result)
+    assert "| yes |" not in render_markdown(result)
 
 
 def test_frontier_step_runs_through_lower_bounds_to_the_right_edge():
@@ -143,8 +143,8 @@ def test_frontier_step_runs_through_lower_bounds_to_the_right_edge():
 def test_both_reports_show_the_logged_model_in_place_of_baseline(logged, shown):
     result = _result((HAIKU, 1, 1, "0.07"), logged_models=logged)
 
-    html = render_simulation_html(result)
-    markdown = render_simulation_markdown(result)
+    html = render_html(result)
+    markdown = render_markdown(result)
 
     assert "<th>Logged model</th>" in html and f'<td class="model">{shown}</td></tr>' in html
     row = next(r for r in markdown.splitlines() if r.startswith("| summarise /"))
@@ -155,8 +155,8 @@ def test_both_reports_show_the_logged_model_in_place_of_baseline(logged, shown):
 def test_logged_model_text_from_the_input_file_is_escaped():
     result = _result((HAIKU, 1, 1, "0.07"), logged_models={("summarise", "v1"): "<b>a|b</b>"})
 
-    assert "<b>a" not in render_simulation_html(result)
-    markdown = render_simulation_markdown(result)
+    assert "<b>a" not in render_html(result)
+    markdown = render_markdown(result)
     assert "<b>a" not in markdown and "a|b" not in markdown
 
 
@@ -169,7 +169,7 @@ def _svgs(html: str, kind: str):
 
 
 def test_overall_chart_comes_first_with_gridlines_caps_and_legend():
-    html = render_simulation_html(_result((HAIKU, 3, 4, "0.01"), (SONNET, 3, 4, "0.05")))
+    html = render_html(_result((HAIKU, 3, 4, "0.01"), (SONNET, 3, 4, "0.05")))
 
     (overall,) = _svgs(html, "overall")
     assert html.index('<svg class="overall"') < html.index('<svg class="slice"')
@@ -186,7 +186,7 @@ def test_overall_chart_comes_first_with_gridlines_caps_and_legend():
 def test_slice_charts_collapse_only_when_every_slice_is_tiny(n, collapsed):
     result = _result((HAIKU, 1, n, "0.01", "a"), (HAIKU, 1, 1, "0.01", "b"))
 
-    html = render_simulation_html(result)
+    html = render_html(result)
 
     assert ("<details>" in html) is collapsed
     assert len(_svgs(html, "slice")) == 2

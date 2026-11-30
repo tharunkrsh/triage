@@ -10,6 +10,7 @@ from tests.conftest import AUDIT_FIXTURES
 from triage.audit import run_audit
 from triage.audit.models import Seen, SpendShare, TimeBucket
 from triage.ingest import load
+from triage.report.audit import render_html, render_markdown
 from triage.report.audit_charts import (
     bucket_label,
     build_pie,
@@ -17,7 +18,7 @@ from triage.report.audit_charts import (
     family_slots,
     nice_ceiling,
 )
-from triage.report.builder import render_html, render_markdown, span
+from triage.report.format import span
 
 T0 = datetime(2026, 11, 18, 9, 0, tzinfo=UTC)
 

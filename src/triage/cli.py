@@ -24,8 +24,10 @@ from triage.ingest import ADAPTERS, IngestError, IngestResult, load
 from triage.ingest.base import IngestIssue
 from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
-from triage.report.builder import render_html, render_markdown, tokens, usd, window_text
-from triage.report.json_out import load_simulation, write_audit_json
+from triage.report.audit import write_audit_reports
+from triage.report.format import tokens, usd, window_text
+from triage.report.json_out import load_simulation
+from triage.report.simulate import write_simulation_reports
 
 # Modules rather than functions, so spend estimation and the paid steps can be swapped in tests.
 from triage.simulate import batch, cli_helpers, estimate, eval_judge, summarize
@@ -37,7 +39,6 @@ app = typer.Typer(
 )
 console = Console()
 _MAX_ISSUES_SHOWN = 10
-REPORT_STEM = "triage-audit"
 DEFAULT_JUDGE_MODEL = "claude-sonnet-5-5"
 
 
@@ -289,13 +290,10 @@ def audit(
     _warn_untimed(result.excluded_untimed)
     out = _out_dir(output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    md_path, html_path = out / f"{REPORT_STEM}.md", out / f"{REPORT_STEM}.html"
-    md_path.write_text(render_markdown(result, source=source), encoding="utf-8")
-    html_path.write_text(render_html(result, source=source), encoding="utf-8")
-    json_path = None if no_json else write_audit_json(result, source, out)
+    written = write_audit_reports(result, source, out, json_output=not no_json)
 
     console.print(_audit_table(source, result))
-    _echo_written(md_path, html_path, json_path)
+    _echo_written(*written)
 
     # After the reports, so a failing CI job still has them as artifacts.
     limits = GateLimits(
@@ -406,7 +404,7 @@ def simulate(
         judge_cost=judge_cost,
         source=source,
     )
-    written = cli_helpers.write_reports(
+    written = write_simulation_reports(
         result, outcomes, out, source=source, json_output=not no_json
     )
 

@@ -1,4 +1,4 @@
-"""DuckDB aggregation (`simulate/summarize.py`) and the simulate reports."""
+"""DuckDB aggregation (`simulate/summarize.py`) and the simulate reports (`report/simulate.py`)."""
 
 import math
 import re
@@ -9,8 +9,10 @@ import duckdb
 import pytest
 
 from tests.simulate_fakes import make_outcome
-from triage.report import builder
-from triage.report.builder import render_simulation_html, render_simulation_markdown
+from triage.report import simulate as sim_report
+from triage.report._jinja import environment
+from triage.report.format import ci, pct, usd
+from triage.report.json_out import load_simulation
 from triage.simulate.stats import wilson_interval
 from triage.simulate.summarize import summarize_simulation
 
@@ -222,20 +224,20 @@ def test_no_outcomes_still_summarises_targets():
 def test_ci_shows_the_point_estimate_and_bounds():
     interval = wilson_interval(3, 4)
 
-    text = builder.ci(interval)
+    text = ci(interval)
 
     for value in (interval.p_hat, interval.low, interval.high):
-        assert builder.pct(value) in text
+        assert pct(value) in text
 
 
 @pytest.mark.parametrize("interval", [wilson_interval(0, 0), None])
 def test_ci_renders_missing_evidence_as_na(interval):
-    assert "n/a" in builder.ci(interval)
+    assert "n/a" in ci(interval)
 
 
 @pytest.mark.parametrize("html", [True, False])
 def test_ci_is_registered_as_a_template_filter(html):
-    assert builder._environment(html=html).filters["ci"] is builder.ci
+    assert environment(html=html).filters["ci"] is ci
 
 
 # --------------------------------------------------------------------------- reports
@@ -243,8 +245,8 @@ def test_ci_is_registered_as_a_template_filter(html):
 
 def _render_both(result, outcomes=()):
     return (
-        render_simulation_html(result, outcomes),
-        render_simulation_markdown(result, outcomes),
+        sim_report.render_html(result, outcomes),
+        sim_report.render_markdown(result, outcomes),
     )
 
 
@@ -254,8 +256,8 @@ def test_reports_name_models_pass_rates_and_spend():
 
     for report in _render_both(result, outcomes):
         assert HAIKU in report
-        assert builder.pct(0.75) in report
-        assert builder.usd(result.total_sim_cost) in report
+        assert pct(0.75) in report
+        assert usd(result.total_sim_cost) in report
 
 
 @pytest.mark.parametrize(
@@ -282,7 +284,7 @@ def test_html_autoescapes_model_text():
     outcomes = [graded.model_copy(update={"judge": verdict})]
     result = summarize_simulation(outcomes, targets=[SONNET], source="<u>file</u>.jsonl")
 
-    html = render_simulation_html(result, outcomes)
+    html = sim_report.render_html(result, outcomes)
 
     for raw in ("<script>alert", "<img src=x", "<b>feat", "<i>task", "<u>file"):
         assert raw not in html
@@ -295,7 +297,7 @@ def test_markdown_cells_survive_pipes_and_newlines():
     outcomes = [make_outcome(det=True, feature="a|b\nc")]
     result = summarize_simulation(outcomes, targets=[SONNET])
 
-    markdown = render_simulation_markdown(result, outcomes)
+    markdown = sim_report.render_markdown(result, outcomes)
 
     assert "a&#124;b c" in markdown
     assert "a|b" not in markdown
@@ -304,7 +306,7 @@ def test_markdown_cells_survive_pipes_and_newlines():
 def test_html_is_self_contained():
     result = summarize_simulation(_graded(SONNET, 1, 2), targets=[SONNET])
 
-    html = render_simulation_html(result)
+    html = sim_report.render_html(result)
 
     assert "<script" not in html
     assert not re.search(r"""(src|href)\s*=\s*["']https?:""", html)
@@ -346,7 +348,7 @@ def test_svg_plots_each_model_without_dividing_by_zero(targets, costs):
     ]
     result = summarize_simulation(outcomes, targets=targets)
 
-    points = _points(render_simulation_html(result, outcomes))
+    points = _points(sim_report.render_html(result, outcomes))
 
     assert set(points) == set(targets)
     assert all(math.isfinite(v) and v >= 0 for xy in points.values() for v in xy)
@@ -359,7 +361,7 @@ def test_svg_places_costlier_models_further_right_and_better_models_higher():
     ]
     result = summarize_simulation(outcomes, targets=[HAIKU, OPUS])
 
-    points = _points(render_simulation_html(result, outcomes))
+    points = _points(sim_report.render_html(result, outcomes))
 
     assert points[HAIKU][0] < points[OPUS][0]
     assert points[HAIKU][1] > points[OPUS][1]  # SVG y grows downward
@@ -369,12 +371,42 @@ def test_svg_omits_models_without_evidence():
     outcomes = _graded(SONNET, 1, 1)
     result = summarize_simulation(outcomes, targets=[SONNET, HAIKU])
 
-    assert set(_points(render_simulation_html(result, outcomes))) == {SONNET}
+    assert set(_points(sim_report.render_html(result, outcomes))) == {SONNET}
 
 
 def test_chart_is_safe_when_no_model_has_evidence():
     result = summarize_simulation([], targets=[SONNET])
 
-    html = render_simulation_html(result)
+    html = sim_report.render_html(result)
 
     assert "<circle" not in html
+
+
+# --------------------------------------------------------------------------- writing
+
+
+def test_write_simulation_reports_writes_markdown_html_and_json(tmp_path):
+    outcomes = [make_outcome("t1", det=True)]
+    result = summarize_simulation(outcomes, targets=[SONNET], source="replay.jsonl")
+
+    written = sim_report.write_simulation_reports(result, outcomes, tmp_path)
+
+    assert written.md == tmp_path / "triage-simulate.md"
+    assert written.html == tmp_path / "triage-simulate.html"
+    assert written.json == tmp_path / "triage-simulate.json"
+    markdown, html = (path.read_text(encoding="utf-8") for path in (written.md, written.html))
+    assert markdown == sim_report.render_markdown(result, outcomes)
+    assert "<h1>triage simulation report</h1>" in html
+    assert load_simulation(written.json) == result
+
+
+def test_write_simulation_reports_can_skip_json(tmp_path):
+    outcomes = [make_outcome("t1", det=True)]
+    result = summarize_simulation(outcomes, targets=[SONNET])
+
+    *_, json_path = sim_report.write_simulation_reports(
+        result, outcomes, tmp_path, json_output=False
+    )
+
+    assert json_path is None
+    assert not (tmp_path / "triage-simulate.json").exists()

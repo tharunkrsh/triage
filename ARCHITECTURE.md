@@ -49,11 +49,17 @@ triage/
 │       │   ├── eval_judge.py    # LLM-as-a-judge scorer
 │       │   ├── stats.py         # Wilson score 95% confidence intervals
 │       │   ├── summarize.py     # DuckDB aggregates per feature, prompt version and model
-│       │   ├── charts.py        # Inline SVG charts for the report
-│       │   ├── cli_helpers.py   # Sampling, terminal tables, report writing
+│       │   ├── cli_helpers.py   # Sampling and terminal tables
 │       │   └── models.py        # Replay task and outcome schemas
 │       └── report/
-│           ├── builder.py       # Jinja2 renderer and formatting helpers
+│           ├── audit.py         # Audit report: render Markdown/HTML, write_audit_reports
+│           ├── simulate.py      # Simulation report: render Markdown/HTML, write_simulation_reports
+│           ├── format.py        # Pure formatters (usd, ci, span, ...) for reports and the CLI
+│           ├── _jinja.py        # Jinja2 environments, filters and labels
+│           ├── audit_charts.py  # Inline SVG pie and timeline for the audit report
+│           ├── simulate_charts.py # Inline SVG cost vs pass-rate charts
+│           ├── json_out.py      # Versioned JSON envelopes (write and load)
+│           ├── paths.py         # ReportPaths: the files one run writes
 │           └── templates/
 │               ├── report.html.j2
 │               ├── report.md.j2

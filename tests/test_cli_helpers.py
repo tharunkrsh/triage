@@ -21,8 +21,7 @@ from tests.simulate_fakes import (
 )
 from triage import cli
 from triage.pricing import PricingTable
-from triage.report.builder import ci, usd, usd_fine
-from triage.report.json_out import load_simulation
+from triage.report.format import ci, usd, usd_fine
 from triage.simulate import cli_helpers
 from triage.simulate.models import CostEstimate, CostLine, SimulationResult
 from triage.simulate.summarize import summarize_simulation
@@ -191,32 +190,7 @@ def test_simulation_table_without_graded_tasks_says_not_applicable():
     assert "n/a (n=0)" in text
 
 
-# --------------------------------------------------------------------------- reports + gate
-
-
-def test_write_reports_writes_markdown_html_and_json(tmp_path):
-    outcomes = [make_outcome("t1", det=True)]
-    result = _result(*outcomes)
-
-    md_path, html_path, json_path = cli_helpers.write_reports(result, outcomes, tmp_path)
-
-    assert (md_path, html_path) == tuple(tmp_path / name for name in REPORTS)
-    assert json_path == tmp_path / "triage-simulate.json"
-    markdown, html = (path.read_text(encoding="utf-8") for path in (md_path, html_path))
-    assert markdown.startswith("# triage simulation report")
-    assert "<h1>triage simulation report</h1>" in html
-    assert load_simulation(json_path) == result
-
-
-def test_write_reports_can_skip_json(tmp_path):
-    outcomes = [make_outcome("t1", det=True)]
-
-    *_, json_path = cli_helpers.write_reports(
-        _result(*outcomes), outcomes, tmp_path, json_output=False
-    )
-
-    assert json_path is None
-    assert not (tmp_path / "triage-simulate.json").exists()
+# --------------------------------------------------------------------------- gate
 
 
 def test_below_pass_rate_compares_the_lower_bound_strictly():

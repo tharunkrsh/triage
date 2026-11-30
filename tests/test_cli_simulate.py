@@ -21,7 +21,7 @@ from tests.simulate_fakes import (
 )
 from triage.cli import app
 from triage.pricing import PricingTable
-from triage.report.builder import usd
+from triage.report.format import usd
 from triage.report.json_out import load_simulation
 from triage.simulate import estimate, summarize
 from triage.simulate.stats import wilson_interval

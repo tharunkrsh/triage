@@ -12,7 +12,7 @@ from triage.cli import app
 from triage.ingest import load
 from triage.models import UsageRecord
 from triage.pricing import PRICING_ENV_VAR, PricingTable
-from triage.report.builder import render_html, render_markdown
+from triage.report.audit import render_html, render_markdown
 
 # test-flat ($2/$10 per MTok) moves to test-cliff ($1/$5, $5/$25 above 100k prompt tokens).
 TARGETS = "top_n: 5\n  downgrade_targets:\n    test-flat: test-cliff"

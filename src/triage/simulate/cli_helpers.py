@@ -1,4 +1,4 @@
-"""Task selection, terminal tables and report output for `triage simulate`.
+"""Task selection and terminal tables for `triage simulate`.
 
 Nothing here constructs a client or submits a batch; `cli.py` owns those steps.
 """
@@ -16,26 +16,16 @@ from rich.measure import Measurement
 from rich.table import Table
 
 from triage.pricing import PricingTable, UnknownModelError
-from triage.report.builder import (
-    ci,
-    render_simulation_html,
-    render_simulation_markdown,
-    usd,
-    usd_fine,
-)
-from triage.report.json_out import write_simulation_json
+from triage.report.format import ci, usd, usd_fine
 from triage.simulate.batch import check_unique_task_ids
 from triage.simulate.models import (
     MIXED_MODELS,
-    CandidateOutcome,
     CandidateSummary,
     CostEstimate,
     ReplayTask,
     SimulationResult,
     WilsonInterval,
 )
-
-REPORT_STEM = "triage-simulate"
 
 
 def select_tasks(
@@ -144,28 +134,6 @@ def simulation_table(result: SimulationResult, console: Console | None = None) -
         return table
 
     return _fit(build, console)
-
-
-def write_reports(
-    result: SimulationResult,
-    outcomes: Sequence[CandidateOutcome],
-    out: Path,
-    *,
-    source: str | None = None,
-    json_output: bool = True,
-) -> tuple[Path, Path, Path | None]:
-    """Write the Markdown, HTML and (unless disabled) JSON reports into the directory `out`.
-
-    The JSON path is None when `json_output` is False.
-    """
-    md_path, html_path = out / f"{REPORT_STEM}.md", out / f"{REPORT_STEM}.html"
-    md_path.write_text(render_simulation_markdown(result, outcomes), encoding="utf-8")
-    html_path.write_text(render_simulation_html(result, outcomes), encoding="utf-8")
-    json_path = None
-    if json_output:
-        json_source = source if source is not None else result.source or ""
-        json_path = write_simulation_json(result, json_source, out)
-    return md_path, html_path, json_path
 
 
 def below_pass_rate(result: SimulationResult, minimum: float) -> list[CandidateSummary]:

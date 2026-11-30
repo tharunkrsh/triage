@@ -9,7 +9,7 @@ from typer.testing import CliRunner
 from tests.conftest import AUDIT_FIXTURES, M3_PRICING
 from triage.cli import app
 from triage.pricing import PRICING_ENV_VAR
-from triage.report.builder import usd
+from triage.report.format import usd
 from triage.report.json_out import load_audit, write_simulation_json
 from triage.simulate.models import CandidateSummary, SimulationResult
 from triage.simulate.stats import wilson_interval

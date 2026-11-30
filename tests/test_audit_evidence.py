@@ -6,7 +6,7 @@ import pytest
 
 from triage.audit.evidence import attach_evidence
 from triage.audit.models import Action, AuditResult, SwitchCandidate
-from triage.report.builder import render_html, render_markdown
+from triage.report.audit import render_html, render_markdown
 from triage.simulate.models import MIXED_MODELS, CandidateSummary, SimulationResult
 from triage.simulate.stats import wilson_interval
 

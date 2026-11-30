@@ -1,6 +1,6 @@
 """SVG geometry for the simulate report's cost vs pass-rate charts.
 
-Everything is computed here in viewBox units; `report/templates/simulate.html.j2` only draws it.
+Everything is computed here in viewBox units; `templates/simulate.html.j2` only draws it.
 """
 
 from __future__ import annotations

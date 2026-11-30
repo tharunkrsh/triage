@@ -7,7 +7,7 @@ import pytest
 from rich.console import Console
 
 from tests.simulate_fakes import make_outcome
-from triage.report.builder import ci
+from triage.report.format import ci
 from triage.simulate import cli_helpers
 from triage.simulate.models import CostEstimate, CostLine, SimulationResult
 from triage.simulate.summarize import summarize_simulation
