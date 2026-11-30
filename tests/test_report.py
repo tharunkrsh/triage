@@ -206,3 +206,11 @@ def test_write_audit_reports_can_skip_json(bleed_result, tmp_path):
 
     assert written.json is None
     assert not (tmp_path / "triage-audit.json").exists()
+
+
+def test_html_sections_collapse_and_script_stays_inline(bleed_result):
+    html = render_html(bleed_result)
+    parts = html.count('<details class="part"')
+    assert parts >= 4  # the cheaper-model section only appears with candidates
+    assert html.count("<summary><h2>") == parts
+    assert "<script>" in html and not re.search(r"<script[^>]*\bsrc\s*=", html)

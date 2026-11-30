@@ -2,37 +2,41 @@
 {% macro passed(s) %}{% if s.n %}{{ s.passes | tokens }}/{{ s.n | tokens }}{% else %}–{% endif %}{% endmacro %}
 {% macro rate(s) %}{% if s.pass_rate.p_hat is not none %}{{ "%.0f%%" | format(s.pass_rate.p_hat * 100) }}{% else %}–{% endif %}{% endmacro %}
 {% macro saving(t) %}{% if t.saving_share is not none %}{{ "%.0f%%" | format(t.saving_share * 100) }}{% else %}–{% endif %}{% endmacro %}
-{% macro verdict(t) %}{{ {"holds": "Safe to switch", "below": "Not safe yet", "unrated": "Not graded", "current": "Current model"}[t] }}{% endmacro %}
+{% macro verdict(t) %}{{ {"holds": "Safe", "below": "Not safe", "unrated": "Not graded", "current": "Current"}[t] }}{% endmacro %}
+{% macro switch(p) %}{{ p.feature.feature | md }}: {{ p.feature.current | model_name }} → {{ p.tested.summary.model | model_name }}{% endmacro %}
 # Can a cheaper model do the job?
+
+{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (`{{ r.source | md }}`){% endif %}. Each answer was checked automatically for valid JSON, the expected fields and the expected tool call{% if r.judge_model %}, then scored by {{ r.judge_model | model_name }} acting as a grader against your original answer{% endif %}. "Passed" counts answers that cleared every check.
 
 ## Summary
 
 | | |
 |---|---:|
-{% if h.biggest %}
-{% set f, t = h.biggest %}
-| Biggest safe saving | {{ f.feature | md }}: {{ f.current | model_name }} → {{ t.summary.model | model_name }}, {{ t.saving | usd }} saved per 1,000 requests ({{ saving(t) }} cheaper) |
+{% if h.biggest_safe %}
+| Biggest safe saving | {{ h.biggest_safe.tested.saving | usd }} per 1,000 requests: {{ switch(h.biggest_safe) }} |
 {% else %}
 | Biggest safe saving | None yet |
 {% endif %}
-| Features safe to switch | {{ h.safe_features }} of {{ h.features }} |
-{% if h.best_value %}
-| Best value model | {{ h.best_value | model_name }} |
+{% if h.biggest_any %}
+| Biggest saving, not proven safe | {{ h.biggest_any.tested.saving | usd }} per 1,000 requests: {{ switch(h.biggest_any) }} ({{ passed(h.biggest_any.tested.summary) }} passed) |
 {% endif %}
-| Requests replayed | {{ h.requests | tokens }} |
+| Features with a safe switch | {{ h.safe_features }} of {{ h.features }} |
+| Typical safe saving | {% if h.typical_safe_share is not none %}{{ "%.0f%%" | format(h.typical_safe_share * 100) }}{% else %}–{% endif %} |
+| Requests tested | {{ h.requests | tokens }} |
 
 ## Savings by feature
 
-{% if v.features %}
-| Feature | Now | Tested | Passed | Pass rate | Likely range | Cost per 1,000 | Saving | Verdict |{% if v.any_errored %} Errored |{% endif %}
+Biggest dollar saving first.
 
-|---|---|---|---:|---:|---|---:|---:|---|{% if v.any_errored %}---:|{% endif %}
+{% if v.rows %}
+| Feature | Now | Tested | Passed | Pass rate | Likely range | Cost per 1,000 | $ saved per 1,000 | % saved | Verdict |{% if v.any_errored %} Errored |{% endif %}
 
-{% for f in v.features %}
-{% for t in f.tested %}
-| {{ f.feature | md }}{% if f.prompt_version %} ({{ f.prompt_version | md }}){% endif %} | {{ f.current | model_name }} | {{ t.summary.model | model_name }} | {{ passed(t.summary) }} | {{ rate(t.summary) }} | {% if t.summary.n %}{{ t.summary.pass_rate.low | pct }} to {{ t.summary.pass_rate.high | pct }}{% else %}–{% endif %} | {% if t.current_cost is not none and t.verdict != "current" %}{{ t.current_cost | usd }} → {% endif %}{{ t.cost | usd }} | {{ saving(t) }} | {{ verdict(t.verdict) }} |{% if v.any_errored %} {{ t.summary.errored | tokens }} |{% endif %}
+|---|---|---|---:|---:|---|---:|---:|---:|---|{% if v.any_errored %}---:|{% endif %}
 
-{% endfor %}
+{% for row in v.rows %}
+{% set f, t = row.feature, row.tested %}
+| {{ f.feature | md }}{% if f.prompt_version %} ({{ f.prompt_version | md }}){% endif %} | {{ f.current | model_name }} | {{ t.summary.model | model_name }} | {{ passed(t.summary) }} | {{ rate(t.summary) }} | {% if t.summary.n %}{{ t.summary.pass_rate.low | pct }} to {{ t.summary.pass_rate.high | pct }}{% else %}–{% endif %} | {% if t.current_cost is not none and t.verdict != "current" %}{{ t.current_cost | usd }} → {% endif %}{{ t.cost | usd }} | {% if t.saving is not none %}{{ t.saving | usd }}{% else %}–{% endif %} | {{ saving(t) }} | {{ verdict(t.verdict) }} |{% if v.any_errored %} {{ t.summary.errored | tokens }} |{% endif %}
+
 {% endfor %}
 {% else %}
 No replay outcomes.
@@ -49,10 +53,11 @@ No replay outcomes.
 ## Failures
 
 {% if v.failures %}
-| Tested | Feature | Requests | What went wrong | Example answer |
-|---|---|---:|---|---|
+| Tested | Feature | Requests | Why it failed | Example: request | Example: your original answer | Example: cheaper model's answer |
+|---|---|---:|---|---|---|---|
 {% for g in v.failures %}
-| {{ g.model | model_name }} | {{ g.feature | md }} | {{ g.task_ids | length }} | {{ g.reason | md_text }} | {{ g.excerpt | md_text }} |
+{% set ex = g.examples[0] if g.examples else none %}
+| {{ g.model | model_name }} | {{ g.feature | md }} | {{ g.task_ids | length }} | {{ g.reason | md_text }} | {{ (ex.request if ex else "") | truncate(160) | md_text }} | {{ (ex.original if ex else "") | truncate(160) | md_text }} | {{ (ex.answer if ex else "") | truncate(160) | md_text }} |
 {% endfor %}
 {% else %}
 No failed requests.
@@ -60,10 +65,11 @@ No failed requests.
 
 ## How to read this report
 
-- **What was tested:** {{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs. Each answer was checked automatically (valid JSON, expected fields, expected tool call){% if r.judge_model %}, then scored by {{ r.judge_model | model_name }} as a grader against your original answer{% endif %}. "Passed" counts answers that cleared every check.
 - **Likely range:** a handful of answers can pass by luck, so the true pass rate is very likely (95%) inside this range. Testing more requests narrows it.
-- **Safe to switch:** even the low end of the likely range is at least {{ v.bar | pct }}. Set your own bar with `--min-pass-rate`.
+- **Safe:** even the low end of the likely range is at least {{ v.bar | pct }}. Set your own bar with `--min-pass-rate`.
+- **Feature / version:** the tag in your logs for the part of your product that sent the request, and the prompt version it used.
 - **Costs:** per 1,000 requests at standard API prices, from the tokens each model used; your current model's cost comes from your logs. This test ran on the Batch API (half price) and cost {{ r.total_sim_cost | usd }}.
+- **Failure:** the answer missed an automatic check{% if r.judge_model %} or the grader scored it below a pass{% endif %}.
 {% if r.judge_model %}
 - **Grader agreement:** the grader and the automatic checks gave the same verdict {{ r.agreement | ci }}.
 {% endif %}

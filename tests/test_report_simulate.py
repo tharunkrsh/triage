@@ -307,7 +307,8 @@ def test_html_is_self_contained():
 
     html = sim_report.render_html(result)
 
-    assert "<script" not in html
+    # Inline script only (collapsing, sorting, help): nothing is ever loaded.
+    assert not re.search(r"<script[^>]*\bsrc\s*=", html)
     assert not re.search(r"""(src|href)\s*=\s*["']https?:""", html)
 
 
@@ -334,22 +335,23 @@ def test_savings_compare_with_the_logged_model_per_1000_requests():
         assert "Opus 5.5" in report and "Haiku 5.5" in report
         assert "$10.00 → $1.00" in report  # per 1,000 requests
         assert "90%" in report  # cheaper
-    assert "Biggest safe saving: summarise → Haiku 5.5" in html
+    assert "Biggest safe saving · summarise" in html
+    assert "Opus 5.5 → Haiku 5.5" in html
     assert "$9.00 <small>per 1,000 requests</small>" in html
 
 
 @pytest.mark.parametrize(
     ("passes", "bar", "verdict"),
-    [(60, None, "Safe to switch"), (55, None, "Not safe yet"), (55, 0.8, "Safe to switch")],
+    [(60, None, "Safe"), (55, None, "Not safe"), (55, 0.8, "Safe")],
 )
 def test_safe_means_the_low_end_reaches_the_bar(passes, bar, verdict):
     result, outcomes = _feature(passes, 60)
 
-    for report in (
-        sim_report.render_html(result, outcomes, min_pass_rate=bar),
-        sim_report.render_markdown(result, outcomes, min_pass_rate=bar),
-    ):
-        assert verdict in report
+    html = sim_report.render_html(result, outcomes, min_pass_rate=bar)
+    markdown = sim_report.render_markdown(result, outcomes, min_pass_rate=bar)
+
+    assert f">{verdict}</span>" in html  # short badge text so it never wraps
+    assert f"| {verdict} |" in markdown
 
 
 def test_no_safe_switch_says_so():
@@ -508,23 +510,78 @@ def test_write_simulation_reports_can_skip_json(tmp_path):
 # --------------------------------------------------------------------------- best value
 
 
-def test_best_value_is_the_cheapest_model_on_the_frontier():
+def test_biggest_unproven_saving_gets_its_own_tile():
     outcomes = [
-        *_graded(HAIKU, 3, 4, projected="0.01"),
-        *_graded(SONNET, 4, 4, projected="0.05"),
+        *_graded(HAIKU, 30, 60, projected="0.001"),  # cheapest, not safe
+        *_graded(SONNET, 60, 60, projected="0.004"),  # safe, saves less
     ]
-    result = summarize_simulation(outcomes, targets=[HAIKU, SONNET])
-    assert all(s.on_frontier for s in result.overall)
+    result = summarize_simulation(
+        outcomes,
+        targets=[HAIKU, SONNET],
+        logged_models={("summarise", "v1"): OPUS},
+        baseline_costs={("summarise", "v1"): Decimal("0.010")},
+    )
 
     html, markdown = _render_both(result, outcomes)
 
-    assert 'Best value model</div><div class="value">Haiku 5.5</div>' in html
-    assert "| Best value model | Haiku 5.5 |" in markdown
+    assert "Biggest saving, not proven safe" in html
+    assert "Your call · summarise · 30/60 passed" in html
+    assert (
+        "| Biggest safe saving | $6.00 per 1,000 requests: summarise: Opus 5.5 → Sonnet 5.5 |"
+        in markdown
+    )
+    assert "$9.00 per 1,000 requests: summarise: Opus 5.5 → Haiku 5.5 (30/60 passed)" in markdown
 
 
-def test_no_best_value_without_a_frontier():
-    outcomes = _graded(HAIKU, 0, 4)
+def test_no_unproven_tile_when_the_biggest_saving_is_safe():
+    result, outcomes = _feature(60, 60)
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert "Biggest saving, not proven safe</div>" not in html
+
+
+def test_rows_are_sorted_by_dollar_saving_and_carry_sort_keys():
+    outcomes = [
+        *_graded(HAIKU, 60, 60, projected="0.001"),
+        *_graded(SONNET, 60, 60, projected="0.004"),
+    ]
+    result = summarize_simulation(
+        outcomes,
+        targets=[SONNET, HAIKU],
+        logged_models={("summarise", "v1"): OPUS},
+        baseline_costs={("summarise", "v1"): Decimal("0.010")},
+    )
+
+    html = sim_report.render_html(result, outcomes)
+
+    table = html[html.index('id="results-table"') :]
+    assert table.index("Haiku 5.5") < table.index("Sonnet 5.5")  # $9.00 before $6.00
+    assert 'data-saving="9.000' in table and 'data-share="0.9"' in table
+    assert 'data-sort="share"' in html
+
+
+def test_how_to_read_is_hidden_help_under_each_section():
+    result, outcomes = _feature(60, 60)
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert 'class="help-toggle"' in html
+    assert html.count('<div class="help">') == 4  # summary, savings, results, failures
+    assert html.count('<details class="part"') == 4
+    assert '<p class="intro">' in html
+
+
+def test_failures_show_the_request_and_both_answers():
+    from tests.simulate_fakes import make_task
+    from triage.simulate.models import ResponseContent
+
+    task = make_task("t0", baseline_response=ResponseContent(text="the right answer"))
+    outcomes = [make_outcome("t0", HAIKU, judge=False, text="a wrong answer")]
     result = summarize_simulation(outcomes, targets=[HAIKU])
 
-    for report in _render_both(result, outcomes):
-        assert "Best value" not in report
+    html = sim_report.render_html(result, outcomes, tasks=[task])
+
+    assert "the right answer" in html
+    assert "a wrong answer" in html
+    assert "Your original answer" in html

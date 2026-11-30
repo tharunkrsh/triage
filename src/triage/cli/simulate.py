@@ -126,6 +126,7 @@ def simulate(
         source=sim_plan.source,
         json_output=not no_json,
         min_pass_rate=min_pass_rate,
+        tasks=sim_plan.tasks,
     )
 
     console.print(simulation_table(result, console))

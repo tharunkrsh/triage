@@ -1,25 +1,32 @@
 """What the simulate report shows, worked out once: savings, verdicts, charts, failure groups.
 
 The templates only lay this out. Costs are per 1,000 requests at standard API rates, so they
-read as money rather than fractions of a cent. A downgrade is "safe" when the low end of its
-95% range reaches the quality bar.
+read as money rather than fractions of a cent. A switch is "safe" when the low end of its
+95% likely range reaches the quality bar.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from decimal import Decimal
+from statistics import median
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
 from triage.report.format import model_name
 from triage.report.simulate_charts import Point, SliceChart, build_chart
-from triage.simulate.models import CandidateOutcome, CandidateSummary, SimulationResult
+from triage.report.simulate_failures import FailureGroup, group_failures
+from triage.simulate.models import (
+    CandidateOutcome,
+    CandidateSummary,
+    ReplayTask,
+    SimulationResult,
+)
 
 DEFAULT_BAR = 0.9  # without --min-pass-rate: 90% of requests, at the low end of the range
 PER = 1000  # requests per quoted cost
-_MAX_EXCERPT = 300
+FEATURE_CARDS = 6  # charted features; the rest fold away so 50 features stay readable
 
 Verdict = Literal["holds", "below", "unrated", "current"]
 
@@ -44,34 +51,52 @@ class FeatureView(_View):
     prompt_version: str | None
     current: str | None  # production model id, MIXED_MODELS or None
     current_cost: Decimal | None
-    tested: list[Tested]
+    tested: list[Tested]  # biggest saving first
     chart: SliceChart | None
 
+    @property
+    def best_saving(self) -> Decimal:
+        return max((t.saving for t in self.tested if t.saving is not None), default=Decimal(0))
 
-class FailureGroup(_View):
-    model: str
-    feature: str
-    reason: str
-    excerpt: str
-    task_ids: list[str]
+
+class Pick(_View):
+    """A headline switch: which feature, from what, to what, and how much it saves."""
+
+    feature: FeatureView
+    tested: Tested
+
+
+class ResultRow(_View):
+    feature: FeatureView
+    tested: Tested
 
 
 class Headline(_View):
     features: int
     safe_features: int
-    biggest: tuple[FeatureView, Tested] | None  # largest safe saving in dollars
-    best_value: str | None  # cheapest model on the frontier, over every feature
+    biggest_safe: Pick | None  # largest dollar saving that passed the bar
+    biggest_any: Pick | None  # largest dollar saving overall, when it isn't proven safe
+    typical_safe_share: float | None  # median of each feature's best safe saving
     requests: int  # distinct replayed requests
 
 
 class SimulationView(_View):
     bar: float
     headline: Headline
-    features: list[FeatureView]
+    features: list[FeatureView]  # biggest saving first
+    rows: list[ResultRow]  # every tested switch, biggest dollar saving first
     overall: list[Tested]
     failures: list[FailureGroup]
     failure_count: int
     any_errored: bool
+
+    @property
+    def cards(self) -> list[FeatureView]:
+        return self.features[:FEATURE_CARDS]
+
+    @property
+    def more_cards(self) -> list[FeatureView]:
+        return self.features[FEATURE_CARDS:]
 
 
 def _verdict(row: CandidateSummary, current: str | None, bar: float) -> Verdict:
@@ -95,6 +120,10 @@ def _tested(row: CandidateSummary, current: str | None, bar: float) -> Tested:
         saving=base - cost if compare and base is not None else None,
         verdict=verdict,
     )
+
+
+def _by_saving(t: Tested) -> tuple[bool, Decimal]:
+    return (t.saving is not None, t.saving if t.saving is not None else Decimal(0))
 
 
 def _chart(tested: Sequence[Tested], current: str | None, base: Decimal | None, bar: float):
@@ -126,7 +155,7 @@ def _features(result: SimulationResult, bar: float) -> list[FeatureView]:
     views = []
     for (feature, version), rows in groups.items():
         current = rows[0].logged_model
-        tested = [_tested(row, current, bar) for row in rows]
+        tested = sorted((_tested(r, current, bar) for r in rows), key=_by_saving, reverse=True)
         base = tested[0].current_cost
         views.append(
             FeatureView(
@@ -138,88 +167,61 @@ def _features(result: SimulationResult, bar: float) -> list[FeatureView]:
                 chart=_chart(tested, current, base, bar),
             )
         )
-    return views
+    return sorted(views, key=lambda f: f.best_saving, reverse=True)
 
 
-def _failures(outcomes: Sequence[CandidateOutcome]) -> tuple[list[FailureGroup], int]:
-    """Identical failures (same model, feature and reason) collapse into one row."""
-    groups: dict[tuple[str, str, str], tuple[str, list[str]]] = {}
-    count = 0
-    for o in outcomes:
-        if o.status == "succeeded" and o.passed is not False:
-            continue
-        count += 1
-        reason, excerpt = _failure_text(o)
-        key = (o.model, o.feature or "(no feature)", reason)
-        groups.setdefault(key, (excerpt, []))[1].append(o.task_id)
-    rows = [
-        FailureGroup(model=m, feature=f, reason=r, excerpt=e, task_ids=ids)
-        for (m, f, r), (e, ids) in groups.items()
+def _pick(rows: Sequence[ResultRow]) -> Pick | None:
+    with_saving = [r for r in rows if r.tested.saving is not None and r.tested.saving > 0]
+    if not with_saving:
+        return None
+    best = max(with_saving, key=lambda r: r.tested.saving or Decimal(0))
+    return Pick(feature=best.feature, tested=best.tested)
+
+
+def _headline(
+    features: Sequence[FeatureView], rows: Sequence[ResultRow], requests: int
+) -> Headline:
+    safe_rows = [r for r in rows if r.tested.verdict == "holds"]
+    biggest_safe, biggest_any = _pick(safe_rows), _pick(rows)
+    if biggest_any is not None and biggest_any.tested.verdict == "holds":
+        biggest_any = None  # the safe tile already shows it
+    best_safe_shares = [
+        max(t.saving_share for t in f.tested if t.verdict == "holds" and t.saving_share is not None)
+        for f in features
+        if any(t.verdict == "holds" and t.saving_share is not None for t in f.tested)
     ]
-    rows.sort(key=lambda g: (-len(g.task_ids), g.feature, g.model))
-    return rows, count
-
-
-def _clip(text: str) -> str:
-    return text if len(text) <= _MAX_EXCERPT else text[:_MAX_EXCERPT] + "…"
-
-
-def _failure_text(outcome: CandidateOutcome) -> tuple[str, str]:
-    """A plain reason, and what the model answered."""
-    if outcome.status != "succeeded":
-        return f"The request {outcome.status} (no answer to grade)", ""
-    reasons = []
-    if outcome.det is not None:
-        reasons += [_check_text(c.name, c.detail) for c in outcome.det.checks if not c.passed]
-    if outcome.judge is not None and not outcome.judge.passed:
-        reasons.append(f"Grader scored it {outcome.judge.score}/5: {outcome.judge.rationale}")
-    excerpt = ""
-    if (response := outcome.response) is not None:
-        calls = " ".join(f"{c.name}({c.input})" for c in response.tool_calls)
-        excerpt = f"{response.text} {calls}".strip()
-    return _clip("; ".join(dict.fromkeys(reasons))), _clip(excerpt)
-
-
-_CHECKS = {
-    "json_parse": "Answer was not valid JSON",
-    "json_schema": "JSON did not match the expected fields",
-    "tool_call": "Did not call the expected tool",
-}
-
-
-def _check_text(name: str, detail: str | None) -> str:
-    if name == "json_schema" and detail and detail.startswith("skipped"):
-        return _CHECKS["json_parse"]
-    return _CHECKS.get(name, f"{name}: {detail or 'failed'}")
-
-
-def _headline(result: SimulationResult, features: Sequence[FeatureView]) -> Headline:
-    safe = [(f, t) for f in features for t in f.tested if t.verdict == "holds"]
-    with_saving = [(f, t) for f, t in safe if t.saving is not None and t.saving > 0]
-    frontier = [s for s in result.overall if s.on_frontier]
-    best = min(frontier, key=lambda s: s.projected_cost_per_task, default=None)
     return Headline(
         features=len(features),
-        safe_features=len({(f.feature, f.prompt_version) for f, _ in safe}),
-        biggest=max(with_saving, key=lambda ft: ft[1].saving or 0, default=None),
-        best_value=None if best is None else best.model,
-        requests=max((s.n + s.errored for s in result.overall), default=0),
+        safe_features=len({(r.feature.feature, r.feature.prompt_version) for r in safe_rows}),
+        biggest_safe=biggest_safe,
+        biggest_any=biggest_any,
+        typical_safe_share=median(best_safe_shares) if best_safe_shares else None,
+        requests=requests,
     )
 
 
 def build_view(
-    result: SimulationResult, outcomes: Sequence[CandidateOutcome], bar: float | None = None
+    result: SimulationResult,
+    outcomes: Sequence[CandidateOutcome],
+    bar: float | None = None,
+    tasks: Sequence[ReplayTask] = (),
 ) -> SimulationView:
     level = DEFAULT_BAR if bar is None else bar
     features = _features(result, level)
-    failures, count = _failures(outcomes)
-    rows = [*result.summaries, *result.overall]
+    rows = sorted(
+        (ResultRow(feature=f, tested=t) for f in features for t in f.tested),
+        key=lambda r: _by_saving(r.tested),
+        reverse=True,
+    )
+    failures, count = group_failures(outcomes, {t.task_id: t for t in tasks})
+    requests = max((s.n + s.errored for s in result.overall), default=0)
     return SimulationView(
         bar=level,
-        headline=_headline(result, features),
+        headline=_headline(features, rows, requests),
         features=features,
+        rows=rows,
         overall=[_tested(row, None, level) for row in result.overall],
         failures=failures,
         failure_count=count,
-        any_errored=any(row.errored for row in rows),
+        any_errored=any(row.errored for row in [*result.summaries, *result.overall]),
     )

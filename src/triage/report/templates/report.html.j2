@@ -28,8 +28,8 @@
 <a href="#summary">Summary</a><a href="#actions">Top actions</a><a href="#findings">Bleed findings</a>{% if r.switch_candidates %}<a href="#switch">Cheaper models</a>{% endif %}<a href="#spend">Spend</a>
 </nav>
 
-<section class="part" id="summary">
-<h2>Summary</h2>
+<details class="part" id="summary" open>
+<summary><h2>Summary</h2></summary>
 <div class="tiles">
   <div class="tile"><div class="label">Total spend</div><div class="value">{{ r.total_spend | usd }}</div></div>
   <div class="tile savings"><div class="label">Estimated savings</div><div class="value">{{ r.total_estimated_savings | usd }}</div></div>
@@ -40,10 +40,10 @@
   <div class="tile"><div class="label">Bleed findings</div><div class="value">{{ r.finding_count | tokens }}</div></div>
 </div>
 
-</section>
+</details>
 
-<section class="part" id="actions">
-<h2>Top actions</h2>
+<details class="part" id="actions" open>
+<summary><h2>Top actions</h2></summary>
 {% if r.top_actions %}
 <div class="scroll"><table>
 <thead><tr><th class="num">#</th><th>What to do</th><th>Model</th><th class="num">Requests</th><th class="num">Est. savings</th></tr></thead>
@@ -57,10 +57,10 @@
 <p class="note">No fixes with estimated savings.</p>
 {% endif %}
 
-</section>
+</details>
 
-<section class="part" id="findings">
-<h2>Bleed findings</h2>
+<details class="part" id="findings" open>
+<summary><h2>Bleed findings</h2></summary>
 {% if not r.finding_count %}
 <p class="clean">No bleed findings.</p>
 {% endif %}
@@ -122,17 +122,17 @@
 </details>
 {% endif %}
 
-</section>
+</details>
 
 {% if r.switch_candidates %}
-<section class="part" id="switch">
+<details class="part" id="switch" open>
 {% if r.simulation_source %}
-<h2>Cheaper model candidates</h2>
+<summary><h2>Cheaper model candidates</h2></summary>
 <p class="meta">Quality evidence: <code>{{ r.simulation_source }}</code></p>
 <div class="scroll"><table>
 <thead><tr><th>Feature</th><th>Model</th><th>Try</th><th class="num">Requests</th><th class="num">Avg output</th><th>When</th><th class="num">Current</th><th class="num">On cheaper model</th><th class="num">Up to</th><th>Quality</th></tr></thead>
 {% else %}
-<h2>Cheaper model candidates <span class="badge b-model_switch">untested</span></h2>
+<summary><h2>Cheaper model candidates <span class="badge b-model_switch">untested</span></h2></summary>
 <div class="scroll"><table>
 <thead><tr><th>Feature</th><th>Model</th><th>Try</th><th class="num">Requests</th><th class="num">Avg output</th><th>When</th><th class="num">Current</th><th class="num">On cheaper model</th><th class="num">Up to</th></tr></thead>
 {% endif %}
@@ -142,11 +142,11 @@
 {% endfor %}
 </tbody>
 </table></div>
-</section>
+</details>
 {% endif %}
 
-<section class="part" id="spend">
-<h2>Spend concentration</h2>
+<details class="part" id="spend" open>
+<summary><h2>Spend concentration</h2></summary>
 {% if pie or timeline %}
 <div class="charts">
 {% if pie %}
@@ -238,7 +238,7 @@
 {% if alias_tip %}
 <p class="note">Tip: give API keys and workspaces readable names with <code>--aliases names.yaml</code> or <code>--alias ID=NAME</code>.</p>
 {% endif %}
-</section>
+</details>
 <footer class="foot">
 {% if r.priority.rows %}
 <p>{{ r.priority.total_tokens | tokens }} tokens ran on Priority Tier ({{ r.priority.rows | tokens }} row{{ "s" if r.priority.rows != 1 }}). Your capacity commitment already covers them, so they cost nothing extra and aren't counted in total spend.</p>
@@ -246,5 +246,8 @@
 <p>{% if source %}Source: <code>{{ source }}</code> · {% endif %}{{ generated }}</p>
 </footer>
 </main>
+<script>
+{% include "_interact.js.j2" %}
+</script>
 </body>
 </html>
