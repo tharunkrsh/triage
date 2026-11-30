@@ -24,3 +24,32 @@ def test_sample_replay_is_clean():
 
 def test_sample_usage_is_clean():
     assert load(str(EXAMPLES / "sample-usage.jsonl")).issues == []
+
+
+def test_demo_replay_is_clean_and_realistically_sized():
+    result = load_replays(str(EXAMPLES / "demo-replay.jsonl"))
+    assert result.issues == []
+    assert Counter(t.feature for t in result.tasks) == {
+        "support-triage": 60,
+        "code-review": 60,
+        "doc-summarise": 60,
+        "sql-agent": 60,
+    }
+    # Every task logs what production spent on it, so the report can show savings.
+    assert all(t.baseline_usage is not None for t in result.tasks)
+    mean = sum(t.baseline_usage.input_tokens for t in result.tasks) / len(result.tasks)
+    assert mean > 500
+
+
+def test_demo_replay_is_reproducible(tmp_path, monkeypatch):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "make_demo_replay", EXAMPLES.parent / "scripts" / "make_demo_replay.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module, "OUT", tmp_path / "demo.jsonl")
+    module.main()
+    shipped = (EXAMPLES / "demo-replay.jsonl").read_text(encoding="utf-8")
+    assert (tmp_path / "demo.jsonl").read_text(encoding="utf-8") == shipped
