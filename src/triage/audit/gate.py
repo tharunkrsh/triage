@@ -8,12 +8,15 @@ so they are gated separately and only on request.
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from triage.audit import actions
 from triage.audit.models import Action, AuditResult
+
+_CENT = Decimal("0.01")
+_HALF_CENT = Decimal("0.005")
 
 
 class GateLimits(BaseModel):
@@ -51,8 +54,13 @@ def _top(result: AuditResult, *, fixes: bool, switches: bool) -> Action | None:
 
 
 def money(value: Decimal) -> str:
-    """Exact dollars without trailing zeros: 0.960004000000 -> $0.960004, 50 -> $50."""
-    return f"${value.normalize():f}"
+    """Dollars to 2 dp for the message: 106.7102725 -> $106.71, 50 -> $50.00.
+
+    Only the message rounds; the comparison itself stays exact.
+    """
+    if 0 < value < _HALF_CENT:
+        return "<$0.01"
+    return f"${value.quantize(_CENT, rounding=ROUND_HALF_UP):,}"
 
 
 def _message(metric: str, flag: str, actual: Decimal, limit: Decimal, top: Action | None) -> str:

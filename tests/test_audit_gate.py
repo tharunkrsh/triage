@@ -93,7 +93,7 @@ def test_savings_message_names_metric_and_top_non_switch_action():
 def test_message_without_any_action_still_reports_the_breach():
     result = AuditResult(top_n=5, total_spend=Decimal("2"))
     (breach,) = audit_gate(result, GateLimits(max_spend=Decimal("1")))
-    assert "total spend $2 exceeds --max-spend $1" == breach
+    assert "total spend $2.00 exceeds --max-spend $1.00" == breach
 
 
 def test_several_limits_give_several_messages():
@@ -136,7 +136,15 @@ def test_parse_limit_rejects(text):
 
 @pytest.mark.parametrize(
     ("value", "text"),
-    [(Decimal("0.960004000000"), "$0.960004"), (Decimal(50), "$50"), (Decimal("0E-12"), "$0")],
+    [
+        (Decimal("106.7102725"), "$106.71"),
+        (Decimal("0.960004000000"), "$0.96"),
+        (Decimal("0.005"), "$0.01"),  # half-up, not banker's rounding
+        (Decimal(50), "$50.00"),
+        (Decimal("1234.5"), "$1,234.50"),
+        (Decimal("0.0001"), "<$0.01"),
+        (Decimal("0E-12"), "$0.00"),
+    ],
 )
-def test_money_is_exact_and_trimmed(value, text):
+def test_money_rounds_to_two_decimal_places(value, text):
     assert money(value) == text
