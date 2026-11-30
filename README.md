@@ -211,7 +211,7 @@ that broke caching shows up as uncached repeats the next morning:
   limit and the top contributing action:
 
 ```text
-gate: avoidable spend $0.960004 exceeds --max-savings $0; top contributor: sha256:repeat-a on test-flat (uncached_repeat, $0.52)
+gate: avoidable spend $0.96 exceeds --max-savings $0.00; top contributor: sha256:repeat-a on test-flat (uncached_repeat, $0.52)
 ```
 
 Without these flags, the exit code is unchanged.
