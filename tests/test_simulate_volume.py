@@ -1,5 +1,6 @@
 """Real spend per feature from a usage log (`simulate --usage`) and the raw-dollar report."""
 
+import re
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -95,10 +96,13 @@ def test_headline_tiles_use_real_dollars_with_usage():
     markdown = sim_report.render_markdown(result, outcomes, usage=VOLUME)
 
     # Haiku is 90% cheaper on a feature that spent $200: $180 over the log's period.
-    assert '$180.00 <small class="period">saved over 18–24 Nov 2026</small>' in html
-    assert "Switch every safe feature" in html
+    text = re.sub(r"<[^>]+>", "", html)
+    # 7 calendar days of usage, so about 30/7 of that a month.
+    assert "$180.00 saved over 18–24 Nov 2026 · about $771.43 a month" in text
+    assert "With safe, quality-held downgrades" in html
     assert "$ saved, 18–24 Nov 2026" in html
-    assert "| Biggest safe saving | $180.00 saved over 18–24 Nov 2026" in markdown
+    assert "| Biggest safe saving, quality held | $180.00 saved over 18–24 Nov 2026" in markdown
+    assert "(about $771.43 a month)" in markdown
 
 
 def test_without_usage_the_tiles_stay_per_1000_requests():
@@ -106,8 +110,8 @@ def test_without_usage_the_tiles_stay_per_1000_requests():
 
     html = sim_report.render_html(result, outcomes)
 
-    assert "$9.00 <small>per 1,000 requests</small>" in html
-    assert "Switch every safe feature" not in html
+    assert "per 1,000 requests</small>" in html
+    assert "quality-held downgrades" not in html
 
 
 def test_a_usage_log_without_the_feature_falls_back_to_per_1000():

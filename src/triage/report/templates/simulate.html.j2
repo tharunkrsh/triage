@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en">
+{% set fx = currency() %}
+<html lang="en"{% if fx %} data-gbp-per-usd="{{ fx.gbp_per_usd }}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -96,7 +97,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
   <text class="axis-title" x="{{ fr.left + 10 }}" y="{{ fr.top - 10 }}">Higher-quality answers</text>
   <text class="axis-title" x="{{ fr.right + 14 }}" y="{{ fr.bottom + 38 }}" text-anchor="end">More expensive (per 1,000 requests)</text>
 {% for t in c.x_ticks %}
-  <text class="tick" x="{{ t.pos }}" y="{{ fr.bottom + 17 }}" text-anchor="middle">{{ t.text }}</text>
+  <text class="tick" x="{{ t.pos }}" y="{{ fr.bottom + 17 }}" text-anchor="middle">{% if t.value is not none %}<tspan class="money" data-usd="{{ t.value }}" data-fmt="tick">{{ t.text }}</tspan>{% else %}{{ t.text }}{% endif %}</text>
 {% endfor %}
 {% if c.current_x is not none %}
   <line class="current" x1="{{ c.current_x }}" y1="{{ fr.top }}" x2="{{ c.current_x }}" y2="{{ fr.bottom }}"/>
@@ -139,7 +140,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% include "_logo.svg.j2" %}
 </header>
 <nav class="toc" aria-label="Sections">
-<a href="#summary">Summary</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#failures">Failures</a><button type="button" class="help-toggle" aria-pressed="false">How to read this report</button>
+<a href="#summary">Summary</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#failures">Failures</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}<button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
 </nav>
 <p class="intro">{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (<code>{{ r.source }}</code>){% endif %}. Each answer was compared with the one your current model gave{% if r.judge_model %}, then scored blind by {{ r.judge_model | model_name }} acting as an independent grader: it never sees which model wrote which answer{% endif %}. "Passed" counts the answers judged as good as your original.</p>
 
@@ -149,7 +150,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% if h.biggest_safe %}
 {% set p = h.biggest_safe %}
   <div class="tile savings double">
-    <div><div class="label">Biggest safe saving</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
+    <div><div class="label">Biggest safe saving, quality held</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (p.tested.traffic_saving * h.monthly_factor) | usd }} a month{% endif %}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
     <div><div class="label">Biggest safe saving · {{ p.feature.feature }}</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
   </div>
 {% else %}
@@ -158,14 +159,14 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% if h.biggest_any %}
 {% set p = h.biggest_any %}
   <div class="tile risky double">
-    <div><div class="label">Biggest saving, no quality guarantee</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
+    <div><div class="label">Biggest saving, quality not held</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (p.tested.traffic_saving * h.monthly_factor) | usd }} a month{% endif %}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
     <div><div class="label">{{ p.feature.feature }} · {{ passed(p.tested.summary) }} passed</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
   </div>
 {% endif %}
 </div>
 <div class="tiles">
 {% if h.raw %}
-  <div class="tile savings"><div class="label">Switch every safe feature</div><div class="value">{{ h.total_safe | usd }} <small class="period">saved over {{ h.period }}</small></div></div>
+  <div class="tile savings"><div class="label">With safe, quality-held downgrades</div><div class="value">{{ h.total_safe | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (h.total_safe * h.monthly_factor) | usd }} a month{% endif %}</small></div></div>
 {% endif %}
   <div class="tile savings"><div class="label">Features with a safe switch</div><div class="value">{{ h.safe_features }} <small>of {{ h.features }}</small></div></div>
   <div class="tile savings"><div class="label">Typical safe saving</div><div class="value">{% if h.typical_safe_share is not none %}{{ "%.0f%%" | format(h.typical_safe_share * 100) }}{% else %}–{% endif %}</div></div>
@@ -188,7 +189,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
   <text class="tick" x="244" y="100">likely range</text>
   <text class="safe-text" x="400" y="100" text-anchor="end">safe: 90%+</text>
 </svg>
-<p>Example: 23 of 30 passed (77%). The true rate is likely between 59% and 88%, so it is <strong>not safe</strong> yet at a 90% bar. The <strong>biggest saving, no quality guarantee</strong> tile shows where the most money is if you accept that risk, or want to test it on more requests.</p>
+<p>Example: 23 of 30 passed (77%). The true rate is likely between 59% and 88%, so it is <strong>not safe</strong> yet at a 90% bar. The <strong>biggest saving, quality not held</strong> tile shows where the most money is if you accept that risk, or want to test it on more requests.</p>
 </div>
 </details>
 
@@ -286,6 +287,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 </div>
 </details>
 <footer class="foot">
+{% if fx %}<p>£ figures use {{ fx.gbp_per_usd }} GBP per USD (mid-market, {{ fx.as_of }}); costs are computed in USD.</p>{% endif %}
 <p>{% if r.source %}Source: <code>{{ r.source }}</code> · {% endif %}Generated {{ generated }}</p>
 </footer>
 </main>

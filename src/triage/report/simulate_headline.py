@@ -33,6 +33,8 @@ class Headline(_View):
     raw: bool = False  # True with --usage: picks and totals are real dollars
     total_safe: Decimal | None = None  # every feature's best safe switch, real dollars
     period: str | None = None  # the usage log's time span, e.g. '18–24 Nov 2026'
+    # Multiply a saving over `period` by this for an estimated 30-day figure.
+    monthly_factor: Decimal | None = None
 
 
 def _amount(t: Tested, raw: bool) -> Decimal | None:
@@ -73,6 +75,7 @@ def headline(
         raw=raw,
         total_safe=_total_safe(features) if raw else None,
         period=_period(volume) if raw else None,
+        monthly_factor=_monthly_factor(volume) if raw else None,
     )
 
 
@@ -86,6 +89,14 @@ def _total_safe(features: Sequence[FeatureView]) -> Decimal:
         for f in features
     ]
     return sum((b for b in best if b > 0), Decimal(0))
+
+
+def _monthly_factor(volume: UsageVolume | None) -> Decimal | None:
+    """30 days over the calendar days the usage log covers (18–24 Nov counts as 7)."""
+    if volume is None or volume.first is None or volume.last is None:
+        return None
+    days = (volume.last.date() - volume.first.date()).days + 1
+    return Decimal(30) / Decimal(days)
 
 
 def _period(volume: UsageVolume | None) -> str | None:

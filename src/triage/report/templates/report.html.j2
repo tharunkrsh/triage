@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en">
+{% set fx = currency() %}
+<html lang="en"{% if fx %} data-gbp-per-usd="{{ fx.gbp_per_usd }}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,7 +26,7 @@
 {% include "_logo.svg.j2" %}
 </header>
 <nav class="toc" aria-label="Sections">
-<a href="#summary">Summary</a><a href="#actions">Top actions</a><a href="#findings">Bleed findings</a>{% if r.switch_candidates %}<a href="#switch">Cheaper models</a>{% endif %}<a href="#spend">Spend</a>
+<a href="#summary">Summary</a><a href="#actions">Top actions</a><a href="#findings">Bleed findings</a>{% if r.switch_candidates %}<a href="#switch">Cheaper models</a>{% endif %}<a href="#spend">Spend</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}</span>
 </nav>
 
 <details class="part" id="summary" open>
@@ -154,8 +155,8 @@
 <h3>By model family</h3>
 <svg class="pie" viewBox="0 0 {{ pie.size }} {{ pie.size }}" role="img" aria-label="Spend by model family">
 {% for s in pie.slices %}
-{% if s.path %}<path class="slice mark s{{ s.slot }}" d="{{ s.path }}"><title>{{ s.name }}: {{ s.spend | usd }} ({{ s.share | pct }})</title></path>
-{% else %}<circle class="slice mark s{{ s.slot }}" cx="{{ pie.size / 2 }}" cy="{{ pie.size / 2 }}" r="{{ pie.radius }}"><title>{{ s.name }}: {{ s.spend | usd }} ({{ s.share | pct }})</title></circle>
+{% if s.path %}<path class="slice mark s{{ s.slot }}" d="{{ s.path }}"><title>{{ s.name }}: {{ s.spend | usd_svg }} ({{ s.share | pct }})</title></path>
+{% else %}<circle class="slice mark s{{ s.slot }}" cx="{{ pie.size / 2 }}" cy="{{ pie.size / 2 }}" r="{{ pie.radius }}"><title>{{ s.name }}: {{ s.spend | usd_svg }} ({{ s.share | pct }})</title></circle>
 {% endif %}
 {% endfor %}
 {% for s in pie.slices if s.show_label %}
@@ -181,12 +182,12 @@
 <svg viewBox="0 0 {{ t.width }} {{ t.height }}" role="img" aria-label="Spend per {{ t.unit }}, stacked by model family">
 {% for tick in t.y_ticks %}
 <line class="grid" x1="{{ t.left }}" x2="{{ t.left + t.plot_w }}" y1="{{ '%.1f' | format(tick.pos) }}" y2="{{ '%.1f' | format(tick.pos) }}"/>
-<text class="tick" x="{{ t.left - 6 }}" y="{{ '%.1f' | format(tick.pos) }}" text-anchor="end" dominant-baseline="middle">{{ tick.label }}</text>
+<text class="tick" x="{{ t.left - 6 }}" y="{{ '%.1f' | format(tick.pos) }}" text-anchor="end" dominant-baseline="middle">{% if tick.value is not none %}<tspan class="money" data-usd="{{ tick.value }}" data-fmt="tick">{{ tick.label }}</tspan>{% else %}{{ tick.label }}{% endif %}</text>
 {% endfor %}
 <line class="axis" x1="{{ t.left }}" x2="{{ t.left + t.plot_w }}" y1="{{ t.top + t.plot_h }}" y2="{{ t.top + t.plot_h }}"/>
 {% for b in t.bars %}
 <g>
-<rect class="hit" x="{{ '%.1f' | format(b.x - 2) }}" y="{{ t.top }}" width="{{ '%.1f' | format(b.width + 4) }}" height="{{ t.plot_h }}"><title>{{ b.label }}: {{ b.total | usd }}{% for s in b.segments | reverse %}&#10;{{ s.name }}: {{ s.spend | usd }}{% endfor %}</title></rect>
+<rect class="hit" x="{{ '%.1f' | format(b.x - 2) }}" y="{{ t.top }}" width="{{ '%.1f' | format(b.width + 4) }}" height="{{ t.plot_h }}"><title>{{ b.label }}: {{ b.total | usd_svg }}{% for s in b.segments | reverse %}&#10;{{ s.name }}: {{ s.spend | usd_svg }}{% endfor %}</title></rect>
 {% for s in b.segments %}
 <rect class="mark s{{ s.slot }}" x="{{ '%.1f' | format(b.x) }}" y="{{ '%.1f' | format(s.y) }}" width="{{ '%.1f' | format(b.width) }}" height="{{ '%.1f' | format(s.height) }}" pointer-events="none"/>
 {% endfor %}
@@ -240,6 +241,7 @@
 {% endif %}
 </details>
 <footer class="foot">
+{% if fx %}<p>£ figures use {{ fx.gbp_per_usd }} GBP per USD (mid-market, {{ fx.as_of }}); costs are computed in USD.</p>{% endif %}
 {% if r.priority.rows %}
 <p>{{ r.priority.total_tokens | tokens }} tokens ran on Priority Tier ({{ r.priority.rows | tokens }} row{{ "s" if r.priority.rows != 1 }}). Your capacity commitment already covers them, so they cost nothing extra and aren't counted in total spend.</p>
 {% endif %}

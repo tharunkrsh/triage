@@ -13,15 +13,15 @@
 | | |
 |---|---:|
 {% if h.biggest_safe %}
-| Biggest safe saving | {% if h.raw %}{{ h.biggest_safe.tested.traffic_saving | usd }} saved over {{ h.period }}{% else %}{{ h.biggest_safe.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_safe) }} |
+| Biggest safe saving, quality held | {% if h.raw %}{{ h.biggest_safe.tested.traffic_saving | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.biggest_safe.tested.traffic_saving * h.monthly_factor) | usd }} a month){% endif %}{% else %}{{ h.biggest_safe.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_safe) }} |
 {% else %}
-| Biggest safe saving | None yet |
+| Biggest safe saving, quality held | None yet |
 {% endif %}
 {% if h.biggest_any %}
-| Biggest saving, no quality guarantee | {% if h.raw %}{{ h.biggest_any.tested.traffic_saving | usd }} saved over {{ h.period }}{% else %}{{ h.biggest_any.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_any) }} ({{ passed(h.biggest_any.tested.summary) }} passed) |
+| Biggest saving, quality not held | {% if h.raw %}{{ h.biggest_any.tested.traffic_saving | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.biggest_any.tested.traffic_saving * h.monthly_factor) | usd }} a month){% endif %}{% else %}{{ h.biggest_any.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_any) }} ({{ passed(h.biggest_any.tested.summary) }} passed) |
 {% endif %}
 {% if h.raw %}
-| Switch every safe feature | {{ h.total_safe | usd }} saved over {{ h.period }} |
+| With safe, quality-held downgrades | {{ h.total_safe | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.total_safe * h.monthly_factor) | usd }} a month){% endif %} |
 {% endif %}
 | Features with a safe switch | {{ h.safe_features }} of {{ h.features }} |
 | Typical safe saving | {% if h.typical_safe_share is not none %}{{ "%.0f%%" | format(h.typical_safe_share * 100) }}{% else %}–{% endif %} |

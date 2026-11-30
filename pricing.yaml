@@ -21,6 +21,12 @@ service_tier_multipliers:
 # Fast mode (`speed: fast`) multiplies a model's input/output rates by its fast_multiplier and
 # is never Batch-discounted. Models without fast_multiplier don't offer fast mode.
 
+# Display-only conversion for the HTML reports' $/£ switch; costs are always computed in USD.
+# Mid-market reference rate; update it when you regenerate client reports.
+currency:
+  gbp_per_usd: 0.7566
+  as_of: 2026-11-16
+
 # Bleed-detector thresholds for `triage audit`.
 audit:
   uncached_min_input_tokens: 1024   # minimum cacheable prompt length

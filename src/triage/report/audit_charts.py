@@ -115,6 +115,7 @@ class Bar(NamedTuple):
 class Tick(NamedTuple):
     pos: float
     label: str
+    value: float | None = None  # USD, for the report's $/£ switch
 
 
 class Timeline(NamedTuple):
@@ -193,6 +194,6 @@ def build_timeline(
 
     every = max(1, math.ceil(len(starts) / _MAX_X_LABELS))
     x_ticks = [Tick(b.x + b.width / 2, b.label) for b in bars[::every]]
-    y_ticks = [Tick(y_of(y_max * k / 4), _usd_tick(y_max * k / 4)) for k in range(5)]
+    y_ticks = [Tick(y_of(y_max * k / 4), _usd_tick(y_max * k / 4), y_max * k / 4) for k in range(5)]
     legend = [LegendItem(family_name(f), slots[f], family_spend[f], 0.0) for f in stack_order]
     return Timeline(width, height, left, top, plot_w, plot_h, bars, y_ticks, x_ticks, legend, unit)

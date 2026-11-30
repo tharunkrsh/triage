@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from markupsafe import Markup
 
 from triage.aliases import short_id
-from triage.pricing import model_family
+from triage.models import CurrencyRates
+from triage.pricing import PricingTable, model_family
 from triage.report import audit_charts
 from triage.report.format import (
     ci,
@@ -44,6 +47,23 @@ VERDICT_LABELS = {
 }
 
 
+def _money(tag: str):
+    """A dollar amount the page's $/£ switch can convert: the USD value rides along."""
+
+    def render(value: Decimal | float | int) -> Markup:
+        return Markup(f'<{tag} class="money" data-usd="{Decimal(str(value))}">{usd(value)}</{tag}>')
+
+    return render
+
+
+def currency() -> CurrencyRates | None:
+    """The display exchange rate from pricing.yaml, or None to hide the switch."""
+    try:
+        return PricingTable.load().config.currency
+    except (OSError, ValueError):
+        return None
+
+
 def environment(*, html: bool) -> Environment:
     env = Environment(
         loader=FileSystemLoader(TEMPLATES),
@@ -61,6 +81,11 @@ def environment(*, html: bool) -> Environment:
     env.globals["detector_label"] = DETECTOR_LABELS.get
     env.globals["verdict_label"] = VERDICT_LABELS.get
     env.globals["max_detail_rows"] = MAX_DETAIL_ROWS
+    env.globals["currency"] = currency
+    if html:  # HTML amounts carry their USD value; <tspan> inside SVG, where <span> breaks out
+        env.filters.update(usd=_money("span"), usd_svg=_money("tspan"))
+    else:
+        env.filters["usd_svg"] = usd
     return env
 
 

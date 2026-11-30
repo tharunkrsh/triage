@@ -332,7 +332,7 @@ def test_usage_turns_headline_savings_into_real_dollars(monkeypatch, tmp_path):
 
     assert result.exit_code == 0, result.output
     html = (out / REPORTS[1]).read_text(encoding="utf-8")
-    assert "saved over 18–24 Nov 2026</small>" in html
+    assert "saved over 18–24 Nov 2026 · about" in html  # with the monthly estimate
 
 
 def test_unreadable_usage_fails_before_any_client(monkeypatch, tmp_path):

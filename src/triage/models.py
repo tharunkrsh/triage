@@ -60,6 +60,24 @@ class CacheMultipliers(_Strict):
     read: Multiplier
 
 
+class CurrencyRates(_Strict):
+    """Display conversion for the HTML reports' $/£ switch (`currency:` in pricing.yaml).
+
+    Costs are always computed in USD; this only changes what the reader sees.
+    """
+
+    gbp_per_usd: Multiplier
+    as_of: str
+
+    @model_validator(mode="before")
+    @classmethod
+    def _date_as_text(cls, data: Any) -> Any:
+        # YAML parses an unquoted 2026-11-16 as a date; keep it as an ISO string.
+        if isinstance(data, dict) and data.get("as_of") is not None:
+            data = {**data, "as_of": str(data["as_of"])}
+        return data
+
+
 class AuditThresholds(_Strict):
     """Bleed-detector thresholds (`audit:` in pricing.yaml)."""
 
@@ -83,6 +101,7 @@ class PricingConfig(_Strict):
     inference_geo_multipliers: dict[str, Multiplier]
     service_tier_multipliers: dict[str, Factor] = Field(default_factory=dict)
     audit: AuditThresholds | None = None
+    currency: CurrencyRates | None = None
     models: dict[str, ModelPricing]
 
     @model_validator(mode="before")

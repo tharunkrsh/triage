@@ -76,6 +76,7 @@ class Mark(BaseModel):
 class Tick(_Model):
     pos: float
     text: str
+    value: float | None = None  # USD, for the report's $/£ switch
 
 
 class SliceChart(_Model):
@@ -207,7 +208,10 @@ def build_chart(
         frame=frame,
         marks=marks,
         grid=[Tick(pos=frame.y(rate), text=f"{rate:.0%}") for rate in GRID_RATES],
-        x_ticks=[Tick(pos=x_of(x_max * k / 2), text=_money(x_max * k / 2)) for k in range(3)],
+        x_ticks=[
+            Tick(pos=x_of(x_max * k / 2), text=_money(x_max * k / 2), value=x_max * k / 2)
+            for k in range(3)
+        ],
         safe_y=frame.y(bar),
         safe_text=f"Safe zone: {bar:.0%}+",
         current_x=current_x,

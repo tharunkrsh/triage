@@ -243,6 +243,11 @@ def test_ci_is_registered_as_a_template_filter(html):
 # --------------------------------------------------------------------------- reports
 
 
+def _visible(html: str) -> str:
+    """Text as the reader sees it: tags dropped (amounts sit in <span class="money">)."""
+    return re.sub(r"<[^>]+>", "", html)
+
+
 def _render_both(result, outcomes=()):
     return (
         sim_report.render_html(result, outcomes),
@@ -331,13 +336,14 @@ def test_savings_compare_with_the_logged_model_per_1000_requests():
 
     html, markdown = _render_both(result, outcomes)
 
-    for report in (html, markdown):
+    for report in (_visible(html), markdown):
         assert "Opus 5.5" in report and "Haiku 5.5" in report
         assert "$10.00 → $1.00" in report  # per 1,000 requests
         assert "90%" in report  # cheaper
     assert "Biggest safe saving · summarise" in html
     assert "Opus 5.5 → Haiku 5.5" in html
-    assert "$9.00 <small>per 1,000 requests</small>" in html
+    assert "Biggest safe saving, quality held" in html
+    assert "$9.00 per 1,000 requests" in _visible(html)
 
 
 @pytest.mark.parametrize(
@@ -524,14 +530,12 @@ def test_biggest_unproven_saving_gets_its_own_tile():
 
     html, markdown = _render_both(result, outcomes)
 
-    assert "Biggest saving, no quality guarantee" in html
+    assert "Biggest saving, quality not held" in html
     assert "summarise · 30/60 passed" in html
     assert "Your call" not in html
-    assert (
-        "| Biggest safe saving | $6.00 per 1,000 requests: summarise: Opus 5.5 → Sonnet 5.5 |"
-        in markdown
-    )
-    assert "| Biggest saving, no quality guarantee | $9.00 per 1,000 requests" in markdown
+    safe = "$6.00 per 1,000 requests: summarise: Opus 5.5 → Sonnet 5.5"
+    assert f"| Biggest safe saving, quality held | {safe} |" in markdown
+    assert "| Biggest saving, quality not held | $9.00 per 1,000 requests" in markdown
 
 
 def test_no_unproven_tile_when_the_biggest_saving_is_safe():
@@ -539,7 +543,7 @@ def test_no_unproven_tile_when_the_biggest_saving_is_safe():
 
     html = sim_report.render_html(result, outcomes)
 
-    assert "Biggest saving, no quality guarantee</div>" not in html
+    assert "Biggest saving, quality not held</div>" not in html
 
 
 def test_rows_are_sorted_by_dollar_saving_and_carry_sort_keys():
