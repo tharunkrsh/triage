@@ -6,7 +6,7 @@
 {% macro switch(p) %}{{ p.feature.feature | md }}: {{ p.feature.current | model_name }} → {{ p.tested.summary.model | model_name }}{% endmacro %}
 # Can a cheaper model do the job?
 
-{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (`{{ r.source | md }}`){% endif %}. Each answer was compared with the one your current model gave{% if r.judge_model %}, then scored blind by {{ r.judge_model | model_name }} acting as an independent grader: it never sees which model wrote which answer{% endif %}. "Passed" counts the answers judged as good as your original.{% if r.judge_model and r.judge_model in r.targets %} Note: {{ r.judge_model | model_name }} is also one of the tested models, so it graded some of its own answers (blind, but models can still favour their own style); pick a different grader with `--judge-model`.{% endif %}
+{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (`{{ r.source | md }}`){% endif %}. Each answer was compared with the one your current model gave. {% if r.judge_model %}An independent AI judge reviews every answer blind, never knowing which model wrote it. {% endif %}"Passed" counts the answers judged as good as your original.
 
 ## Summary
 
@@ -56,10 +56,10 @@ No replay outcomes.
 ## Insights
 
 {% if r.insights %}
-| Feature | Avg prompt | System prompt (≈) | Answer now | Answer on tested models | Refusals (now / tested) | max_tokens → suggested |
+| Feature | Avg prompt | Fixed instructions (≈) | Answer now | Answer on tested models | Refusals (now / tested) | max_tokens → suggested |
 |---|---:|---:|---:|---|---:|---:|
 {% for f in r.insights %}
-| {{ (f.feature or "(no feature)") | md }}{% if f.prompt_version %} ({{ f.prompt_version | md }}){% endif %} | {{ f.avg_input_tokens | tokens if f.avg_input_tokens is not none else "–" }} | {{ f.system_prompt_tokens | tokens if f.system_prompt_tokens else "–" }} | {{ f.avg_output_tokens | tokens if f.avg_output_tokens is not none else "–" }} | {% for m in f.models %}{{ m.model | model_name }} {{ m.avg_output_tokens | tokens if m.avg_output_tokens is not none else "–" }}{% if not loop.last %}; {% endif %}{% endfor %} | {{ f.baseline_refusals }} / {{ f.models | sum(attribute="refusals") }} | {{ f.max_tokens | tokens if f.max_tokens else "–" }}{% if f.suggested_max_tokens %} → {{ f.suggested_max_tokens | tokens }}{% endif %} |
+| {{ (f.feature or v.untagged) | md }}{% if f.prompt_version %} ({{ f.prompt_version | md }}){% endif %} | {{ f.avg_input_tokens | tokens if f.avg_input_tokens is not none else "–" }} | {{ f.system_prompt_tokens | tokens if f.system_prompt_tokens else "–" }} | {{ f.avg_output_tokens | tokens if f.avg_output_tokens is not none else "–" }} | {% for m in f.models %}{{ m.model | model_name }} {{ m.avg_output_tokens | tokens if m.avg_output_tokens is not none else "–" }}{% if not loop.last %}; {% endif %}{% endfor %} | {{ f.baseline_refusals }} / {{ f.models | sum(attribute="refusals") }} | {{ f.max_tokens | tokens if f.max_tokens else "–" }}{% if f.suggested_max_tokens %} → {{ f.suggested_max_tokens | tokens }}{% endif %} |
 {% endfor %}
 
 ### Most expensive requests
@@ -68,7 +68,7 @@ No replay outcomes.
 |---|---|---:|---:|---:|
 {% for f in r.insights %}
 {% for c in f.priciest %}
-| {{ (f.feature or "(no feature)") | md }} | `{{ c.task_id | md }}` {{ c.request | md_text }} | {{ c.input_tokens | tokens }} | {{ c.output_tokens | tokens }} | {{ c.cost | usd }} |
+| {{ (f.feature or v.untagged) | md }} | `{{ c.task_id | md }}` {{ c.request | md_text }} | {{ c.input_tokens | tokens }} | {{ c.output_tokens | tokens }} | {{ c.cost | usd }} |
 {% endfor %}
 {% endfor %}
 {% else %}

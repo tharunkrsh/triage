@@ -33,6 +33,11 @@ from triage.simulate.summarize import summarize_simulation
 # (kind, batch_id), with kind "replay" or "judge"; called as soon as a batch is submitted.
 OnSubmit = Callable[[str, str], None]
 
+# `plan(judge_model=AUTO_JUDGE)` grades with the first of these that isn't being tested,
+# so the grader never scores its own answers.
+AUTO_JUDGE = "auto"
+JUDGE_PREFERENCE = ("claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5")
+
 
 class PlanError(ValueError):
     """A run that cannot be planned. `issues` are the replay-file warnings found first."""
@@ -118,6 +123,24 @@ def _baseline_costs(
     return {key: sum(group, Decimal(0)) / len(group) for key, group in costs.items()}, overall
 
 
+def _judge(requested: str | None, targets: Sequence[str], pricing: PricingTable) -> str | None:
+    """The grader: never one of the tested models, so it can't favour its own answers."""
+    if requested is None:
+        return None
+    if requested == AUTO_JUDGE:
+        free = [m for m in JUDGE_PREFERENCE if pricing.resolve(m) not in targets]
+        if not free:
+            raise ValueError("every default grader is being tested; pass --judge-model")
+        return pricing.resolve(free[0])
+    judge = pricing.resolve(requested)
+    if judge in targets:
+        raise ValueError(
+            f"the grader {judge} is also being tested and would grade its own answers; "
+            "pick a different --judge-model"
+        )
+    return judge
+
+
 def plan(
     path: str,
     targets: Sequence[str],
@@ -134,7 +157,7 @@ def plan(
     issues: list[IngestIssue] = []
     try:
         resolved = resolve_targets(targets, pricing)
-        judge = None if judge_model is None else pricing.resolve(judge_model)
+        judge = _judge(judge_model, resolved, pricing)
         replays = load_replays(path)
         issues = list(replays.issues)
         tasks = _select_tasks(replays.tasks, replays.source, sample=sample, seed=seed)

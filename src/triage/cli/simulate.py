@@ -30,8 +30,6 @@ from triage.simulate import batch
 from triage.simulate import run as simulation
 from triage.simulate.volume import usage_volume
 
-DEFAULT_JUDGE_MODEL = "claude-sonnet-5-5"
-
 
 def announce(kind: str, batch_id: str) -> None:
     """Print a batch id at once: paid results stay retrievable if polling is interrupted."""
@@ -52,8 +50,12 @@ def simulate(
         typer.Option("--target", "-t", "-m", help="Candidate model; repeat to compare several."),
     ],
     judge_model: Annotated[
-        str, typer.Option("--judge-model", help="Model that grades candidate responses.")
-    ] = DEFAULT_JUDGE_MODEL,
+        str | None,
+        typer.Option(
+            "--judge-model",
+            help="Grading model (default: Sonnet 5.5; Opus 5.5 when Sonnet is tested).",
+        ),
+    ] = None,
     no_judge: Annotated[
         bool, typer.Option("--no-judge", help="Deterministic checks only.")
     ] = False,
@@ -93,7 +95,7 @@ def simulate(
         sim_plan = simulation.plan(
             path,
             target,
-            judge_model=None if no_judge else judge_model,
+            judge_model=None if no_judge else judge_model or simulation.AUTO_JUDGE,
             sample=sample,
             seed=seed,
             pricing=pricing,
@@ -110,11 +112,6 @@ def simulate(
         raise fail(str(exc)) from exc
 
     print_issues(sim_plan.issues)
-    if sim_plan.judge is not None and sim_plan.judge in sim_plan.targets:
-        console.print(
-            f"[yellow]warning:[/yellow] {escape(sim_plan.judge)} is both a tested model and the "
-            "grader, so it grades its own answers; choose another with --judge-model"
-        )
     if len(sim_plan.tasks) < sim_plan.total_tasks:
         console.print(
             f"Sampled {len(sim_plan.tasks):,} of {sim_plan.total_tasks:,} tasks (seed {seed})."

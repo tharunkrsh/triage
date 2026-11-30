@@ -305,7 +305,7 @@ uv run triage simulate replay.jsonl -t haiku-5-5 -t sonnet-5-5 -o reports/
 | Option | Effect |
 | --- | --- |
 | `--target`, `-t` | Candidate model; repeat to compare several |
-| `--judge-model` | Model that grades responses (default `claude-sonnet-5-5`) |
+| `--judge-model` | Model that grades answers; never one of the tested models (default `claude-sonnet-5-5`, or `claude-opus-5-5` when Sonnet 5.5 is tested) |
 | `--no-judge` | Deterministic checks only |
 | `--sample N`, `--seed S` | Replay a reproducible random subset |
 | `--yes`, `-y` | Skip the spend confirmation |

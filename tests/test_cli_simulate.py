@@ -19,7 +19,6 @@ from tests.simulate_fakes import (
     is_judge_request,
 )
 from triage.cli import app
-from triage.cli.simulate import DEFAULT_JUDGE_MODEL
 from triage.pricing import PricingTable
 from triage.report.format import usd
 from triage.report.json_out import load_simulation
@@ -29,6 +28,7 @@ from triage.simulate.stats import wilson_interval
 REPLAY = Path(__file__).parent / "fixtures" / "simulate" / "replay.jsonl"
 SONNET = "claude-sonnet-5-5"
 HAIKU = "claude-haiku-5-5"
+OPUS_ID = "claude-opus-5-5"
 VALID_TASKS = 4  # replay.jsonl also holds invalid rows
 REPORTS = ("triage-simulate.md", "triage-simulate.html")
 JSON_REPORT = "triage-simulate.json"
@@ -44,7 +44,7 @@ def _offline(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
 
 
-def _expected_plan(*targets, judge_model=DEFAULT_JUDGE_MODEL):
+def _expected_plan(*targets, judge_model=run.AUTO_JUDGE):
     """The plan the CLI should be printing, computed directly."""
     return run.plan(
         str(REPLAY),
@@ -116,14 +116,15 @@ def test_judge_model_is_resolved_before_estimating(monkeypatch):
     assert "claude-opus-5-5" in result.output
 
 
-def test_default_judge_model_is_a_priced_model(monkeypatch):
+def test_default_grader_is_never_a_tested_model(monkeypatch):
     forbid_client(monkeypatch)
 
-    result = _simulate("-m", SONNET, "--dry-run")
+    sonnet_tested = _simulate("-m", SONNET, "--dry-run")
+    haiku_tested = _simulate("-m", HAIKU, "--dry-run")
 
-    assert result.exit_code == 0, result.output
-    assert DEFAULT_JUDGE_MODEL in PricingTable.load().config.models
-    assert DEFAULT_JUDGE_MODEL in result.output
+    assert sonnet_tested.exit_code == 0 and haiku_tested.exit_code == 0
+    assert "claude-opus-5-5" in sonnet_tested.output  # Sonnet is tested: Opus grades
+    assert "claude-sonnet-5-5 *" in haiku_tested.output or "judge" in haiku_tested.output
 
 
 @pytest.mark.parametrize("extra", [["--dry-run"], []], ids=["dry-run", "paid"])
@@ -345,18 +346,20 @@ def test_unreadable_usage_fails_before_any_client(monkeypatch, tmp_path):
     assert attempts == []
 
 
-def test_warns_when_the_grader_is_also_a_tested_model(monkeypatch):
-    forbid_client(monkeypatch)
+def test_a_grader_that_is_also_tested_is_refused(monkeypatch):
+    attempts = forbid_client(monkeypatch)
 
     result = _simulate("-m", SONNET, "--judge-model", SONNET, "--dry-run")
 
-    assert result.exit_code == 0, result.output
-    assert "grades its own answers" in " ".join(result.output.split())  # Rich wraps
+    assert result.exit_code == 1
+    assert "would grade its own answers" in " ".join(result.output.split())  # Rich wraps
+    assert attempts == []
 
 
-def test_no_self_grading_warning_with_a_separate_grader(monkeypatch):
+def test_an_explicit_separate_grader_is_kept(monkeypatch):
     forbid_client(monkeypatch)
 
-    result = _simulate("-m", HAIKU, "--judge-model", SONNET, "--dry-run")
+    result = _simulate("-m", HAIKU, "--judge-model", OPUS_ID, "--dry-run")
 
-    assert "grades its own answers" not in " ".join(result.output.split())
+    assert result.exit_code == 0, result.output
+    assert OPUS_ID in result.output

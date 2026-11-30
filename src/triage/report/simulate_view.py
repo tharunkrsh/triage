@@ -44,6 +44,7 @@ class SimulationView(_View):
     failures: list[FailureGroup]
     failure_count: int
     any_errored: bool
+    untagged: str = "All requests"
     raw: bool = False  # real-dollar savings available (`--usage`)
 
     @property
@@ -77,9 +78,16 @@ def _chart(tested: Sequence[Tested], current: str | None, base: Decimal | None, 
     )
 
 
+def untagged_label(result: SimulationResult) -> str:
+    """What to call requests without a feature tag: everything, or the untagged rest."""
+    tagged = any(row.feature for row in result.summaries)
+    return "Untagged requests" if tagged else "All requests"
+
+
 def _features(
     result: SimulationResult, bar: float, volume: UsageVolume | None
 ) -> list[FeatureView]:
+    untagged = untagged_label(result)
     groups: dict[tuple[str | None, str | None], list[CandidateSummary]] = {}
     for row in result.summaries:
         groups.setdefault((row.feature, row.prompt_version), []).append(row)
@@ -95,7 +103,7 @@ def _features(
         base = tested[0].current_cost
         views.append(
             FeatureView(
-                feature=feature or "(no feature)",
+                feature=feature or untagged,
                 prompt_version=version,
                 current=current,
                 current_cost=base,
@@ -120,7 +128,9 @@ def build_view(
     rows = sorted(pairs, key=lambda r: by_saving(r.tested, raw), reverse=True)
     if raw:  # real dollars outrank per-1,000 figures for the card order too
         features.sort(key=lambda f: max(by_saving(t, raw) for t in f.tested), reverse=True)
-    failures, count = group_failures(outcomes, {t.task_id: t for t in tasks})
+    failures, count = group_failures(
+        outcomes, {t.task_id: t for t in tasks}, untagged_label(result)
+    )
     requests = max((s.n + s.errored for s in result.overall), default=0)
     return SimulationView(
         bar=level,
@@ -132,4 +142,5 @@ def build_view(
         failure_count=count,
         any_errored=any(row.errored for row in [*result.summaries, *result.overall]),
         raw=top.raw,
+        untagged=untagged_label(result),
     )

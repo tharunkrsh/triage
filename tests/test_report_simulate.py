@@ -608,5 +608,6 @@ def test_intro_is_plain_language():
 
     for report in _render_both(result, outcomes):
         assert "compared with the one your current model gave" in report
-        assert "scored blind by Sonnet 5.5" in report
+        assert "An independent AI judge reviews every answer blind" in report
+        assert "Sonnet 5.5" not in report.split("##")[0].split("<details")[0]  # no model named
         assert "valid JSON" not in report.split("##")[0]

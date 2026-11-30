@@ -277,3 +277,16 @@ def test_baseline_cost_is_the_mean_logged_cost_per_slice(pricing):
         costs = [pricing.cost(t.baseline_usage).total for t in slice_tasks]
         assert row.baseline_cost_per_task == pytest.approx(sum(costs) / len(costs))
     assert sim.result.overall[0].baseline_cost_per_task is not None
+
+
+@pytest.mark.parametrize(
+    ("targets", "expected"),
+    [([HAIKU], SONNET), ([SONNET], OPUS), ([SONNET, HAIKU], OPUS)],
+)
+def test_auto_grader_skips_tested_models(pricing, targets, expected):
+    assert _plan(pricing, *targets, judge_model=run.AUTO_JUDGE).judge == expected
+
+
+def test_explicit_grader_that_is_tested_is_refused(pricing):
+    with pytest.raises(run.PlanError, match="would grade its own answers"):
+        _plan(pricing, SONNET, judge_model="sonnet-5-5")

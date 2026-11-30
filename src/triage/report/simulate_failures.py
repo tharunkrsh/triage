@@ -89,14 +89,16 @@ def reason(outcome: CandidateOutcome) -> str:
 
 
 def group_failures(
-    outcomes: Sequence[CandidateOutcome], tasks: Mapping[str, ReplayTask]
+    outcomes: Sequence[CandidateOutcome],
+    tasks: Mapping[str, ReplayTask],
+    untagged: str = "All requests",
 ) -> tuple[list[FailureGroup], int]:
     """Identical failures (same model, feature and reason) collapse into one row."""
     groups: dict[tuple[str, str, str], list[CandidateOutcome]] = {}
     for o in outcomes:
         if o.status == "succeeded" and o.passed is not False:
             continue
-        groups.setdefault((o.model, o.feature or "(no feature)", reason(o)), []).append(o)
+        groups.setdefault((o.model, o.feature or untagged, reason(o)), []).append(o)
     rows = []
     for (model, feature, why), failed in groups.items():
         examples = []
