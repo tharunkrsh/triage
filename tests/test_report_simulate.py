@@ -524,13 +524,14 @@ def test_biggest_unproven_saving_gets_its_own_tile():
 
     html, markdown = _render_both(result, outcomes)
 
-    assert "Biggest saving, not proven safe" in html
-    assert "Your call · summarise · 30/60 passed" in html
+    assert "Biggest saving, no quality guarantee" in html
+    assert "summarise · 30/60 passed" in html
+    assert "Your call" not in html
     assert (
         "| Biggest safe saving | $6.00 per 1,000 requests: summarise: Opus 5.5 → Sonnet 5.5 |"
         in markdown
     )
-    assert "$9.00 per 1,000 requests: summarise: Opus 5.5 → Haiku 5.5 (30/60 passed)" in markdown
+    assert "| Biggest saving, no quality guarantee | $9.00 per 1,000 requests" in markdown
 
 
 def test_no_unproven_tile_when_the_biggest_saving_is_safe():
@@ -538,7 +539,7 @@ def test_no_unproven_tile_when_the_biggest_saving_is_safe():
 
     html = sim_report.render_html(result, outcomes)
 
-    assert "Biggest saving, not proven safe</div>" not in html
+    assert "Biggest saving, no quality guarantee</div>" not in html
 
 
 def test_rows_are_sorted_by_dollar_saving_and_carry_sort_keys():
@@ -585,3 +586,23 @@ def test_failures_show_the_request_and_both_answers():
     assert "the right answer" in html
     assert "a wrong answer" in html
     assert "Your original answer" in html
+
+
+def test_all_results_can_show_only_safe_switches():
+    result, outcomes = _feature(60, 60)
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert 'id="only-safe"' in html
+    assert '<tr class="v-row-holds"' in html
+    assert "#only-safe:checked) #results-table tbody tr:not(.v-row-holds)" in html
+
+
+def test_intro_is_plain_language():
+    outcomes = [make_outcome(f"t{i}", HAIKU, det=True, judge=True) for i in range(3)]
+    result = summarize_simulation(outcomes, targets=[HAIKU], judge_model=SONNET)
+
+    for report in _render_both(result, outcomes):
+        assert "compared with the one your current model gave" in report
+        assert "scored blind by Sonnet 5.5" in report
+        assert "valid JSON" not in report.split("##")[0]

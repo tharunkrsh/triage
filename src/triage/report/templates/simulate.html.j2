@@ -39,6 +39,7 @@ details.more > summary { margin: 14px 0 10px; }
 .controls label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .stat { display: none; }
 body:has(#show-stats:checked) .stat { display: table-cell; }
+body:has(#only-safe:checked) #results-table tbody tr:not(.v-row-holds) { display: none; }
 td.to { font-weight: 600; white-space: nowrap; }
 td.from { color: var(--muted); white-space: nowrap; }
 math { font-size: 1.05em; }
@@ -139,7 +140,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <nav class="toc" aria-label="Sections">
 <a href="#summary">Summary</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#failures">Failures</a><button type="button" class="help-toggle" aria-pressed="false">How to read this report</button>
 </nav>
-<p class="intro">{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (<code>{{ r.source }}</code>){% endif %}. Each answer was checked automatically for valid JSON, the expected fields and the expected tool call{% if r.judge_model %}, then scored by {{ r.judge_model | model_name }} acting as a grader against your original answer{% endif %}. "Passed" counts answers that cleared every check.</p>
+<p class="intro">{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (<code>{{ r.source }}</code>){% endif %}. Each answer was compared with the one your current model gave{% if r.judge_model %}, then scored blind by {{ r.judge_model | model_name }} acting as an independent grader: it never sees which model wrote which answer{% endif %}. "Passed" counts the answers judged as good as your original.</p>
 
 <details class="part" id="summary" open>
 <summary><h2>Summary</h2></summary>
@@ -156,8 +157,8 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% if h.biggest_any %}
 {% set p = h.biggest_any %}
   <div class="tile risky double">
-    <div><div class="label">Biggest saving, not proven safe</div><div class="value">{{ p.tested.saving | usd }} <small>per 1,000 requests</small></div></div>
-    <div><div class="label">Your call · {{ p.feature.feature }} · {{ passed(p.tested.summary) }} passed</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
+    <div><div class="label">Biggest saving, no quality guarantee</div><div class="value">{{ p.tested.saving | usd }} <small>per 1,000 requests</small></div></div>
+    <div><div class="label">{{ p.feature.feature }} · {{ passed(p.tested.summary) }} passed</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
   </div>
 {% endif %}
 </div>
@@ -183,7 +184,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
   <text class="tick" x="244" y="100">likely range</text>
   <text class="safe-text" x="400" y="100" text-anchor="end">safe: 90%+</text>
 </svg>
-<p>Example: 23 of 30 passed (77%). The true rate is likely between 59% and 88%, so it is <strong>not safe</strong> yet at a 90% bar. The <strong>biggest saving, not proven safe</strong> tile shows where the most money is if you accept that risk, or want to test it on more requests.</p>
+<p>Example: 23 of 30 passed (77%). The true rate is likely between 59% and 88%, so it is <strong>not safe</strong> yet at a 90% bar. The <strong>biggest saving, no quality guarantee</strong> tile shows where the most money is if you accept that risk, or want to test it on more requests.</p>
 </div>
 </details>
 
@@ -218,6 +219,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <summary><h2>All results</h2></summary>
 <div class="controls">
 <span>Sort by</span><button type="button" data-sort="saving" data-table="#results-table" aria-pressed="true">$ saved</button><button type="button" data-sort="share" data-table="#results-table" aria-pressed="false">% saved</button>
+<label><input type="checkbox" id="only-safe"> Only safe switches</label>
 <label><input type="checkbox" id="show-stats"> Show likely ranges{% if r.judge_model %} and grader agreement{% endif %}</label>
 </div>
 <div class="scroll"><table id="results-table">
@@ -225,7 +227,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <tbody>
 {% for row in v.rows %}
 {% set f, t = row.feature, row.tested %}
-<tr data-saving="{{ t.saving if t.saving is not none else '' }}" data-share="{{ t.saving_share if t.saving_share is not none else '' }}"><td>{{ f.feature }}{% if f.prompt_version %} <span class="sub">{{ f.prompt_version }}</span>{% endif %}</td><td class="from">{{ f.current | model_name }}</td><td class="to">{{ t.summary.model | model_name }}</td><td class="num">{{ passed(t.summary) }}</td><td class="num">{{ rate(t.summary) }}</td><td class="stat">{{ range(t.summary) }}</td>{% if r.judge_model %}<td class="stat">{{ ci_math(t.summary.agreement) }}</td>{% endif %}<td class="num">{{ t.cost | usd }}</td><td class="num{% if t.saving and t.saving > 0 %} save{% endif %}">{% if t.saving is not none %}{{ t.saving | usd }}{% else %}–{% endif %}</td><td class="num{% if t.saving_share and t.saving_share > 0 %} save{% endif %}">{{ saving(t) }}</td><td>{{ verdict_badge(t.verdict) }}</td>{% if v.any_errored %}<td class="num">{{ t.summary.errored | tokens }}</td>{% endif %}</tr>
+<tr class="v-row-{{ t.verdict }}" data-saving="{{ t.saving if t.saving is not none else '' }}" data-share="{{ t.saving_share if t.saving_share is not none else '' }}"><td>{{ f.feature }}{% if f.prompt_version %} <span class="sub">{{ f.prompt_version }}</span>{% endif %}</td><td class="from">{{ f.current | model_name }}</td><td class="to">{{ t.summary.model | model_name }}</td><td class="num">{{ passed(t.summary) }}</td><td class="num">{{ rate(t.summary) }}</td><td class="stat">{{ range(t.summary) }}</td>{% if r.judge_model %}<td class="stat">{{ ci_math(t.summary.agreement) }}</td>{% endif %}<td class="num">{{ t.cost | usd }}</td><td class="num{% if t.saving and t.saving > 0 %} save{% endif %}">{% if t.saving is not none %}{{ t.saving | usd }}{% else %}–{% endif %}</td><td class="num{% if t.saving_share and t.saving_share > 0 %} save{% endif %}">{{ saving(t) }}</td><td>{{ verdict_badge(t.verdict) }}</td>{% if v.any_errored %}<td class="num">{{ t.summary.errored | tokens }}</td>{% endif %}</tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -243,7 +245,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <p>With a limited number of requests, the pass rate you measured could be off by luck. The <strong>likely range</strong> is where the true rate very likely (95%) sits. Tick <strong>Show likely ranges</strong> to see it.</p>
 {% if r.judge_model %}
 <h3>Grader agreement</h3>
-<p>How often the grader and the automatic checks gave the <strong>same verdict</strong> on the same answer: {{ ci_math(r.agreement) }}. High agreement means the grader's scores can be trusted.</p>
+<p>How often the grader and triage's own format checks gave the <strong>same verdict</strong> on the same answer: {{ ci_math(r.agreement) }}. High agreement means the grader's scores can be trusted.</p>
 {% endif %}
 </div>
 </details>
@@ -274,7 +276,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% endif %}
 <div class="help">
 <h3>What counts as a failure</h3>
-<p>An answer <strong>fails</strong> when it misses any automatic check (valid JSON, the expected fields, the expected tool call){% if r.judge_model %} or when the <strong>grader</strong> ({{ r.judge_model | model_name }}) scores it below a pass against your original answer{% endif %}. Identical failures are grouped; open a group to see the <strong>request</strong>, <strong>your original answer</strong> and the <strong>cheaper model's answer</strong> side by side.</p>
+<p>An answer <strong>fails</strong> when it is not as good as your original{% if r.judge_model %}: the <strong>grader</strong> ({{ r.judge_model | model_name }}) marked it down{% endif %}, or it broke the format your app relies on. Identical failures are grouped; open a group to see the <strong>request</strong>, <strong>your original answer</strong> and the <strong>cheaper model's answer</strong> side by side.</p>
 <h3>Errors</h3>
 <p>Requests that errored, expired or were canceled have no answer to grade. They are counted separately, never as failures.</p>
 </div>
