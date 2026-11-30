@@ -120,7 +120,12 @@ def simulate(
 
     result = sim_run.result
     written = write_simulation_reports(
-        result, sim_run.outcomes, out, source=sim_plan.source, json_output=not no_json
+        result,
+        sim_run.outcomes,
+        out,
+        source=sim_plan.source,
+        json_output=not no_json,
+        min_pass_rate=min_pass_rate,
     )
 
     console.print(simulation_table(result, console))

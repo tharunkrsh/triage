@@ -250,13 +250,13 @@ def _render_both(result, outcomes=()):
     )
 
 
-def test_reports_name_models_pass_rates_and_spend():
+def test_reports_name_models_pass_counts_and_spend():
     outcomes = _graded(HAIKU, 3, 4)
     result = summarize_simulation(outcomes, targets=[HAIKU], judge_cost=Decimal("1.25"))
 
     for report in _render_both(result, outcomes):
-        assert HAIKU in report
-        assert pct(0.75) in report
+        assert "Haiku 5.5" in report  # readable names, not raw ids
+        assert "3/4" in report and "75%" in report
         assert usd(result.total_sim_cost) in report
 
 
@@ -269,8 +269,7 @@ def test_reports_render_rows_with_no_graded_tasks(outcomes):
     result = summarize_simulation(outcomes, targets=[SONNET])
 
     for report in _render_both(result, outcomes):
-        assert "n/a" in report
-        assert "None" not in report
+        assert not re.search(r"\bNone\b(?! yet)", report)  # no Python None leaks
 
 
 def test_html_autoescapes_model_text():
@@ -288,7 +287,7 @@ def test_html_autoescapes_model_text():
 
     for raw in ("<script>alert", "<img src=x", "<b>feat", "<i>task", "<u>file"):
         assert raw not in html
-    # Escaped, not dropped: failing responses and judge rationales are shown.
+    # Escaped, not dropped: failing answers and grader reasons are shown.
     for escaped in ("&lt;script&gt;", "&lt;img src=x", "&lt;b&gt;feat", "&lt;i&gt;task"):
         assert escaped in html
 
@@ -312,20 +311,103 @@ def test_html_is_self_contained():
     assert not re.search(r"""(src|href)\s*=\s*["']https?:""", html)
 
 
+# --------------------------------------------------------------------------- savings + verdicts
+
+
+def _feature(passes, total, *, model=HAIKU, projected="0.001", baseline="0.010"):
+    outcomes = _graded(model, passes, total, projected=projected)
+    result = summarize_simulation(
+        outcomes,
+        targets=[model],
+        logged_models={("summarise", "v1"): OPUS},
+        baseline_costs={("summarise", "v1"): Decimal(baseline)},
+    )
+    return result, outcomes
+
+
+def test_savings_compare_with_the_logged_model_per_1000_requests():
+    result, outcomes = _feature(60, 60)
+
+    html, markdown = _render_both(result, outcomes)
+
+    for report in (html, markdown):
+        assert "Opus 5.5" in report and "Haiku 5.5" in report
+        assert "$10.00 → $1.00" in report  # per 1,000 requests
+        assert "90%" in report  # cheaper
+    assert "Biggest safe saving: summarise → Haiku 5.5" in html
+    assert "$9.00 <small>per 1,000 requests</small>" in html
+
+
+@pytest.mark.parametrize(
+    ("passes", "bar", "verdict"),
+    [(60, None, "Safe to switch"), (55, None, "Not safe yet"), (55, 0.8, "Safe to switch")],
+)
+def test_safe_means_the_low_end_reaches_the_bar(passes, bar, verdict):
+    result, outcomes = _feature(passes, 60)
+
+    for report in (
+        sim_report.render_html(result, outcomes, min_pass_rate=bar),
+        sim_report.render_markdown(result, outcomes, min_pass_rate=bar),
+    ):
+        assert verdict in report
+
+
+def test_no_safe_switch_says_so():
+    result, outcomes = _feature(3, 10)
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert "None yet" in html
+    assert "Biggest safe saving:" not in html
+
+
+def test_likely_range_and_agreement_are_hidden_until_asked_for():
+    outcomes = [
+        make_outcome(f"t{i}", HAIKU, det=True, judge=True, projected="0.001") for i in range(4)
+    ]
+    result = summarize_simulation(outcomes, targets=[HAIKU], judge_model=SONNET)
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert 'id="show-stats"' in html
+    assert '<th class="stat">Likely range</th>' in html
+    assert '<th class="stat">Grader agreement</th>' in html
+    assert "<math>" in html  # agreement typeset with MathML, nothing loaded
+
+
+def test_errored_column_only_when_something_errored():
+    clean = summarize_simulation(_graded(HAIKU, 1, 2), targets=[HAIKU])
+    assert ">Errored<" not in sim_report.render_html(clean)
+    outcomes = [*_graded(HAIKU, 1, 2), make_outcome("e", HAIKU, status="errored")]
+    broken = summarize_simulation(outcomes, targets=[HAIKU])
+    assert ">Errored<" in sim_report.render_html(broken, outcomes)
+
+
+def test_identical_failures_collapse_into_one_row():
+    outcomes = [make_outcome(f"t{i}", HAIKU, judge=False, text="meh") for i in range(5)]
+    result = summarize_simulation(outcomes, targets=[HAIKU])
+
+    html, markdown = _render_both(result, outcomes)
+
+    assert html.count("Grader scored it 1/5: because") == 1
+    assert "t0, t1, t2, t3, t4" in html
+    assert "| Haiku 5.5 | summarise | 5 |" in markdown
+
+
 # --------------------------------------------------------------------------- inline SVG
 
 
 def _points(html: str) -> dict[str, tuple[float, float]]:
-    """`data-model` -> (cx, cy) for the plotted circles of the overall chart."""
-    (svg,) = re.findall(r'<svg class="overall".*?</svg>', html, re.DOTALL)
+    """`data-model` -> (cx, cy) for the plotted dots of every chart."""
     found = {}
-    for element in ElementTree.fromstring(svg).iter():
-        if element.tag.rsplit("}", 1)[-1] == "circle" and "data-model" in element.attrib:
-            found[element.attrib["data-model"]] = (
-                float(element.get("cx")),
-                float(element.get("cy")),
-            )
-    assert not re.search(r"\b(nan|inf)\b", svg, re.IGNORECASE)
+    for svg in re.findall(r'<svg viewBox="0 0 560 300".*?</svg>', html, re.DOTALL):
+        assert not re.search(r"\b(nan|inf)\b", svg, re.IGNORECASE)
+        for element in ElementTree.fromstring(svg).iter():
+            if element.tag.rsplit("}", 1)[-1] == "circle" and "data-model" in element.attrib:
+                found[element.attrib["data-model"]] = (
+                    float(element.get("cx")),
+                    float(element.get("cy")),
+                )
     return found
 
 
@@ -379,7 +461,18 @@ def test_chart_is_safe_when_no_model_has_evidence():
 
     html = sim_report.render_html(result)
 
-    assert "<circle" not in html
+    assert "data-model=" not in html  # no chart dots (the explainer's example has none)
+
+
+def test_charts_label_both_axes_with_arrows():
+    result, outcomes = _feature(10, 10)
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert "Higher-quality answers" in html
+    assert "More expensive (per 1,000 requests)" in html
+    assert html.count('marker-end="url(#arrow)"') == 2
+    assert "Now: Opus 5.5" in html  # the current model's cost line
 
 
 # --------------------------------------------------------------------------- writing
@@ -425,8 +518,8 @@ def test_best_value_is_the_cheapest_model_on_the_frontier():
 
     html, markdown = _render_both(result, outcomes)
 
-    assert 'Best value (cheapest on the frontier)</div><div class="value name">' + HAIKU in html
-    assert f"| Best value (cheapest on the frontier) | {HAIKU}:" in markdown
+    assert 'Best value model</div><div class="value">Haiku 5.5</div>' in html
+    assert "| Best value model | Haiku 5.5 |" in markdown
 
 
 def test_no_best_value_without_a_frontier():

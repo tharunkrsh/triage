@@ -256,3 +256,24 @@ def test_below_pass_rate_compares_the_lower_bound_strictly():
     assert run.below_pass_rate(result, haiku.pass_rate.low) == []
     assert run.below_pass_rate(result, sonnet.pass_rate.low) == [haiku]
     assert run.below_pass_rate(result, 1.0) == [sonnet, haiku]
+
+
+def test_baseline_cost_is_the_mean_logged_cost_per_slice(pricing):
+    plan = _plan(pricing, judge_model=None)
+
+    sim = run.execute(plan, FakeAnthropic(fixture_perfect_responder), pricing)
+
+    with_usage = [t for t in plan.tasks if t.baseline_usage is not None]
+    assert with_usage, "the fixture logs usage for its tasks"
+    for row in sim.result.summaries:
+        slice_tasks = [
+            t
+            for t in with_usage
+            if (t.feature, t.prompt_version) == (row.feature, row.prompt_version)
+        ]
+        if not slice_tasks:
+            assert row.baseline_cost_per_task is None
+            continue
+        costs = [pricing.cost(t.baseline_usage).total for t in slice_tasks]
+        assert row.baseline_cost_per_task == pytest.approx(sum(costs) / len(costs))
+    assert sim.result.overall[0].baseline_cost_per_task is not None

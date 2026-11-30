@@ -6,181 +6,227 @@
 <title>triage simulation report</title>
 <style>
 {% include "_base.css.j2" %}
-td.ci { white-space: nowrap; }
-td code { white-space: pre-wrap; word-break: break-word; }
-.tile .value.name { font-size: 1.15rem; line-height: 1.3; padding-top: 4px; word-break: break-word; }
-.b-frontier { color: var(--good); }
-.b-dominated { color: var(--muted); }
-.b-fail { color: var(--warn); }
-.b-error { color: var(--series-8); }
-svg.overall { max-width: 900px; margin: 0 auto; }
-svg text.legend { fill: var(--muted); }
+nav.toc a.help { margin-left: auto; color: var(--accent); border-color: var(--accent); }
+.tile .value.muted { color: var(--muted); }
+.b-holds { color: var(--good); }
+.b-below { color: var(--warn); }
+.b-unrated, .b-current { color: var(--muted); }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
+.card h3 .ver { color: var(--muted); font-weight: 500; }
+.swap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.card h3 + .swap { border-top: none; padding-top: 0; }
+.swap .from { color: var(--muted); }
+.swap .to { font-weight: 650; }
+.swap .arrow { color: var(--muted); }
+.swap .badge { margin: 0 0 0 auto; }
+.nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.nums .label { color: var(--muted); font-size: 0.78rem; }
+.nums .value { font-size: 1.05rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.nums .value small { font-weight: 500; color: var(--muted); }
+.nums .value.save { color: var(--good); }
+.nums .value.warn { color: var(--warn); }
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); cursor: pointer; margin: 0 0 6px; }
+.stat { display: none; }
+body:has(#show-stats:checked) .stat { display: table-cell; }
+td.to { font-weight: 600; white-space: nowrap; }
+td.from { color: var(--muted); white-space: nowrap; }
+td details { margin: 4px 0 0; }
+math { font-size: 1.05em; }
+.howto { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 32px; }
+.howto p { margin: 0 0 8px; }
+.howto svg { max-width: 420px; margin: 8px 0; }
+svg .safe { fill: var(--good); fill-opacity: 0.09; }
+svg text.safe-text { fill: var(--good); font-size: 11px; }
+svg .axis { stroke: var(--muted); stroke-opacity: 0.9; stroke-width: 1.5; }
+svg .arrowhead { fill: var(--muted); }
+svg text.axis-title { fill: var(--muted); font-size: 12px; font-weight: 600; }
+svg .current { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg text.current-text { fill: var(--muted); font-size: 11px; }
+svg .whisker line { stroke-width: 1.5; }
+svg .whisker.low-n .stem { stroke-dasharray: 4 3; }
 svg text.label { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
-svg .whisker { stroke: var(--muted); stroke-width: 1.5; stroke-opacity: 0.7; }
-svg .whisker.low-n { stroke-opacity: 0.5; }
-svg .stem.low-n { stroke-dasharray: 4 3; }
-svg .step { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-opacity: 0.55; }
-svg circle { fill: var(--panel); stroke: var(--accent); stroke-width: 2; }
-svg circle.frontier { fill: var(--accent); }
-.slices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; margin-top: 8px; }
+svg circle.dot { stroke-width: 2; }
+{% for verdict, colour in [("holds", "good"), ("below", "warn"), ("unrated", "muted")] %}
+svg .v-{{ verdict }} line { stroke: var(--{{ colour }}); }
+svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour }}); }
+{% endfor %}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 z"/></marker></defs></svg>
+{% set h = v.headline %}
+{% macro verdict_badge(verdict) %}<span class="badge b-{{ verdict }}">{{ {"holds": "Safe to switch", "below": "Not safe yet", "unrated": "Not graded", "current": "Current model"}[verdict] }}</span>{% endmacro %}
+{% macro passed(s) %}{% if s.n %}{{ s.passes | tokens }}/{{ s.n | tokens }}{% else %}–{% endif %}{% endmacro %}
+{% macro rate(s) %}{% if s.pass_rate.p_hat is not none %}{{ "%.0f%%" | format(s.pass_rate.p_hat * 100) }}{% else %}–{% endif %}{% endmacro %}
+{% macro range(s) %}{% if s.n %}{{ s.pass_rate.low | pct }} to {{ s.pass_rate.high | pct }}{% else %}–{% endif %}{% endmacro %}
+{% macro saving(t) %}{% if t.saving_share is not none %}{{ "%.0f%%" | format(t.saving_share * 100) }}{% else %}–{% endif %}{% endmacro %}
+{% macro ci_math(i) %}{% if i is none or i.p_hat is none %}–{% else %}<math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>{{ i.p_hat | pct }}</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>{{ i.low | pct }}</mn><mo>,</mo><mn>{{ i.high | pct }}</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>{{ i.n }}</mn></math>{% endif %}{% endmacro %}
+{% macro chart(c) %}
+{% set fr = c.frame %}
+<svg viewBox="0 0 {{ fr.width }} {{ fr.height }}" role="img" aria-label="Pass rate against cost per 1,000 requests">
+  <rect class="safe" x="{{ fr.left }}" y="{{ fr.top }}" width="{{ fr.right - fr.left }}" height="{{ c.safe_y - fr.top }}"/>
+  <text class="safe-text" x="{{ fr.right }}" y="{{ fr.top - 10 }}" text-anchor="end">{{ c.safe_text }}</text>
+{% for g in c.grid %}
+  <line class="grid" x1="{{ fr.left }}" y1="{{ g.pos }}" x2="{{ fr.right }}" y2="{{ g.pos }}"/>
+  <text class="tick" x="{{ fr.left - 8 }}" y="{{ g.pos + 4 }}" text-anchor="end">{{ g.text }}</text>
+{% endfor %}
+  <line class="axis" x1="{{ fr.left }}" y1="{{ fr.bottom }}" x2="{{ fr.left }}" y2="{{ fr.top - 16 }}" marker-end="url(#arrow)"/>
+  <line class="axis" x1="{{ fr.left }}" y1="{{ fr.bottom }}" x2="{{ fr.right + 16 }}" y2="{{ fr.bottom }}" marker-end="url(#arrow)"/>
+  <text class="axis-title" x="{{ fr.left + 10 }}" y="{{ fr.top - 10 }}">Higher-quality answers</text>
+  <text class="axis-title" x="{{ fr.right + 14 }}" y="{{ fr.bottom + 38 }}" text-anchor="end">More expensive (per 1,000 requests)</text>
+{% for t in c.x_ticks %}
+  <text class="tick" x="{{ t.pos }}" y="{{ fr.bottom + 17 }}" text-anchor="middle">{{ t.text }}</text>
+{% endfor %}
+{% if c.current_x is not none %}
+  <line class="current" x1="{{ c.current_x }}" y1="{{ fr.top }}" x2="{{ c.current_x }}" y2="{{ fr.bottom }}"/>
+  <text class="current-text" x="{{ c.current_x - 6 }}" y="{{ fr.bottom - 8 }}" text-anchor="end">{{ c.current_text }}</text>
+{% endif %}
+{% for m in c.marks %}
+  <g class="whisker v-{{ m.verdict }}{{ ' low-n' if m.low_n }}">
+    <line class="stem" x1="{{ m.x }}" y1="{{ m.y_high }}" x2="{{ m.x }}" y2="{{ m.y_low }}"/>
+    <line x1="{{ m.x - marks.cap }}" y1="{{ m.y_high }}" x2="{{ m.x + marks.cap }}" y2="{{ m.y_high }}"/>
+    <line x1="{{ m.x - marks.cap }}" y1="{{ m.y_low }}" x2="{{ m.x + marks.cap }}" y2="{{ m.y_low }}"/>
+  </g>
+{% endfor %}
+{% for m in c.marks %}
+  <circle class="dot v-{{ m.verdict }}" data-model="{{ m.model }}" cx="{{ m.x }}" cy="{{ m.y }}" r="{{ marks.radius }}"><title>{{ m.text }}</title></circle>
+  <text class="label" x="{{ m.label.x }}" y="{{ m.label.y }}" text-anchor="{{ m.label.anchor }}">{{ m.text }}</text>
+{% endfor %}
+</svg>
+{% endmacro %}
 <main>
 <header class="top">
 <div>
 <h1>Can a cheaper model do the job?</h1>
-<p class="meta">{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} replayed on your logged requests{% if r.judge_model %}, graded by checks and {{ r.judge_model }}{% else %}, graded by deterministic checks{% endif %}.</p>
 </div>
 {% include "_logo.svg.j2" %}
 </header>
 <nav class="toc" aria-label="Sections">
-<a href="#summary">Summary</a><a href="#models">Models</a><a href="#chart">Cost vs quality</a><a href="#features">By feature</a><a href="#failures">Failures</a>
+<a href="#summary">Summary</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#failures">Failures</a><a class="help" href="#how-to-read">How to read this report</a>
 </nav>
 
 <section class="part" id="summary">
 <h2>Summary</h2>
 <div class="tiles">
-  {% if best %}
-  <div class="tile savings"><div class="label">Best value (cheapest on the frontier)</div><div class="value name">{{ best.model }}</div><span class="sub">{{ best.pass_rate | ci }} · {{ best.projected_cost_per_task | usd_fine }} per task</span></div>
+  {% if h.biggest %}
+  {% set f, t = h.biggest %}
+  <div class="tile savings"><div class="label">Biggest safe saving: {{ f.feature }} → {{ t.summary.model | model_name }}</div><div class="value">{{ t.saving | usd }} <small>per 1,000 requests</small></div></div>
+  {% else %}
+  <div class="tile"><div class="label">Biggest safe saving</div><div class="value muted">None yet</div></div>
   {% endif %}
-  <div class="tile"><div class="label">Models compared</div><div class="value">{{ r.overall | length }}</div></div>
-  <div class="tile"><div class="label">Graded tasks per model</div><div class="value">{{ graded | tokens }}</div></div>
-  <div class="tile switch"><div class="label">Simulation spend (Batch API, including judge)</div><div class="value">{{ r.total_sim_cost | usd }}</div></div>
-  <div class="tile"><div class="label">Failed or errored replays</div><div class="value">{{ failure_count | tokens }}</div></div>
+  <div class="tile savings"><div class="label">Features safe to switch</div><div class="value">{{ h.safe_features }} <small>of {{ h.features }}</small></div></div>
+  {% if h.best_value %}
+  <div class="tile switch"><div class="label">Best value model</div><div class="value">{{ h.best_value | model_name }}</div></div>
+  {% endif %}
+  <div class="tile"><div class="label">Requests replayed</div><div class="value">{{ h.requests | tokens }}</div></div>
 </div>
 </section>
 
-<section class="part" id="models">
-<h2>Models overall</h2>
-<p class="note">Pass rates show 95% Wilson intervals over graded tasks. Errored, expired and canceled replays are counted separately. Costs are projected at standard (non-batch) rates.</p>
-<div class="scroll"><table>
-<thead><tr><th>Model</th><th>Pass rate</th><th class="num">Passes</th><th class="num">Errored</th><th class="num">Cost per task</th><th class="num">Cost per success</th><th>Pareto frontier</th></tr></thead>
-<tbody>
-{% for s in r.overall %}
-<tr><td class="model">{{ s.model }}</td><td class="ci">{{ s.pass_rate | ci }}</td><td class="num">{{ s.passes | tokens }}</td><td class="num">{{ s.errored | tokens }}</td><td class="num">{{ s.projected_cost_per_task | usd_fine }}</td><td class="num">{{ s.cost_per_success | usd_fine }}</td><td>{% if s.on_frontier %}<span class="badge b-frontier">yes</span>{% else %}<span class="badge b-dominated">no</span>{% endif %}</td></tr>
-{% endfor %}
-</tbody>
-</table></div>
-{% if r.judge_model %}
-<p class="note">Judge: {{ r.judge_model }} · agreement with deterministic checks {{ r.agreement | ci }}</p>
-{% endif %}
-</section>
-
-{% macro whisker(x, y_high, y_low, low_n) %}
-  <g class="whisker{{ ' low-n' if low_n }}">
-    <line class="stem{{ ' low-n' if low_n }}" x1="{{ x }}" y1="{{ y_high }}" x2="{{ x }}" y2="{{ y_low }}"/>
-    <line x1="{{ x - marks.cap }}" y1="{{ y_high }}" x2="{{ x + marks.cap }}" y2="{{ y_high }}"/>
-    <line x1="{{ x - marks.cap }}" y1="{{ y_low }}" x2="{{ x + marks.cap }}" y2="{{ y_low }}"/>
-  </g>
-{% endmacro %}
-{% macro plot(chart, kind) %}
-{% set f = chart.frame %}
-<svg class="{{ kind }}" viewBox="0 0 {{ f.width }} {{ f.height }}" role="img" aria-label="Cost against pass rate for {{ chart.title }}">
-{% if kind == "overall" %}
-  <circle class="frontier" cx="{{ f.left + 6 }}" cy="14" r="5"/>
-  <text class="legend" x="{{ f.left + 18 }}" y="18">Frontier</text>
-  <circle class="dominated" cx="{{ f.left + 100 }}" cy="14" r="5"/>
-  <text class="legend" x="{{ f.left + 112 }}" y="18">Dominated</text>
-  <path class="step" d="M {{ f.left + 208 }} 14 H {{ f.left + 232 }}"/>
-  <text class="legend" x="{{ f.left + 240 }}" y="18">Frontier step (at CI lower bound)</text>
-{{ whisker(f.left + 6, 27, 41, false) }}
-  <text class="legend" x="{{ f.left + 18 }}" y="38">95% Wilson CI</text>
-{{ whisker(f.left + 130, 27, 41, true) }}
-  <text class="legend" x="{{ f.left + 142 }}" y="38">Dashed: n &lt; {{ marks.low_n }}</text>
-{% endif %}
-{% for line in chart.grid %}
-  <line class="grid" data-percent="{{ line.percent }}" x1="{{ f.left }}" y1="{{ line.y }}" x2="{{ f.right }}" y2="{{ line.y }}"/>
-  <text class="tick" x="{{ f.left - 8 }}" y="{{ line.y + 4 }}" text-anchor="end">{{ line.percent }}%</text>
-{% endfor %}
-  <line class="axis" x1="{{ f.left }}" y1="{{ f.top }}" x2="{{ f.left }}" y2="{{ f.bottom }}"/>
-  <line class="axis" x1="{{ f.left }}" y1="{{ f.bottom }}" x2="{{ f.right }}" y2="{{ f.bottom }}"/>
-  <text class="tick" x="{{ f.x_min }}" y="{{ f.bottom + 18 }}" text-anchor="middle">$0</text>
-{% if chart.max_cost %}
-  <text class="tick" x="{{ f.right }}" y="{{ f.bottom + 18 }}" text-anchor="end">{{ chart.max_cost | usd_fine }}</text>
-{% endif %}
-  <text class="tick" x="{{ (f.left + f.right) / 2 }}" y="{{ f.bottom + 40 }}" text-anchor="middle">Projected cost per task</text>
-{% if chart.frontier_path %}
-  <path class="step" d="{{ chart.frontier_path }}"/>
-{% endif %}
-{% for p in chart.points %}
-{{ whisker(p.x, p.y_high, p.y_low, p.low_n) }}
-{% endfor %}
-{% for p in chart.points %}
-  <circle class="{{ 'frontier' if p.summary.on_frontier else 'dominated' }}" data-model="{{ p.summary.model }}" cx="{{ p.x }}" cy="{{ p.y }}" r="{{ marks.radius }}"><title>{{ p.summary.model }}: {{ p.summary.pass_rate | ci }}, {{ p.summary.projected_cost_per_task | usd_fine }} per task</title></circle>
-{% endfor %}
-{% for p in chart.points %}
-  <text class="label" x="{{ p.label.x }}" y="{{ p.label.y }}" text-anchor="{{ p.label.anchor }}">{{ p.summary.model }}</text>
-{% endfor %}
-</svg>
-{% endmacro %}
-<section class="part" id="chart">
-<h2>Cost vs quality</h2>
-{% if charts.overall %}
-<p class="note">Each point is a model's pass rate with its 95% interval. The Pareto frontier compares cost with the interval's lower bound; models with no passes are never on it.</p>
+<section class="part" id="savings">
+<h2>Savings by feature</h2>
+{% if v.features %}
+<div class="features">
+{% for f in v.features %}
 <section class="card">
-<h3>Models overall</h3>
-{{ plot(charts.overall, "overall") }}
-</section>
-{% else %}
-<p class="note">No graded tasks to plot.</p>
+<h3>{{ f.feature }}{% if f.prompt_version %} <span class="ver">· {{ f.prompt_version }}</span>{% endif %}</h3>
+{% for t in f.tested %}
+<div class="swap"><span class="from">{{ f.current | model_name }}</span><span class="arrow">→</span><span class="to">{{ t.summary.model | model_name }}</span>{{ verdict_badge(t.verdict) }}</div>
+{% if t.verdict != "current" %}
+<div class="nums">
+<div><div class="label">Cost per 1,000 requests</div><div class="value">{% if t.current_cost is not none %}{{ t.current_cost | usd }} → {% endif %}{{ t.cost | usd }}</div></div>
+<div><div class="label">Saving</div><div class="value{% if t.saving_share and t.saving_share > 0 %} save{% endif %}">{{ saving(t) }}</div></div>
+<div><div class="label">Passed</div><div class="value{% if t.verdict == 'below' %} warn{% endif %}">{{ passed(t.summary) }} <small>({{ rate(t.summary) }})</small></div></div>
+</div>
 {% endif %}
-{% if charts.slices %}
-{% if charts.collapse_slices %}
-<details>
-<summary>Charts by feature and prompt version ({{ charts.slices | length }}), collapsed because every slice has very few graded tasks</summary>
-{% else %}
-<h3>Charts by feature and prompt version</h3>
-{% endif %}
-<div class="slices">
-{% for chart in charts.slices %}
-<section class="card">
-<h3>{{ chart.title }}</h3>
-{{ plot(chart, "slice") }}
+{% endfor %}
+{% if f.chart %}{{ chart(f.chart) }}{% endif %}
 </section>
 {% endfor %}
 </div>
-{% if charts.collapse_slices %}
-</details>
-{% endif %}
-{% endif %}
-</section>
-
-<section class="part" id="features">
-<h2>By feature and prompt version</h2>
-{% if r.summaries %}
-<p class="note">Logged model is what production used for that slice, or <code>mixed</code> if it used several.</p>
-<div class="scroll"><table>
-<thead><tr><th>Feature / version</th><th>Model</th><th>Pass rate</th><th class="num">Errored</th><th class="num">Cost per task</th><th class="num">Cost per success</th><th>Agreement</th><th>Frontier</th><th>Logged model</th></tr></thead>
-<tbody>
-{% for s in r.summaries %}
-<tr><td class="model">{{ group_label(s.feature, s.prompt_version) }}</td><td class="model">{{ s.model }}</td><td class="ci">{{ s.pass_rate | ci }}</td><td class="num">{{ s.errored | tokens }}</td><td class="num">{{ s.projected_cost_per_task | usd_fine }}</td><td class="num">{{ s.cost_per_success | usd_fine }}</td><td class="ci">{{ s.agreement | ci }}</td><td>{% if s.on_frontier %}<span class="badge b-frontier">yes</span>{% else %}<span class="badge b-dominated">no</span>{% endif %}</td><td class="model">{{ s.logged_model or "n/a" }}</td></tr>
-{% endfor %}
-</tbody>
-</table></div>
 {% else %}
 <p class="note">No replay outcomes.</p>
 {% endif %}
 </section>
 
-<section class="part" id="failures">
-<h2>Failed replays</h2>
-{% if failures %}
-<p class="note">Showing {{ failures | length }} of {{ failure_count | tokens }}.</p>
+<section class="part" id="results">
+<h2>All results</h2>
+<label class="toggle"><input type="checkbox" id="show-stats"> Show likely ranges{% if r.judge_model %} and grader agreement{% endif %}</label>
 <div class="scroll"><table>
-<thead><tr><th>Task</th><th>Model</th><th>Reason</th><th>Response excerpt</th></tr></thead>
+<thead><tr><th>Feature</th><th>Now</th><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th>{% if r.judge_model %}<th class="stat">Grader agreement</th>{% endif %}<th class="num">Cost per 1,000</th><th class="num">Saving</th><th>Verdict</th>{% if v.any_errored %}<th class="num">Errored</th>{% endif %}</tr></thead>
 <tbody>
-{% for f in failures %}
-<tr><td><code>{{ f.outcome.task_id }}</code></td><td class="model">{{ f.outcome.model }}</td><td>{% if f.outcome.status != "succeeded" %}<span class="badge b-error">{{ f.outcome.status }}</span>{% else %}<span class="badge b-fail">failed</span>{% endif %}<span class="sub">{{ f.reason }}</span></td><td><code>{{ f.excerpt }}</code></td></tr>
+{% for f in v.features %}
+{% for t in f.tested %}
+<tr><td>{{ f.feature }}{% if f.prompt_version %} <span class="sub">{{ f.prompt_version }}</span>{% endif %}</td><td class="from">{{ f.current | model_name }}</td><td class="to">{{ t.summary.model | model_name }}</td><td class="num">{{ passed(t.summary) }}</td><td class="num">{{ rate(t.summary) }}</td><td class="stat">{{ range(t.summary) }}</td>{% if r.judge_model %}<td class="stat">{{ ci_math(t.summary.agreement) }}</td>{% endif %}<td class="num">{{ t.cost | usd }}</td><td class="num{% if t.saving_share and t.saving_share > 0 %} save{% endif %}">{{ saving(t) }}</td><td>{{ verdict_badge(t.verdict) }}</td>{% if v.any_errored %}<td class="num">{{ t.summary.errored | tokens }}</td>{% endif %}</tr>
+{% endfor %}
+{% endfor %}
+</tbody>
+</table></div>
+<h3>All features combined</h3>
+<div class="scroll"><table>
+<thead><tr><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th><th class="num">Cost per 1,000</th>{% if v.any_errored %}<th class="num">Errored</th>{% endif %}</tr></thead>
+<tbody>
+{% for t in v.overall %}
+<tr><td class="to">{{ t.summary.model | model_name }}</td><td class="num">{{ passed(t.summary) }}</td><td class="num">{{ rate(t.summary) }}</td><td class="stat">{{ range(t.summary) }}</td><td class="num">{{ t.cost | usd }}</td>{% if v.any_errored %}<td class="num">{{ t.summary.errored | tokens }}</td>{% endif %}</tr>
+{% endfor %}
+</tbody>
+</table></div>
+</section>
+
+<section class="part" id="failures">
+<h2>Failures</h2>
+{% if v.failures %}
+<div class="scroll"><table>
+<thead><tr><th>Tested</th><th>Feature</th><th class="num">Requests</th><th>What went wrong</th><th>Example answer</th></tr></thead>
+<tbody>
+{% for g in v.failures %}
+<tr><td class="to">{{ g.model | model_name }}</td><td>{{ g.feature }}</td><td class="num">{{ g.task_ids | length }}</td><td>{{ g.reason }}<details><summary>Show requests</summary><code>{{ g.task_ids | join(", ") }}</code></details></td><td><code>{{ g.excerpt }}</code></td></tr>
 {% endfor %}
 </tbody>
 </table></div>
 {% else %}
-<p class="clean">No failed replays.</p>
+<p class="clean">No failed requests.</p>
 {% endif %}
 </section>
+
+<section class="part" id="how-to-read">
+<h2>How to read this report</h2>
+<div class="howto">
+<section>
+<h3>What was tested</h3>
+<p>{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (<code>{{ r.source }}</code>){% endif %}. Each answer was checked automatically: valid JSON, the expected fields and the expected tool call{% if r.judge_model %}, then scored by {{ r.judge_model | model_name }} acting as a grader against your original answer{% endif %}. "Passed" counts answers that cleared every check.</p>
+<h3>Safe to switch</h3>
+<p>A handful of answers can pass by luck, so every pass rate has a <strong>likely range</strong>: the true rate is very likely (95%) inside it. A switch is <strong>safe</strong> when even the low end of that range is at least {{ v.bar | pct }}. Testing more requests makes the range narrower. Set your own bar with <code>--min-pass-rate</code>.</p>
+<svg viewBox="0 0 420 110" role="img" aria-label="Example: 23 of 30 passed, likely range 59% to 88%">
+  <rect class="safe" x="362" y="30" width="38" height="28"/>
+  <line class="grid" x1="20" y1="44" x2="400" y2="44"/>
+  <g class="whisker v-below"><line x1="244" y1="44" x2="355" y2="44"/><line x1="244" y1="37" x2="244" y2="51"/><line x1="355" y1="37" x2="355" y2="51"/></g>
+  <circle class="dot v-below" cx="312" cy="44" r="6"/>
+  <text class="tick" x="312" y="20" text-anchor="middle">passed 23/30 (77%)</text>
+  <text class="tick" x="20" y="74">0%</text>
+  <text class="tick" x="244" y="74" text-anchor="middle">59%</text>
+  <text class="tick" x="312" y="74" text-anchor="middle">77%</text>
+  <text class="tick" x="355" y="74" text-anchor="middle">88%</text>
+  <text class="tick" x="400" y="74" text-anchor="end">100%</text>
+  <text class="tick" x="244" y="100">likely range</text>
+  <text class="safe-text" x="400" y="100" text-anchor="end">safe: 90%+</text>
+</svg>
+<p class="note">Example: 23 of 30 passed (77%). The true rate is likely between 59% and 88%, so it is not safe yet at a 90% bar.</p>
+</section>
+<section>
+<h3>Reading the charts</h3>
+<p>Each dot is a cheaper model you could switch to. <strong>Up</strong> means more of its answers passed; <strong>right</strong> means it costs more. The bar through the dot is its likely range, and the shaded band is the safe zone. The dashed line is what your current model costs. Green is safe to switch; amber needs more evidence or a better prompt.</p>
+<h3>Costs</h3>
+<p>Costs are per 1,000 requests at standard API prices, from the tokens each model actually used. Your current model's cost comes from the token counts in your logs. Running this test used the Batch API (half price) and cost {{ r.total_sim_cost | usd }}.</p>
+{% if r.judge_model %}
+<h3>Grader agreement</h3>
+<p>How often the grader and the automatic checks gave the same verdict on the same answer: {{ ci_math(r.agreement) }}. High agreement means the grader's scores can be trusted.</p>
+{% endif %}
+<h3>Errors</h3>
+<p>Requests that errored, expired or were canceled have no answer to grade. They are counted separately, never as failures.</p>
+</section>
+</div>
+</section>
 <footer class="foot">
-<p>Simulated on the Batch API; quality is measured on your logged requests, not a public benchmark.</p>
 <p>{% if r.source %}Source: <code>{{ r.source }}</code> · {% endif %}Generated {{ generated }}</p>
 </footer>
 </main>

@@ -237,8 +237,8 @@ def test_run_replays_judges_and_writes_reports(monkeypatch, tmp_path):
     markdown = (out / REPORTS[0]).read_text(encoding="utf-8")
     html = (out / REPORTS[1]).read_text(encoding="utf-8")
     for report in (markdown, html):
-        assert SONNET in report
-        assert HAIKU in report
+        assert "Sonnet 5.5" in report  # readable names; raw ids stay in the JSON
+        assert "Haiku 5.5" in report
         assert REPLAY.name in report
     assert "<svg" in html
     saved = load_simulation(out)

@@ -95,6 +95,28 @@ def _logged_models(
     return {key: min(names) if len(names) == 1 else MIXED_MODELS for key, names in seen.items()}
 
 
+def _baseline_costs(
+    tasks: Sequence[ReplayTask], pricing: PricingTable
+) -> tuple[dict[tuple[str | None, str | None], Decimal], Decimal | None]:
+    """Mean logged cost per task at standard rates: per slice, and over every task.
+
+    Tasks without `baseline_usage`, or on an unpriced model, are left out of the means.
+    """
+    costs: dict[tuple[str | None, str | None], list[Decimal]] = {}
+    for task in tasks:
+        if task.baseline_usage is None:
+            continue
+        try:
+            usage = task.baseline_usage.model_copy(update={"is_batch": False})
+            cost = pricing.cost(usage).total
+        except UnknownModelError:
+            continue
+        costs.setdefault((task.feature, task.prompt_version), []).append(cost)
+    every = [cost for group in costs.values() for cost in group]
+    overall = sum(every, Decimal(0)) / len(every) if every else None
+    return {key: sum(group, Decimal(0)) / len(group) for key, group in costs.items()}, overall
+
+
 def plan(
     path: str,
     targets: Sequence[str],
@@ -161,10 +183,13 @@ def execute(
         except Exception as exc:  # SDK, auth and network errors alike
             judge_error = f"judge failed, reports have no verdicts: {exc}"
 
+    baselines, baseline_overall = _baseline_costs(plan.tasks, pricing)
     result = summarize_simulation(
         outcomes,
         targets=plan.targets,
         logged_models=_logged_models(plan.tasks, pricing),
+        baseline_costs=baselines,
+        baseline_overall=baseline_overall,
         judge_model=plan.judge,
         judge_cost=judge_cost,
         source=plan.source,

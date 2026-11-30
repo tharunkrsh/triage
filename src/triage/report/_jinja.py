@@ -13,6 +13,7 @@ from triage.report.format import (
     ci,
     md_cell,
     md_text,
+    model_name,
     pct,
     quality,
     ratio,
@@ -55,7 +56,7 @@ def environment(*, html: bool) -> Environment:
     env.filters.update(usd=usd, tokens=tokens, pct=pct, ratio=ratio, md=md_cell)
     env.filters.update(ci=ci, usd_fine=usd_fine, md_text=md_text, quality=quality)
     env.filters.update(short=short_id, short_list=short_list, span=span, when=when)
-    env.filters.update(window=window_text)
+    env.filters.update(window=window_text, model_name=model_name)
     env.filters.update(family=audit_charts.family_name, model_family=model_family)
     env.globals["detector_label"] = DETECTOR_LABELS.get
     env.globals["verdict_label"] = VERDICT_LABELS.get

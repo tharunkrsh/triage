@@ -1,26 +1,29 @@
-"""SVG geometry for the simulate report's cost vs pass-rate charts.
+"""SVG geometry for the simulate report: one quality-vs-cost chart per feature.
 
+Each chart answers one question: which cheaper model still lands in the safe zone? Cost runs
+left to right ("more expensive"), pass rate bottom to top ("higher quality"). The current
+production model is a dashed line at its cost, because the replay doesn't grade it.
 Everything is computed here in viewBox units; `templates/simulate.html.j2` only draws it.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from decimal import Decimal
 from typing import Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
-from triage.simulate.models import CandidateSummary, SimulationResult
-
 RADIUS = 6
-CAP = 6  # half-width of a whisker end-cap
-LOW_N = 5  # intervals from fewer graded tasks are drawn dashed
-COLLAPSE_BELOW_N = 3  # slice charts start collapsed when every slice has fewer tasks
+CAP = 5  # half-width of a range-bar end cap
+LOW_N = 5  # ranges from fewer graded tasks are drawn dashed
 GRID_RATES = (0.0, 0.25, 0.5, 0.75, 1.0)
 CHAR_WIDTH = 7.0  # generous estimate for the 12px label font
 _ASCENT, _DESCENT, _GAP = 10, 3, 10
 _LABEL_OFFSETS = (4, -12, 20, -28, 36, -44, 52, -60, 68)  # baseline relative to the point
+
+Verdict = Literal["holds", "below", "unrated", "current"]
 
 
 class _Model(BaseModel):
@@ -28,35 +31,24 @@ class _Model(BaseModel):
 
 
 class Frame(_Model):
-    """viewBox size, the axes, and the padding that keeps marks off the axes and edges."""
+    """viewBox size and the plot area inside it."""
 
-    width: int
-    height: int
-    left: int
-    right: int
-    top: int
-    bottom: int
-    pad: int
-
-    @property
-    def x_min(self) -> int:
-        return self.left + self.pad
-
-    @property
-    def x_max(self) -> int:
-        return self.right - self.pad
+    width: int = 560
+    height: int = 300
+    left: int = 56
+    right: int = 536
+    top: int = 28
+    bottom: int = 244
+    pad: int = 14
 
     def x(self, share: float) -> float:
-        return round(self.x_min + share * (self.x_max - self.x_min), 2)
+        return round(self.left + self.pad + share * (self.right - self.left - 2 * self.pad), 2)
 
     def y(self, rate: float) -> float:
-        low, high = self.bottom - self.pad, self.top + self.pad
-        return round(low - rate * (low - high), 2)
+        return round(self.bottom - rate * (self.bottom - self.top), 2)
 
 
-# The overall chart leaves room above the plot for its legend.
-OVERALL = Frame(width=760, height=390, left=64, right=740, top=52, bottom=332, pad=18)
-SLICE = Frame(width=520, height=260, left=56, right=504, top=8, bottom=206, pad=16)
+FRAME = Frame()
 
 
 class Label(_Model):
@@ -65,8 +57,14 @@ class Label(_Model):
     anchor: Literal["start", "end"]
 
 
-class Point(_Model):
-    summary: CandidateSummary
+class Mark(BaseModel):
+    """One tested model: a dot at its pass rate with its likely range as a vertical bar."""
+
+    model_config = ConfigDict(frozen=True)
+
+    model: str
+    text: str  # the label drawn beside the dot
+    verdict: Verdict
     x: float
     y: float
     y_low: float
@@ -75,28 +73,33 @@ class Point(_Model):
     label: Label
 
 
-class GridLine(_Model):
-    percent: int
-    y: float
+class Tick(_Model):
+    pos: float
+    text: str
 
 
-class Chart(_Model):
-    title: str
+class SliceChart(_Model):
     frame: Frame
-    max_cost: Decimal
-    grid: list[GridLine]
-    points: list[Point]
-    frontier_path: str  # SVG path data; empty when nothing is on the frontier
+    marks: list[Mark]
+    grid: list[Tick]  # y: pass-rate gridlines
+    x_ticks: list[Tick]
+    safe_y: float  # top of the plot down to here is the safe zone
+    safe_text: str
+    current_x: float | None  # the production model's cost, if known
+    current_text: str
 
 
-class SimulationCharts(_Model):
-    overall: Chart | None = None
-    slices: list[Chart] = []
-    collapse_slices: bool = False
+class Point(NamedTuple):
+    """What the chart needs from one tested model."""
 
-
-def group_label(feature: str | None, prompt_version: str | None) -> str:
-    return f"{feature or '(no feature)'} / {prompt_version or '(no version)'}"
+    model: str
+    text: str
+    verdict: Verdict
+    cost: Decimal  # per 1,000 requests
+    rate: float  # point estimate, 0 when nothing was graded
+    low: float
+    high: float
+    n: int
 
 
 class _Box(NamedTuple):
@@ -117,14 +120,8 @@ def label_box(label: Label, text: str) -> _Box:
     return _Box(x0, label.y - _ASCENT, x0 + width, label.y + _DESCENT)
 
 
-def _place_label(
-    frame: Frame, x: float, y: float, text: str, marks: list[_Box], whiskers: list[_Box]
-) -> Label:
-    """The first position beside the point that is inside the plot and clear of other marks.
-
-    Labels never leave the plot area, so they can't run into the axis ticks. `marks` (circles
-    and earlier labels) matter more than `whiskers`, which a label may cross when crowded.
-    """
+def _place_label(frame: Frame, x: float, y: float, text: str, obstacles: list[_Box]) -> Label:
+    """The first spot beside the dot that stays in the plot and clear of other marks."""
     sides = ("start", "end") if x <= (frame.left + frame.right) / 2 else ("end", "start")
     inside: list[tuple[Label, _Box]] = []
     for offset in _LABEL_OFFSETS:
@@ -132,90 +129,87 @@ def _place_label(
             dx = _GAP if anchor == "start" else -_GAP
             label = Label(x=round(x + dx, 2), y=round(y + offset, 2), anchor=anchor)
             box = label_box(label, text)
-            if (
-                box.x0 >= frame.left
-                and box.x1 <= frame.right
-                and box.y0 >= frame.top
-                and box.y1 <= frame.bottom
-            ):
-                inside.append((label, box))
-    for obstacles in (marks + whiskers, marks):
-        for label, box in inside:
-            if not any(box.overlaps(other) for other in obstacles):
-                return label
+            if box.x0 >= frame.left and box.x1 <= frame.right:
+                if box.y0 >= frame.top and box.y1 <= frame.bottom:
+                    inside.append((label, box))
+    for label, box in inside:
+        if not any(box.overlaps(other) for other in obstacles):
+            return label
     if inside:
         return inside[0][0]
-    # A model id too long for either side: pin it inside the plot's left edge.
-    return Label(x=frame.left + 2, y=max(y - 12, frame.top + _ASCENT), anchor="start")
+    return Label(x=frame.left + 4, y=max(y - 12, frame.top + _ASCENT), anchor="start")
 
 
-def _frontier_path(frame: Frame, points: Sequence[Point]) -> str:
-    """Step line through the frontier at each interval's lower bound, the compared value.
-
-    It runs right from each frontier model until a dearer one raises the bound.
-    """
-    steps = sorted((p.x, p.y_low) for p in points if p.summary.on_frontier)
-    if not steps:
-        return ""
-    (x, y), *rest = steps
-    path = f"M {x} {y}" + "".join(f" H {x} V {y}" for x, y in rest)
-    return f"{path} H {frame.x_max}"
+def nice_ceiling(value: float) -> float:
+    if value <= 0:
+        return 1.0
+    exp = 10 ** math.floor(math.log10(value))
+    return next(f * exp for f in (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10) if f * exp >= value)
 
 
-def build_chart(title: str, rows: Sequence[CandidateSummary], frame: Frame) -> Chart:
-    """Cost (x) against pass rate (y) for rows that have graded tasks."""
-    max_cost = max(row.projected_cost_per_task for row in rows)
-    span = float(max_cost) or 1.0  # an all-free group plots at zero cost
-    spots = [
-        (
-            row,
-            frame.x(float(row.projected_cost_per_task) / span),
-            frame.y(row.pass_rate.p_hat),
-            frame.y(row.pass_rate.low),
-            frame.y(row.pass_rate.high),
+def _money(value: float) -> str:
+    if value == 0:
+        return "$0"
+    if value >= 10:
+        return f"${value:,.0f}"
+    return f"${value:,.2f}" if value >= 0.1 else f"${value:.3g}"
+
+
+def build_chart(
+    points: Sequence[Point],
+    *,
+    current_cost: Decimal | None,
+    current_text: str,
+    bar: float,
+    frame: Frame = FRAME,
+) -> SliceChart:
+    """Lay out one feature's tested models against its current model's cost."""
+    costs = [float(p.cost) for p in points]
+    if current_cost is not None:
+        costs.append(float(current_cost))
+    x_max = nice_ceiling(max(costs, default=0.0) * 1.08)
+
+    def x_of(cost: float) -> float:
+        return frame.x(cost / x_max)
+
+    spots = [(p, x_of(float(p.cost))) for p in points]
+    obstacles = [
+        _Box(
+            x - RADIUS - 1,
+            frame.y(p.rate) - RADIUS - 1,
+            x + RADIUS + 1,
+            frame.y(p.rate) + RADIUS + 1,
         )
-        for row in rows
+        for p, x in spots
     ]
-    # Every circle and whisker is an obstacle before the first label is placed.
-    marks = [
-        _Box(x - RADIUS - 1, y - RADIUS - 1, x + RADIUS + 1, y + RADIUS + 1)
-        for _, x, y, _, _ in spots
-    ]
-    whiskers = [_Box(x - CAP, high, x + CAP, low) for _, x, _, low, high in spots]
-    points = []
-    for row, x, y, y_low, y_high in spots:
-        label = _place_label(frame, x, y, row.model, marks, whiskers)
-        marks.append(label_box(label, row.model))
-        points.append(
-            Point(
-                summary=row,
+    current_x = None if current_cost is None else x_of(float(current_cost))
+    if current_x is not None:  # keep labels off the current-model line
+        obstacles.append(_Box(current_x - 2, frame.top, current_x + 2, frame.bottom))
+    marks = []
+    for p, x in spots:
+        y = frame.y(p.rate)
+        label = _place_label(frame, x, y, p.text, obstacles)
+        obstacles.append(label_box(label, p.text))
+        marks.append(
+            Mark(
+                model=p.model,
+                text=p.text,
+                verdict=p.verdict,
                 x=x,
                 y=y,
-                y_low=y_low,
-                y_high=y_high,
-                low_n=row.n < LOW_N,
+                y_low=frame.y(p.low),
+                y_high=frame.y(p.high),
+                low_n=p.n < LOW_N,
                 label=label,
             )
         )
-    return Chart(
-        title=title,
+    return SliceChart(
         frame=frame,
-        max_cost=max_cost,
-        grid=[GridLine(percent=round(rate * 100), y=frame.y(rate)) for rate in GRID_RATES],
-        points=points,
-        frontier_path=_frontier_path(frame, points),
-    )
-
-
-def build_charts(result: SimulationResult) -> SimulationCharts:
-    """The overall chart plus one per (feature, prompt_version) group with graded tasks."""
-    overall = [row for row in result.overall if row.n]
-    groups: dict[str, list[CandidateSummary]] = {}
-    for row in result.summaries:
-        if row.n:
-            groups.setdefault(group_label(row.feature, row.prompt_version), []).append(row)
-    return SimulationCharts(
-        overall=build_chart("Models overall", overall, OVERALL) if overall else None,
-        slices=[build_chart(title, rows, SLICE) for title, rows in groups.items()],
-        collapse_slices=all(row.n < COLLAPSE_BELOW_N for rows in groups.values() for row in rows),
+        marks=marks,
+        grid=[Tick(pos=frame.y(rate), text=f"{rate:.0%}") for rate in GRID_RATES],
+        x_ticks=[Tick(pos=x_of(x_max * k / 2), text=_money(x_max * k / 2)) for k in range(3)],
+        safe_y=frame.y(bar),
+        safe_text=f"Safe zone: {bar:.0%}+",
+        current_x=current_x,
+        current_text=current_text,
     )

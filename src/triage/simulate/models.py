@@ -189,6 +189,9 @@ class CandidateSummary(_Strict):
     agreement: WilsonInterval | None = None
     on_frontier: bool = False
     logged_model: str | None = None  # production model for the slice, or MIXED_MODELS
+    # What the logged production calls cost per task at standard rates (from baseline_usage);
+    # None when no task in the group logged its usage or the logged model is unpriced.
+    baseline_cost_per_task: USD | None = None
 
 
 # --------------------------------------------------------------------------- cost + result

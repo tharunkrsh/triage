@@ -8,7 +8,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from triage.aliases import short_id
 from triage.audit.models import Seen, SwitchEvidence
-from triage.simulate.models import WilsonInterval
+from triage.simulate.models import MIXED_MODELS, WilsonInterval
 from triage.timefilter import TimeWindow
 
 _CENT = Decimal("0.01")
@@ -102,3 +102,24 @@ def md_text(value: object) -> str:
     for char, entity in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ("[", "&#91;")):
         text = text.replace(char, entity)
     return md_cell(text)
+
+
+def model_name(model: str | None) -> str:
+    """'claude-haiku-5-5' -> 'Haiku 5.5', 'claude-3-7-sonnet-20250219' -> 'Sonnet 3.7'.
+
+    Anything that isn't a Claude model id comes back unchanged.
+    """
+    if model is None:
+        return "Unknown"
+    if model == MIXED_MODELS:
+        return "Mixed models"
+    parts = model.split("-")
+    if parts[0] != "claude" or len(parts) < 2:
+        return model
+    if len(parts[-1]) == 8 and parts[-1].isdigit():  # a snapshot date
+        parts = parts[:-1]
+    words = [p for p in parts[1:] if p.isalpha()]
+    numbers = [p for p in parts[1:] if p.isdigit()]
+    if len(words) != 1 or len(words) + len(numbers) != len(parts) - 1:
+        return model
+    return f"{words[0].title()} {'.'.join(numbers)}".strip()

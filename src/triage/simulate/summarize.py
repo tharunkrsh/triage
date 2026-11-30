@@ -66,7 +66,12 @@ def _agreement(row: dict[str, Any]) -> WilsonInterval | None:
     return wilson_interval(row["agreed"], both) if both else None
 
 
-def _summary(row: dict[str, Any], *, logged_model: str | None = None) -> CandidateSummary:
+def _summary(
+    row: dict[str, Any],
+    *,
+    logged_model: str | None = None,
+    baseline_cost: Decimal | None = None,
+) -> CandidateSummary:
     n, passes, successes = row["n"], row["passes"], row["successes"]
     return CandidateSummary(
         feature=row.get("feature"),
@@ -81,6 +86,7 @@ def _summary(row: dict[str, Any], *, logged_model: str | None = None) -> Candida
         cost_per_success=usd(row["graded_projected"] / passes) if passes else None,
         agreement=_agreement(row),
         logged_model=logged_model,
+        baseline_cost_per_task=None if baseline_cost is None else usd(baseline_cost),
     )
 
 
@@ -103,13 +109,17 @@ def summarize_simulation(
     *,
     targets: Sequence[str],
     logged_models: Mapping[tuple[str | None, str | None], str] | None = None,
+    baseline_costs: Mapping[tuple[str | None, str | None], Decimal] | None = None,
+    baseline_overall: Decimal | None = None,
     judge_model: str | None = None,
     judge_cost: Decimal = Decimal(0),
     source: str | None = None,
 ) -> SimulationResult:
     """Pass rates count graded tasks only; every target gets an `overall` row, even if empty.
 
-    `logged_models` names the production model of each (feature, prompt_version) slice.
+    `logged_models` names the production model of each (feature, prompt_version) slice and
+    `baseline_costs` what its logged calls cost per task; `baseline_overall` is that cost
+    over every task, for the pooled per-model rows.
     """
     with UsageDb() as db:
         db.execute(_CREATE)
@@ -131,12 +141,19 @@ def summarize_simulation(
             r["model"],
         )
     )
-    logged = logged_models or {}
+    logged, baselines = logged_models or {}, baseline_costs or {}
     summaries = [
-        _summary(row, logged_model=logged.get((row["feature"], row["prompt_version"])))
+        _summary(
+            row,
+            logged_model=logged.get(key := (row["feature"], row["prompt_version"])),
+            baseline_cost=baselines.get(key),
+        )
         for row in groups
     ]
-    overall = [_summary(models[m]) if m in models else _empty_summary(m) for m in targets]
+    overall = [
+        _summary(models[m], baseline_cost=baseline_overall) if m in models else _empty_summary(m)
+        for m in targets
+    ]
     spend = sum((row["sim_cost"] for row in models.values()), Decimal(0))
     return SimulationResult(
         source=source,
