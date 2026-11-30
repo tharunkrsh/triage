@@ -165,6 +165,33 @@ def test_unrated_keeps_order_and_untested():
     assert result.top_actions[0].evidence is not None
 
 
+def test_action_wording_follows_the_verdict():
+    actions = [
+        action("model_switch", "good", "90"),
+        action("model_switch", "bad", "100"),
+        action("model_switch", "plain", "40"),
+    ]
+    result = audit(
+        candidate("good", saving="90"),
+        candidate("bad", saving="100"),
+        candidate("plain", saving="40"),
+        actions=actions,
+    )
+    simulation = sim(summary("bad", n=20, passes=5), summary("good", n=200, passes=198))
+    by = {a.subject: a.detail for a in attach(result, simulation, min_pass_rate=0.9).top_actions}
+
+    assert (
+        by["good"]
+        == f"Switch to {SMALL}: tested on your requests, quality holds and it costs 50% less"
+    )
+    assert by["bad"] == (
+        f"Keep {BIG} for now: {SMALL} costs 50% less but fell below your quality bar when tested"
+    )
+    assert by["plain"] == "d"  # no evidence: the untested wording from the audit stays
+    unrated = attach(result, simulation).top_actions
+    assert "add --min-pass-rate" in {a.subject: a.detail for a in unrated}["good"]
+
+
 def test_input_is_not_mutated():
     original = audit(candidate("chat"), actions=[action("model_switch", "chat", "10")])
     snapshot = original.model_dump()

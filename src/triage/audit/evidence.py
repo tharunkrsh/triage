@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from triage.audit.actions import switch_detail
 from triage.audit.models import Action, AuditResult, SwitchCandidate, SwitchEvidence, Verdict
 from triage.db import Row, UsageDb
 from triage.simulate.models import MIXED_MODELS, SimulationResult
@@ -113,13 +114,19 @@ def _pool(
     return {int(r["idx"]): _evidence(r, min_pass_rate) for r in rows}
 
 
-def _rerank(actions: list[Action], by_key: dict[tuple[str, str], SwitchEvidence]) -> list[Action]:
+def _rerank(actions: list[Action], by_key: dict[tuple[str, str], SwitchCandidate]) -> list[Action]:
     """Attach evidence to switch actions; those below threshold go after all the others."""
     updated = []
     for a in actions:
-        ev = by_key.get((a.subject, a.model)) if a.detector == "model_switch" else None
-        if ev is not None:
-            a = a.model_copy(update={"evidence": ev, "untested": ev.verdict != "holds"})
+        cand = by_key.get((a.subject, a.model)) if a.detector == "model_switch" else None
+        if cand is not None and (ev := cand.evidence) is not None:
+            a = a.model_copy(
+                update={
+                    "evidence": ev,
+                    "untested": ev.verdict != "holds",
+                    "detail": switch_detail(cand),
+                }
+            )
         updated.append(a)
     # A stable sort keeps the savings order within each group.
     return sorted(updated, key=lambda a: a.evidence is not None and a.evidence.verdict == "below")
@@ -135,7 +142,7 @@ def attach_evidence(
         c.model_copy(update={"evidence": found[i]}) if i in found else c
         for i, c in enumerate(candidates)
     ]
-    by_key = {(c.feature, c.model): c.evidence for c in switches if c.evidence is not None}
+    by_key = {(c.feature, c.model): c for c in switches if c.evidence is not None}
     return audit.model_copy(
         update={
             "switch_candidates": switches,

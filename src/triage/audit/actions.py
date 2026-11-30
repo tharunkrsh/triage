@@ -7,6 +7,32 @@ from collections.abc import Sequence
 from triage.audit.models import Action, CliffGroup, SwitchCandidate, UncachedRepeat
 
 
+def switch_detail(s: SwitchCandidate) -> str:
+    """What to do about a cheaper model, worded by how much simulation has shown."""
+    share = f"{s.saving_share:.0%}"
+    fast = " (and without fast mode, which it lacks)" if s.fast_dropped else ""
+    verdict = None if s.evidence is None else s.evidence.verdict
+    if verdict == "holds":
+        return (
+            f"Switch to {s.target}: tested on your requests, quality holds "
+            f"and it costs {share} less{fast}"
+        )
+    if verdict == "below":
+        return (
+            f"Keep {s.model} for now: {s.target} costs {share} less{fast} "
+            "but fell below your quality bar when tested"
+        )
+    if verdict == "unrated":
+        return (
+            f"{s.target} was tested on your requests and costs {share} less{fast}; "
+            "add --min-pass-rate to judge whether its quality holds"
+        )
+    return (
+        f"Test {s.target} with triage simulate: the same tokens would cost {share} less "
+        f"if quality holds{fast}"
+    )
+
+
 def rank(
     uncached: Sequence[UncachedRepeat],
     cliffs: Sequence[CliffGroup],
@@ -53,11 +79,7 @@ def rank(
                 subject=s.feature,
                 model=s.model,
                 requests=s.requests,
-                detail=(
-                    f"Test {s.target} with triage simulate: the same tokens would cost "
-                    f"{s.saving_share:.0%} less if quality holds"
-                    + (" (and without fast mode, which it lacks)" if s.fast_dropped else "")
-                ),
+                detail=switch_detail(s),
                 estimated_savings=s.estimated_savings,
                 untested=True,
             )
