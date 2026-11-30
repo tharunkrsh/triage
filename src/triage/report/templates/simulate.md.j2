@@ -13,12 +13,15 @@
 | | |
 |---|---:|
 {% if h.biggest_safe %}
-| Biggest safe saving | {{ h.biggest_safe.tested.saving | usd }} per 1,000 requests: {{ switch(h.biggest_safe) }} |
+| Biggest safe saving | {% if h.raw %}{{ h.biggest_safe.tested.traffic_saving | usd }} saved over {{ h.period }}{% else %}{{ h.biggest_safe.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_safe) }} |
 {% else %}
 | Biggest safe saving | None yet |
 {% endif %}
 {% if h.biggest_any %}
-| Biggest saving, no quality guarantee | {{ h.biggest_any.tested.saving | usd }} per 1,000 requests: {{ switch(h.biggest_any) }} ({{ passed(h.biggest_any.tested.summary) }} passed) |
+| Biggest saving, no quality guarantee | {% if h.raw %}{{ h.biggest_any.tested.traffic_saving | usd }} saved over {{ h.period }}{% else %}{{ h.biggest_any.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_any) }} ({{ passed(h.biggest_any.tested.summary) }} passed) |
+{% endif %}
+{% if h.raw %}
+| Switch every safe feature | {{ h.total_safe | usd }} saved over {{ h.period }} |
 {% endif %}
 | Features with a safe switch | {{ h.safe_features }} of {{ h.features }} |
 | Typical safe saving | {% if h.typical_safe_share is not none %}{{ "%.0f%%" | format(h.typical_safe_share * 100) }}{% else %}–{% endif %} |

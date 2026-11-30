@@ -313,3 +313,33 @@ def test_judged_run_gates_on_all_graded_tasks(monkeypatch):
     result = _simulate("-m", SONNET, "--min-pass-rate", str(minimum))
 
     assert result.exit_code == 0, result.output
+
+
+def test_usage_turns_headline_savings_into_real_dollars(monkeypatch, tmp_path):
+    _client(monkeypatch)
+    usage = tmp_path / "usage.jsonl"
+    usage.write_text(
+        "".join(
+            f'{{"timestamp": "2026-11-{day}T09:00:00Z", "model": "claude-opus-5-5", '
+            f'"feature": "summarise", "input_tokens": 2000000, "output_tokens": 0}}\n'
+            for day in (18, 24)
+        ),
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
+
+    result = _simulate("-m", HAIKU, "--usage", str(usage), "-o", str(out))
+
+    assert result.exit_code == 0, result.output
+    html = (out / REPORTS[1]).read_text(encoding="utf-8")
+    assert "saved over 18–24 Nov 2026</small>" in html
+
+
+def test_unreadable_usage_fails_before_any_client(monkeypatch, tmp_path):
+    attempts = forbid_client(monkeypatch)
+
+    result = _simulate("-m", SONNET, "--usage", str(tmp_path / "missing.jsonl"))
+
+    assert result.exit_code == 1
+    assert "missing.jsonl" in result.output
+    assert attempts == []

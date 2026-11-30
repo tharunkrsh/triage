@@ -148,7 +148,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% if h.biggest_safe %}
 {% set p = h.biggest_safe %}
   <div class="tile savings double">
-    <div><div class="label">Biggest safe saving</div><div class="value">{{ p.tested.saving | usd }} <small>per 1,000 requests</small></div></div>
+    <div><div class="label">Biggest safe saving</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small>saved over {{ h.period }}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
     <div><div class="label">Biggest safe saving · {{ p.feature.feature }}</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
   </div>
 {% else %}
@@ -157,12 +157,15 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% if h.biggest_any %}
 {% set p = h.biggest_any %}
   <div class="tile risky double">
-    <div><div class="label">Biggest saving, no quality guarantee</div><div class="value">{{ p.tested.saving | usd }} <small>per 1,000 requests</small></div></div>
+    <div><div class="label">Biggest saving, no quality guarantee</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small>saved over {{ h.period }}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
     <div><div class="label">{{ p.feature.feature }} · {{ passed(p.tested.summary) }} passed</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
   </div>
 {% endif %}
 </div>
 <div class="tiles">
+{% if h.raw %}
+  <div class="tile savings"><div class="label">Switch every safe feature</div><div class="value">{{ h.total_safe | usd }} <small>saved over {{ h.period }}</small></div></div>
+{% endif %}
   <div class="tile savings"><div class="label">Features with a safe switch</div><div class="value">{{ h.safe_features }} <small>of {{ h.features }}</small></div></div>
   <div class="tile savings"><div class="label">Typical safe saving</div><div class="value">{% if h.typical_safe_share is not none %}{{ "%.0f%%" | format(h.typical_safe_share * 100) }}{% else %}–{% endif %}</div></div>
   <div class="tile"><div class="label">Requests tested</div><div class="value">{{ h.requests | tokens }}</div></div>
@@ -211,7 +214,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <h3>Features and versions</h3>
 <p>A <strong>feature</strong> is the tag in your logs for the part of your product that sent the request, such as a ticket classifier or a code-review bot. The <strong>version</strong> (v3, v5) is the prompt version you logged, so a new prompt is judged on its own. Features are sorted by saving; past the first six, the rest fold away.</p>
 <h3>Costs</h3>
-<p>Costs are <strong>per 1,000 requests</strong> at standard API prices, from the tokens each model actually used. Your current model's cost comes from the token counts in your logs. Running this test used the Batch API (half price) and cost {{ r.total_sim_cost | usd }}.</p>
+<p>{% if v.raw %}The headline dollars apply each switch's saving to what that feature really spent in your usage log over <strong>{{ h.period }}</strong>. {% endif %}Costs are <strong>per 1,000 requests</strong> at standard API prices, from the tokens each model actually used. Your current model's cost comes from the token counts in your logs. Running this test used the Batch API (half price) and cost {{ r.total_sim_cost | usd }}.</p>
 </div>
 </details>
 
@@ -223,11 +226,11 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <label><input type="checkbox" id="show-stats"> Show likely ranges{% if r.judge_model %} and grader agreement{% endif %}</label>
 </div>
 <div class="scroll"><table id="results-table">
-<thead><tr><th>Feature</th><th>Now</th><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th>{% if r.judge_model %}<th class="stat">Grader agreement</th>{% endif %}<th class="num">Cost per 1,000</th><th class="num">$ saved per 1,000</th><th class="num">% saved</th><th>Verdict</th>{% if v.any_errored %}<th class="num">Errored</th>{% endif %}</tr></thead>
+<thead><tr><th>Feature</th><th>Now</th><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th>{% if r.judge_model %}<th class="stat">Grader agreement</th>{% endif %}<th class="num">Cost per 1,000</th>{% if v.raw %}<th class="num">$ saved, {{ h.period }}</th>{% endif %}<th class="num">$ saved per 1,000</th><th class="num">% saved</th><th>Verdict</th>{% if v.any_errored %}<th class="num">Errored</th>{% endif %}</tr></thead>
 <tbody>
 {% for row in v.rows %}
 {% set f, t = row.feature, row.tested %}
-<tr class="v-row-{{ t.verdict }}" data-saving="{{ t.saving if t.saving is not none else '' }}" data-share="{{ t.saving_share if t.saving_share is not none else '' }}"><td>{{ f.feature }}{% if f.prompt_version %} <span class="sub">{{ f.prompt_version }}</span>{% endif %}</td><td class="from">{{ f.current | model_name }}</td><td class="to">{{ t.summary.model | model_name }}</td><td class="num">{{ passed(t.summary) }}</td><td class="num">{{ rate(t.summary) }}</td><td class="stat">{{ range(t.summary) }}</td>{% if r.judge_model %}<td class="stat">{{ ci_math(t.summary.agreement) }}</td>{% endif %}<td class="num">{{ t.cost | usd }}</td><td class="num{% if t.saving and t.saving > 0 %} save{% endif %}">{% if t.saving is not none %}{{ t.saving | usd }}{% else %}–{% endif %}</td><td class="num{% if t.saving_share and t.saving_share > 0 %} save{% endif %}">{{ saving(t) }}</td><td>{{ verdict_badge(t.verdict) }}</td>{% if v.any_errored %}<td class="num">{{ t.summary.errored | tokens }}</td>{% endif %}</tr>
+<tr class="v-row-{{ t.verdict }}" data-saving="{% set amount = t.traffic_saving if v.raw else t.saving %}{{ amount if amount is not none else '' }}" data-share="{{ t.saving_share if t.saving_share is not none else '' }}"><td>{{ f.feature }}{% if f.prompt_version %} <span class="sub">{{ f.prompt_version }}</span>{% endif %}</td><td class="from">{{ f.current | model_name }}</td><td class="to">{{ t.summary.model | model_name }}</td><td class="num">{{ passed(t.summary) }}</td><td class="num">{{ rate(t.summary) }}</td><td class="stat">{{ range(t.summary) }}</td>{% if r.judge_model %}<td class="stat">{{ ci_math(t.summary.agreement) }}</td>{% endif %}<td class="num">{{ t.cost | usd }}</td>{% if v.raw %}<td class="num{% if t.traffic_saving and t.traffic_saving > 0 %} save{% endif %}">{% if t.traffic_saving is not none %}{{ t.traffic_saving | usd }}{% else %}–{% endif %}</td>{% endif %}<td class="num{% if t.saving and t.saving > 0 %} save{% endif %}">{% if t.saving is not none %}{{ t.saving | usd }}{% else %}–{% endif %}</td><td class="num{% if t.saving_share and t.saving_share > 0 %} save{% endif %}">{{ saving(t) }}</td><td>{{ verdict_badge(t.verdict) }}</td>{% if v.any_errored %}<td class="num">{{ t.summary.errored | tokens }}</td>{% endif %}</tr>
 {% endfor %}
 </tbody>
 </table></div>

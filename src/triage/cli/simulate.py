@@ -20,6 +20,7 @@ from triage.cli._common import (
     print_issues,
 )
 from triage.cli.tables import estimate_table, simulation_table
+from triage.ingest import load
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import usd
 from triage.report.simulate import write_simulation_reports
@@ -27,6 +28,7 @@ from triage.report.simulate import write_simulation_reports
 # A module, so tests can swap `batch.create_client` for the offline fake.
 from triage.simulate import batch
 from triage.simulate import run as simulation
+from triage.simulate.volume import usage_volume
 
 DEFAULT_JUDGE_MODEL = "claude-sonnet-5-5"
 
@@ -76,6 +78,14 @@ def simulate(
     ] = None,
     output_dir: OutputDirOption = None,
     no_json: NoJsonOption = False,
+    usage: Annotated[
+        str | None,
+        typer.Option(
+            "--usage",
+            metavar="PATH",
+            help="Usage log or Console export: report savings in real dollars over its period.",
+        ),
+    ] = None,
 ) -> None:
     """Replay logged requests against other models via the Batch API; compare cost and quality."""
     try:
@@ -88,10 +98,15 @@ def simulate(
             seed=seed,
             pricing=pricing,
         )
+        volume = None
+        if usage is not None:
+            ingested = load(usage)
+            print_issues(ingested.issues)
+            volume = usage_volume(ingested.records, pricing)
     except simulation.PlanError as exc:
         print_issues(exc.issues)
         raise fail(str(exc)) from exc
-    except (OSError, UnknownModelError, ValueError) as exc:
+    except (OSError, UnknownModelError, ValueError) as exc:  # IngestError included
         raise fail(str(exc)) from exc
 
     print_issues(sim_plan.issues)
@@ -127,6 +142,7 @@ def simulate(
         json_output=not no_json,
         min_pass_rate=min_pass_rate,
         tasks=sim_plan.tasks,
+        usage=volume,
     )
 
     console.print(simulation_table(result, console))

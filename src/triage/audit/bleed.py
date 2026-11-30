@@ -110,7 +110,7 @@ def _columns(
     return [cols[name] for name in USAGE_COLUMNS]
 
 
-def _load(
+def load_usage(
     records: Sequence[UsageRecord], table: PricingTable, aliases: Mapping[str, str]
 ) -> UsageDb:
     """An in-memory DuckDB with the priced `usage` table and the `cliffs` thresholds."""
@@ -142,7 +142,7 @@ def run_audit(
     if thresholds is None:
         raise ValueError("pricing.yaml has no `audit:` section with bleed-detector thresholds")
 
-    with _load(records, table, aliases or {}) as db:
+    with load_usage(records, table, aliases or {}) as db:
         dropped = WindowCounts(0, 0) if window is None else filter_usage(db, window)
         totals = spend.summarize(db)
         uncached = caching.find(db, thresholds, table.config.cache_multipliers.write_5m)

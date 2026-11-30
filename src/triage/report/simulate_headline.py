@@ -1,0 +1,94 @@
+"""The simulate report's headline tiles: biggest safe saving, the riskier bigger one, totals.
+
+With `--usage` the picks and totals are real dollars over the usage log's period; without
+it they compare savings per 1,000 requests.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from decimal import Decimal
+from statistics import median
+
+from triage.models import Seen
+from triage.report.format import span
+from triage.report.simulate_rows import FeatureView, ResultRow, Tested, _View
+from triage.simulate.volume import UsageVolume
+
+
+class Pick(_View):
+    """A headline switch: which feature, from what, to what, and how much it saves."""
+
+    feature: FeatureView
+    tested: Tested
+
+
+class Headline(_View):
+    features: int
+    safe_features: int
+    biggest_safe: Pick | None  # largest dollar saving that passed the bar
+    biggest_any: Pick | None  # largest dollar saving overall, when it isn't proven safe
+    typical_safe_share: float | None  # median of each feature's best safe saving
+    requests: int  # distinct replayed requests
+    raw: bool = False  # True with --usage: picks and totals are real dollars
+    total_safe: Decimal | None = None  # every feature's best safe switch, real dollars
+    period: str | None = None  # the usage log's time span, e.g. '18–24 Nov 2026'
+
+
+def _amount(t: Tested, raw: bool) -> Decimal | None:
+    return t.traffic_saving if raw else t.saving
+
+
+def _pick(rows: Sequence[ResultRow], raw: bool) -> Pick | None:
+    with_saving = [r for r in rows if (_amount(r.tested, raw) or 0) > 0]
+    if not with_saving:
+        return None
+    best = max(with_saving, key=lambda r: _amount(r.tested, raw) or Decimal(0))
+    return Pick(feature=best.feature, tested=best.tested)
+
+
+def headline(
+    features: Sequence[FeatureView],
+    rows: Sequence[ResultRow],
+    requests: int,
+    volume: UsageVolume | None,
+) -> Headline:
+    raw = volume is not None and any(r.tested.traffic_saving is not None for r in rows)
+    safe_rows = [r for r in rows if r.tested.verdict == "holds"]
+    biggest_safe, biggest_any = _pick(safe_rows, raw), _pick(rows, raw)
+    if biggest_any is not None and biggest_any.tested.verdict == "holds":
+        biggest_any = None  # the safe tile already shows it
+    best_safe_shares = [
+        max(t.saving_share for t in f.tested if t.verdict == "holds" and t.saving_share is not None)
+        for f in features
+        if any(t.verdict == "holds" and t.saving_share is not None for t in f.tested)
+    ]
+    return Headline(
+        features=len(features),
+        safe_features=len({(r.feature.feature, r.feature.prompt_version) for r in safe_rows}),
+        biggest_safe=biggest_safe,
+        biggest_any=biggest_any,
+        typical_safe_share=median(best_safe_shares) if best_safe_shares else None,
+        requests=requests,
+        raw=raw,
+        total_safe=_total_safe(features) if raw else None,
+        period=_period(volume) if raw else None,
+    )
+
+
+def _total_safe(features: Sequence[FeatureView]) -> Decimal:
+    """What switching every feature to its best safe option would have saved."""
+    best = [
+        max(
+            (t.traffic_saving for t in f.tested if t.verdict == "holds" and t.traffic_saving),
+            default=Decimal(0),
+        )
+        for f in features
+    ]
+    return sum((b for b in best if b > 0), Decimal(0))
+
+
+def _period(volume: UsageVolume | None) -> str | None:
+    if volume is None or volume.first is None:
+        return None
+    return span(Seen(first=volume.first, last=volume.last))

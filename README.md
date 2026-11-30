@@ -309,7 +309,8 @@ uv run triage simulate replay.jsonl -t haiku-5-5 -t sonnet-5-5 -o reports/
 | `--no-judge` | Deterministic checks only |
 | `--sample N`, `--seed S` | Replay a reproducible random subset |
 | `--yes`, `-y` | Skip the spend confirmation |
-| `--min-pass-rate P` | Exit 1 if any target's 95% lower bound is below `P` (0 to 1) |
+| `--min-pass-rate P` | Exit 1 if any target's 95% lower bound is below `P` (0 to 1); also the report's "safe" bar (default 0.9) |
+| `--usage PATH` | Usage log or Console export: the report's headline savings become real dollars over its period |
 | `--output-dir`, `-o` | Where to write `triage-simulate.md`, `.html` and `.json` |
 | `--no-json` | Skip `triage-simulate.json` |
 
