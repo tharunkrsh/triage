@@ -1,0 +1,141 @@
+"""`triage simulate`: flags, spend confirmation, terminal output and exit codes.
+
+The workflow itself is `triage.simulate.run`; this module only adapts it to the terminal.
+"""
+
+import sys
+from typing import Annotated
+
+import typer
+from rich.markup import escape
+
+from triage.cli._app import app
+from triage.cli._common import (
+    NoJsonOption,
+    OutputDirOption,
+    console,
+    echo_written,
+    fail,
+    out_dir,
+    print_issues,
+)
+from triage.cli.tables import estimate_table, simulation_table
+from triage.pricing import PricingTable, UnknownModelError
+from triage.report.format import usd
+from triage.report.simulate import write_simulation_reports
+
+# A module, so tests can swap `batch.create_client` for the offline fake.
+from triage.simulate import batch
+from triage.simulate import run as simulation
+
+DEFAULT_JUDGE_MODEL = "claude-sonnet-5-5"
+
+
+def announce(kind: str, batch_id: str) -> None:
+    """Print a batch id at once: paid results stay retrievable if polling is interrupted."""
+    typer.echo(f"Submitted {kind} batch {batch_id}; waiting for results.")
+
+
+@app.command()
+def simulate(
+    path: Annotated[
+        str,
+        typer.Argument(
+            metavar="PATH",
+            help="Canonical JSONL with prompts and responses: a file, folder or glob.",
+        ),
+    ],
+    target: Annotated[
+        list[str],
+        typer.Option("--target", "-t", "-m", help="Candidate model; repeat to compare several."),
+    ],
+    judge_model: Annotated[
+        str, typer.Option("--judge-model", help="Model that grades candidate responses.")
+    ] = DEFAULT_JUDGE_MODEL,
+    no_judge: Annotated[
+        bool, typer.Option("--no-judge", help="Deterministic checks only.")
+    ] = False,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Estimate spend and stop. Needs no API key.")
+    ] = False,
+    sample: Annotated[
+        int | None, typer.Option("--sample", min=1, help="Replay a random subset of N tasks.")
+    ] = None,
+    seed: Annotated[int, typer.Option("--seed", help="Random seed for --sample.")] = 0,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Skip the interactive spend confirmation.")
+    ] = False,
+    min_pass_rate: Annotated[
+        float | None,
+        typer.Option(
+            "--min-pass-rate",
+            min=0.0,
+            max=1.0,
+            help="Exit 1 if any target's 95% lower bound is below this proportion.",
+        ),
+    ] = None,
+    output_dir: OutputDirOption = None,
+    no_json: NoJsonOption = False,
+) -> None:
+    """Replay logged requests against other models via the Batch API; compare cost and quality."""
+    try:
+        pricing = PricingTable.load()
+        sim_plan = simulation.plan(
+            path,
+            target,
+            judge_model=None if no_judge else judge_model,
+            sample=sample,
+            seed=seed,
+            pricing=pricing,
+        )
+    except simulation.PlanError as exc:
+        print_issues(exc.issues)
+        raise fail(str(exc)) from exc
+    except (OSError, UnknownModelError, ValueError) as exc:
+        raise fail(str(exc)) from exc
+
+    print_issues(sim_plan.issues)
+    if len(sim_plan.tasks) < sim_plan.total_tasks:
+        console.print(
+            f"Sampled {len(sim_plan.tasks):,} of {sim_plan.total_tasks:,} tasks (seed {seed})."
+        )
+    console.print(estimate_table(sim_plan.cost, console))
+    if dry_run:
+        console.print("Dry run: nothing was submitted.")
+        return
+    # Only a terminal can answer the prompt; scripted runs proceed after the printed estimate.
+    if not yes and sys.stdin.isatty():
+        typer.confirm("Submit these requests to the paid Batch API?", abort=True)
+
+    out = out_dir(output_dir)
+    try:
+        out.mkdir(parents=True, exist_ok=True)  # fail on a bad path before spending
+        client = batch.create_client()
+    except Exception as exc:  # SDK, auth and network errors all end the run the same way
+        raise fail(f"replay failed: {exc}") from exc
+    try:
+        sim_run = simulation.execute(sim_plan, client, pricing, on_submit=announce)
+    except simulation.ReplayError as exc:
+        raise fail(f"replay failed: {exc}") from exc
+
+    result = sim_run.result
+    written = write_simulation_reports(
+        result, sim_run.outcomes, out, source=sim_plan.source, json_output=not no_json
+    )
+
+    console.print(simulation_table(result, console))
+    console.print(f"Batch API spend (from reported usage): {usd(result.total_sim_cost)}")
+    echo_written(*written)
+
+    if sim_run.judge_error is not None:
+        raise fail(sim_run.judge_error)
+    if min_pass_rate is None:
+        return
+    below = simulation.below_pass_rate(result, min_pass_rate)
+    for row in below:
+        console.print(
+            f"[red]below --min-pass-rate:[/red] {escape(row.model)} lower bound "
+            f"{row.pass_rate.low:.3f} < {min_pass_rate:g}"
+        )
+    if below:
+        raise typer.Exit(1)

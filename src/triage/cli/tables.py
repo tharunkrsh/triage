@@ -1,29 +1,63 @@
-"""Terminal output for `triage simulate`: batch announcements and Rich tables.
+"""Rich tables for the terminal: ingest preview, audit summary, spend estimate, results.
 
-Nothing here constructs a client or submits a batch; `cli.py` owns those steps.
+The simulate tables shrink to fit the console: full layout, then without outer padding,
+then a compact layout.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
-import typer
 from rich.console import Console
 from rich.markup import escape
 from rich.measure import Measurement
 from rich.table import Table
 
-from triage.report.format import ci, usd, usd_fine
-from triage.simulate.models import (
-    CostEstimate,
-    SimulationResult,
-    WilsonInterval,
-)
+from triage.audit import AuditResult
+from triage.ingest import IngestResult
+from triage.report.format import ci, tokens, usd, usd_fine, window_text
+from triage.simulate.models import CostEstimate, SimulationResult, WilsonInterval
+from triage.timefilter import TimeWindow
 
 
-def announce(kind: str, batch_id: str) -> None:
-    """Print a batch id at once: paid results stay retrievable if polling is interrupted."""
-    typer.echo(f"Submitted {kind} batch {batch_id}; waiting for results.")
+def ingest_table(result: IngestResult, window: TimeWindow | None = None) -> Table:
+    records = result.records
+    table = Table(title=f"Ingest preview: {escape(result.source)}", show_header=False)
+    table.add_column(style="bold")
+    table.add_column()
+    table.add_row("Format", result.source_format)
+    if result.file_count > 1:
+        table.add_row("Files", f"{result.file_count:,}")
+    if window is not None:
+        table.add_row("Window", window_text(window))
+    table.add_row("Rows", f"{len(records):,}")
+    table.add_row("Kind", "aggregated report rows" if result.aggregated else "per-request")
+    if (span := result.time_range) is not None:
+        table.add_row("Time range", f"{span[0].isoformat()} -> {span[1].isoformat()}")
+    table.add_row("Models", ", ".join(sorted({r.model for r in records})) or "-")
+    table.add_row("Issues", str(len(result.issues)))
+    return table
+
+
+def audit_table(source: str, audit_result: AuditResult) -> Table:
+    table = Table(title=f"Audit: {escape(source)}", show_header=False)
+    table.add_column(style="bold")
+    table.add_column(justify="right")
+    if audit_result.window is not None:
+        table.add_row("Window", window_text(audit_result.window))
+    table.add_row("Total spend", usd(audit_result.total_spend))
+    table.add_row("Estimated savings", usd(audit_result.total_estimated_savings))
+    if audit_result.switch_candidates:
+        table.add_row("Switch to cheaper models", f"up to {usd(audit_result.total_switch_savings)}")
+    table.add_row("Priority Tier tokens ($0)", tokens(audit_result.priority.total_tokens))
+    table.add_row("Uncached repeated prompts", str(len(audit_result.uncached_repeats)))
+    table.add_row("100k-token cliff requests", str(len(audit_result.haiku_cliff)))
+    table.add_row("Bloated max_tokens requests", str(len(audit_result.bloated_max_tokens)))
+    if audit_result.simulation_source is not None:
+        switches = audit_result.switch_candidates
+        rated = sum(s.evidence is not None for s in switches)
+        table.add_row("Switches with simulated quality", f"{rated} of {len(switches)}")
+    return table
 
 
 def _table(title: str, headers: Sequence[str], *, compact: bool) -> Table:

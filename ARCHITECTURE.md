@@ -21,7 +21,14 @@ triage/
 ├── src/
 │   └── triage/
 │       ├── __init__.py
-│       ├── cli.py               # Typer entrypoint (`ingest`, `audit`, `simulate`)
+│       ├── cli/                 # Typer entrypoint, one module per command
+│       │   ├── __init__.py      # `app` and the `run` console script
+│       │   ├── _app.py          # The Typer app and --version
+│       │   ├── _common.py       # Shared options, error and warning output
+│       │   ├── ingest.py        # `triage ingest`
+│       │   ├── audit.py         # `triage audit` (incl. the --max-* CI gate)
+│       │   ├── simulate.py      # `triage simulate`: flags, confirm, output, exit codes
+│       │   └── tables.py        # Rich tables for all three commands
 │       ├── models.py            # Canonical Pydantic schemas
 │       ├── pricing.py           # Loads pricing.yaml + cost calculation logic
 │       ├── db.py                # UsageDb: in-memory DuckDB rows, USD and timestamp helpers
@@ -50,7 +57,6 @@ triage/
 │       │   ├── stats.py         # Wilson score 95% confidence intervals
 │       │   ├── summarize.py     # DuckDB aggregates per feature, prompt version and model
 │       │   ├── run.py           # plan() offline, execute() with the client passed in
-│       │   ├── cli_helpers.py   # Batch announcements and terminal tables
 │       │   └── models.py        # Replay task and outcome schemas
 │       └── report/
 │           ├── audit.py         # Audit report: render Markdown/HTML, write_audit_reports

@@ -409,7 +409,7 @@ from the pass rate. Reports also show how often the deterministic checks and the
 
 | Module | Responsibility |
 | --- | --- |
-| `cli.py` | Typer commands: `ingest`, `audit`, `simulate` |
+| `cli/` | Typer commands: `ingest`, `audit`, `simulate`, one module each |
 | `ingest/` | Console CSV/JSON, JSONL and Claude Code adapters; file, folder and glob inputs |
 | `pricing.py` | Loads `pricing.yaml` and computes per-request cost |
 | `audit/` | Bleed detection in DuckDB SQL |

@@ -1,6 +1,6 @@
 """`triage simulate` end to end against the fake Batch API.
 
-Seam contract: cli.py builds the client with `batch.create_client`, so the fake replaces it
+Seam contract: the command builds the client with `batch.create_client`, so the fake replaces it
 here. Planning and execution themselves are tested directly in test_simulate_run.py.
 """
 
@@ -18,7 +18,8 @@ from tests.simulate_fakes import (
     install_client,
     is_judge_request,
 )
-from triage.cli import DEFAULT_JUDGE_MODEL, app
+from triage.cli import app
+from triage.cli.simulate import DEFAULT_JUDGE_MODEL
 from triage.pricing import PricingTable
 from triage.report.format import usd
 from triage.report.json_out import load_simulation

@@ -1,7 +1,7 @@
-"""`triage.simulate.cli_helpers`, plus the spend confirmation that sits between its tables.
+"""`triage.cli.tables` and `announce`, plus the spend confirmation between the tables.
 
-The prompt itself lives in `triage.cli`: it runs after `estimate_table` is printed and before
-anything is submitted, so it is exercised here through the `simulate` command.
+The prompt itself lives in `triage.cli.simulate`: it runs after `estimate_table` is printed
+and before anything is submitted, so it is exercised here through the `simulate` command.
 """
 
 from decimal import Decimal
@@ -20,8 +20,9 @@ from tests.simulate_fakes import (
     make_task,
 )
 from triage import cli
+from triage.cli import simulate as simulate_cmd
+from triage.cli import tables
 from triage.report.format import ci, usd, usd_fine
-from triage.simulate import cli_helpers
 from triage.simulate.models import CostEstimate, CostLine, SimulationResult
 from triage.simulate.summarize import summarize_simulation
 
@@ -67,7 +68,7 @@ def _result(*outcomes, targets=(SONNET,)) -> SimulationResult:
 
 
 def test_announce_prints_the_batch_id(capsys):
-    cli_helpers.announce("judge", "msgbatch_123")
+    simulate_cmd.announce("judge", "msgbatch_123")
 
     assert capsys.readouterr().out == "Submitted judge batch msgbatch_123; waiting for results.\n"
 
@@ -78,7 +79,7 @@ def test_announce_prints_the_batch_id(capsys):
 def test_estimate_table_lists_each_line_and_totals():
     cost = CostEstimate(lines=[_line(), _line(HAIKU, "judge")])
 
-    text = _render(cli_helpers.estimate_table(cost))
+    text = _render(tables.estimate_table(cost))
 
     for expected in (SONNET, HAIKU, "candidate", "judge", "1,200", "2,400", "Total"):
         assert expected in text
@@ -90,7 +91,7 @@ def test_estimate_table_lists_each_line_and_totals():
 def test_estimate_table_marks_approximated_token_counts():
     cost = CostEstimate(lines=[_line(estimated=True), _line(HAIKU)])
 
-    text = _render(cli_helpers.estimate_table(cost))
+    text = _render(tables.estimate_table(cost))
 
     assert f"{SONNET} *" in text
     assert f"{HAIKU} *" not in text
@@ -103,7 +104,7 @@ def test_simulation_table_shows_interval_errors_and_cost():
         make_outcome("t2", status="errored"),
     )
 
-    text = _render(cli_helpers.simulation_table(result))
+    text = _render(tables.simulation_table(result))
 
     (row,) = result.overall
     assert row.errored == 1
@@ -113,7 +114,7 @@ def test_simulation_table_shows_interval_errors_and_cost():
 
 
 def test_simulation_table_without_graded_tasks_says_not_applicable():
-    text = _render(cli_helpers.simulation_table(_result()))
+    text = _render(tables.simulation_table(_result()))
 
     assert "n/a (n=0)" in text
 
@@ -131,9 +132,9 @@ def workdir(monkeypatch, tmp_path):
 
 
 def _terminal(monkeypatch, *, interactive: bool) -> None:
-    # CliRunner swaps sys.stdin during invoke, so replace the `sys` that cli.py looks at.
+    # CliRunner swaps sys.stdin during invoke, so replace the `sys` the command looks at.
     stdin = SimpleNamespace(isatty=lambda: interactive)
-    monkeypatch.setattr(cli, "sys", SimpleNamespace(stdin=stdin))
+    monkeypatch.setattr(simulate_cmd, "sys", SimpleNamespace(stdin=stdin))
 
 
 def _simulate(*args, answer: str | None = None):
