@@ -11,7 +11,7 @@ from triage.report import simulate_charts
 from triage.report._jinja import HTML, MD
 from triage.report.json_out import write_simulation_json
 from triage.report.paths import ReportPaths
-from triage.simulate.models import CandidateOutcome, SimulationResult
+from triage.simulate.models import CandidateOutcome, CandidateSummary, SimulationResult
 
 REPORT_STEM = "triage-simulate"
 _MAX_FAILURES = 20
@@ -43,10 +43,18 @@ def _failure(outcome: CandidateOutcome) -> _Failure:
     return _Failure(outcome, _clip("; ".join(reasons)), _clip(excerpt))
 
 
+def _best_value(result: SimulationResult) -> CandidateSummary | None:
+    """The cheapest model on the Pareto frontier: nothing cheaper is reliably as good."""
+    frontier = [s for s in result.overall if s.on_frontier]
+    return min(frontier, key=lambda s: s.projected_cost_per_task, default=None)
+
+
 def _context(result: SimulationResult, outcomes: Sequence[CandidateOutcome]) -> dict[str, object]:
     failed = [o for o in outcomes if o.status != "succeeded" or o.passed is False]
     return {
         "r": result,
+        "best": _best_value(result),
+        "graded": max((s.n for s in result.overall), default=0),
         "generated": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
         "group_label": simulate_charts.group_label,
         "marks": {

@@ -1,4 +1,4 @@
-# triage simulation report
+# Can a cheaper model do the job?
 
 {% if r.source %}Source: `{{ r.source | md }}` · {% endif %}Generated {{ generated }}
 
@@ -6,6 +6,9 @@
 
 | Metric | Value |
 |---|---:|
+{% if best %}
+| Best value (cheapest on the frontier) | {{ best.model | md }}: {{ best.pass_rate | ci }}, {{ best.projected_cost_per_task | usd_fine }} per task |
+{% endif %}
 | Simulation spend (Batch API, including judge) | {{ r.total_sim_cost | usd }} |
 | Judge model | {{ r.judge_model or "not used" }} |
 | Judge vs deterministic agreement | {{ r.agreement | ci }} |

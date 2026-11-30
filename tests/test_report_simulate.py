@@ -396,7 +396,7 @@ def test_write_simulation_reports_writes_markdown_html_and_json(tmp_path):
     assert written.json == tmp_path / "triage-simulate.json"
     markdown, html = (path.read_text(encoding="utf-8") for path in (written.md, written.html))
     assert markdown == sim_report.render_markdown(result, outcomes)
-    assert "<h1>triage simulation report</h1>" in html
+    assert "<h1>Can a cheaper model do the job?</h1>" in html
     assert load_simulation(written.json) == result
 
 
@@ -410,3 +410,28 @@ def test_write_simulation_reports_can_skip_json(tmp_path):
 
     assert json_path is None
     assert not (tmp_path / "triage-simulate.json").exists()
+
+
+# --------------------------------------------------------------------------- best value
+
+
+def test_best_value_is_the_cheapest_model_on_the_frontier():
+    outcomes = [
+        *_graded(HAIKU, 3, 4, projected="0.01"),
+        *_graded(SONNET, 4, 4, projected="0.05"),
+    ]
+    result = summarize_simulation(outcomes, targets=[HAIKU, SONNET])
+    assert all(s.on_frontier for s in result.overall)
+
+    html, markdown = _render_both(result, outcomes)
+
+    assert 'Best value (cheapest on the frontier)</div><div class="value name">' + HAIKU in html
+    assert f"| Best value (cheapest on the frontier) | {HAIKU}:" in markdown
+
+
+def test_no_best_value_without_a_frontier():
+    outcomes = _graded(HAIKU, 0, 4)
+    result = summarize_simulation(outcomes, targets=[HAIKU])
+
+    for report in _render_both(result, outcomes):
+        assert "Best value" not in report
