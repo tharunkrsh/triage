@@ -19,6 +19,7 @@ from triage.pricing import PricingTable, UnknownModelError
 from triage.simulate.batch import check_unique_task_ids, resolve_targets, run_replay
 from triage.simulate.estimate import estimate_cost
 from triage.simulate.eval_judge import run_judge
+from triage.simulate.insights import feature_insights
 from triage.simulate.models import (
     MIXED_MODELS,
     CandidateOutcome,
@@ -194,6 +195,7 @@ def execute(
         judge_cost=judge_cost,
         source=plan.source,
     )
+    result = result.model_copy(update={"insights": feature_insights(plan.tasks, outcomes, pricing)})
     return SimulationRun(outcomes=outcomes, result=result, judge_error=judge_error)
 
 

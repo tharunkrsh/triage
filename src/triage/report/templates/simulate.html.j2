@@ -35,6 +35,9 @@ details.more > summary { margin: 14px 0 10px; }
 .nums .value small { font-weight: 500; color: var(--muted); }
 .nums .value.save { color: var(--good); }
 .nums .value.warn { color: var(--warn); }
+.warn-text { color: var(--warn); }
+.save-text { color: var(--good); font-weight: 600; }
+.sub-inline { color: var(--muted); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
 .controls button { font: inherit; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
 .controls button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
@@ -140,9 +143,9 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% include "_logo.svg.j2" %}
 </header>
 <nav class="toc" aria-label="Sections">
-<a href="#summary">Summary</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#failures">Failures</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}<button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
+<a href="#summary">Summary</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}<button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
 </nav>
-<p class="intro">{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (<code>{{ r.source }}</code>){% endif %}. Each answer was compared with the one your current model gave{% if r.judge_model %}, then scored blind by {{ r.judge_model | model_name }} acting as an independent grader: it never sees which model wrote which answer{% endif %}. "Passed" counts the answers judged as good as your original.</p>
+<p class="intro">{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (<code>{{ r.source }}</code>){% endif %}. Each answer was compared with the one your current model gave{% if r.judge_model %}, then scored blind by {{ r.judge_model | model_name }} acting as an independent grader: it never sees which model wrote which answer{% endif %}. "Passed" counts the answers judged as good as your original.{% if r.judge_model and r.judge_model in r.targets %} Note: {{ r.judge_model | model_name }} is also one of the tested models, so it graded some of its own answers (blind, but models can still favour their own style); pick a different grader with <code>--judge-model</code>.{% endif %}</p>
 
 <details class="part" id="summary" open>
 <summary><h2>Summary</h2></summary>
@@ -166,7 +169,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 </div>
 <div class="tiles">
 {% if h.raw %}
-  <div class="tile savings"><div class="label">With safe, quality-held downgrades</div><div class="value">{{ h.total_safe | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (h.total_safe * h.monthly_factor) | usd }} a month{% endif %}</small></div></div>
+  <div class="tile savings"><div class="label">With all safe downgrades</div><div class="value">{{ h.total_safe | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (h.total_safe * h.monthly_factor) | usd }} a month{% endif %}</small></div></div>
 {% endif %}
   <div class="tile savings"><div class="label">Features with a safe switch</div><div class="value">{{ h.safe_features }} <small>of {{ h.features }}</small></div></div>
   <div class="tile savings"><div class="label">Typical safe saving</div><div class="value">{% if h.typical_safe_share is not none %}{{ "%.0f%%" | format(h.typical_safe_share * 100) }}{% else %}–{% endif %}</div></div>
@@ -252,6 +255,41 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <h3>Grader agreement</h3>
 <p>How often the grader and triage's own format checks gave the <strong>same verdict</strong> on the same answer: {{ ci_math(r.agreement) }}. High agreement means the grader's scores can be trusted.</p>
 {% endif %}
+</div>
+</details>
+
+<details class="part" id="insights" open>
+<summary><h2>Insights</h2></summary>
+{% if r.insights %}
+<h3>Prompt and answer size</h3>
+<div class="scroll"><table>
+<thead><tr><th>Feature</th><th class="num">Avg prompt</th><th class="num">System prompt</th><th class="num">Answer now</th><th>Answer on tested models</th><th class="num">Refusals</th><th class="num">max_tokens</th></tr></thead>
+<tbody>
+{% for f in r.insights %}
+<tr><td>{{ f.feature or "(no feature)" }}{% if f.prompt_version %} <span class="sub">{{ f.prompt_version }}</span>{% endif %}</td><td class="num">{{ f.avg_input_tokens | tokens if f.avg_input_tokens is not none else "–" }}</td><td class="num">{% if f.system_prompt_tokens %}≈{{ f.system_prompt_tokens | tokens }}{% if f.avg_input_tokens %} <span class="sub">{{ "%.0f%%" | format(100 * f.system_prompt_tokens / f.avg_input_tokens) }} of prompt</span>{% endif %}{% else %}–{% endif %}</td><td class="num">{{ f.avg_output_tokens | tokens if f.avg_output_tokens is not none else "–" }}</td><td>{% for m in f.models %}<div><strong>{{ m.model | model_name }}</strong> {% if m.avg_output_tokens is not none %}{{ m.avg_output_tokens | tokens }}{% if f.avg_output_tokens %}{% set change = m.avg_output_tokens / f.avg_output_tokens - 1 %} <span class="{{ 'warn-text' if change > 0.1 else 'sub-inline' }}">({{ "%+.0f%%" | format(change * 100) }})</span>{% endif %}{% else %}–{% endif %}</div>{% endfor %}</td><td class="num">{% set tested_refusals = f.models | sum(attribute="refusals") %}{% if f.baseline_refusals or tested_refusals %}<span class="warn-text">{{ f.baseline_refusals }} now · {{ tested_refusals }} tested</span>{% else %}0{% endif %}</td><td class="num">{% if f.max_tokens %}{{ f.max_tokens | tokens }}{% if f.suggested_max_tokens %} → <span class="save-text">{{ f.suggested_max_tokens | tokens }}</span>{% endif %}{% else %}–{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table></div>
+<h3>Most expensive requests</h3>
+{% for f in r.insights if f.priciest %}
+<details class="more">
+<summary>{{ f.feature or "(no feature)" }}{% if f.prompt_version %} · {{ f.prompt_version }}{% endif %}: top {{ f.priciest | length }}, up to {{ f.priciest[0].cost | usd }} each</summary>
+<div class="scroll"><table>
+<thead><tr><th>Request</th><th class="num">Prompt</th><th class="num">Answer</th><th class="num">Cost now</th></tr></thead>
+<tbody>
+{% for c in f.priciest %}
+<tr><td><code>{{ c.task_id }}</code><span class="sub">{{ c.request }}</span></td><td class="num">{{ c.input_tokens | tokens }}</td><td class="num">{{ c.output_tokens | tokens }}</td><td class="num">{{ c.cost | usd }}</td></tr>
+{% endfor %}
+</tbody>
+</table></div>
+</details>
+{% endfor %}
+{% else %}
+<p class="note">No insights: the replay file has no logged usage.</p>
+{% endif %}
+<div class="help">
+<h3>Reading the insights</h3>
+<p><strong>Avg prompt</strong> is what each request sent, in tokens, and <strong>System prompt</strong> is how much of that is your fixed instructions (estimated). A large share is a candidate for prompt caching or trimming. <strong>Answer now</strong> is your current model's average answer length; a tested model that writes much more (amber) gives back some of its saving. <strong>Refusals</strong> are answers a model declined to give. <strong>max_tokens</strong> shows the limit you set and, in green, a safer, tighter limit: twice the longest answer seen. <strong>Most expensive requests</strong> lists each feature's priciest calls, the first place to look for oversized prompts.</p>
 </div>
 </details>
 

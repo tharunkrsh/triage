@@ -110,6 +110,11 @@ def simulate(
         raise fail(str(exc)) from exc
 
     print_issues(sim_plan.issues)
+    if sim_plan.judge is not None and sim_plan.judge in sim_plan.targets:
+        console.print(
+            f"[yellow]warning:[/yellow] {escape(sim_plan.judge)} is both a tested model and the "
+            "grader, so it grades its own answers; choose another with --judge-model"
+        )
     if len(sim_plan.tasks) < sim_plan.total_tasks:
         console.print(
             f"Sampled {len(sim_plan.tasks):,} of {sim_plan.total_tasks:,} tasks (seed {seed})."

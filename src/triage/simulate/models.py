@@ -12,6 +12,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue, field_validator
 
 from triage.models import UsageRecord
+from triage.simulate.insight_models import FeatureInsights
 
 
 def _reject_float(value: Any) -> Any:
@@ -228,3 +229,4 @@ class SimulationResult(_Strict):
     overall: list[CandidateSummary] = Field(default_factory=list)  # per model, groups pooled
     agreement: WilsonInterval | None = None
     total_sim_cost: USD = Decimal(0)
+    insights: list[FeatureInsights] = Field(default_factory=list)  # per feature, from run

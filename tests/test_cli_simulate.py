@@ -343,3 +343,20 @@ def test_unreadable_usage_fails_before_any_client(monkeypatch, tmp_path):
     assert result.exit_code == 1
     assert "missing.jsonl" in result.output
     assert attempts == []
+
+
+def test_warns_when_the_grader_is_also_a_tested_model(monkeypatch):
+    forbid_client(monkeypatch)
+
+    result = _simulate("-m", SONNET, "--judge-model", SONNET, "--dry-run")
+
+    assert result.exit_code == 0, result.output
+    assert "grades its own answers" in " ".join(result.output.split())  # Rich wraps
+
+
+def test_no_self_grading_warning_with_a_separate_grader(monkeypatch):
+    forbid_client(monkeypatch)
+
+    result = _simulate("-m", HAIKU, "--judge-model", SONNET, "--dry-run")
+
+    assert "grades its own answers" not in " ".join(result.output.split())

@@ -99,7 +99,7 @@ def test_headline_tiles_use_real_dollars_with_usage():
     text = re.sub(r"<[^>]+>", "", html)
     # 7 calendar days of usage, so about 30/7 of that a month.
     assert "$180.00 saved over 18–24 Nov 2026 · about $771.43 a month" in text
-    assert "With safe, quality-held downgrades" in html
+    assert "With all safe downgrades" in html
     assert "$ saved, 18–24 Nov 2026" in html
     assert "| Biggest safe saving, quality held | $180.00 saved over 18–24 Nov 2026" in markdown
     assert "(about $771.43 a month)" in markdown
