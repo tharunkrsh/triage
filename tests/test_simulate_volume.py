@@ -95,7 +95,7 @@ def test_headline_tiles_use_real_dollars_with_usage():
     markdown = sim_report.render_markdown(result, outcomes, usage=VOLUME)
 
     # Haiku is 90% cheaper on a feature that spent $200: $180 over the log's period.
-    assert "$180.00 <small>saved over 18–24 Nov 2026</small>" in html
+    assert '$180.00 <small class="period">saved over 18–24 Nov 2026</small>' in html
     assert "Switch every safe feature" in html
     assert "$ saved, 18–24 Nov 2026" in html
     assert "| Biggest safe saving | $180.00 saved over 18–24 Nov 2026" in markdown

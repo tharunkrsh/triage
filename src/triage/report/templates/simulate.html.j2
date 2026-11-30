@@ -7,6 +7,7 @@
 <style>
 {% include "_base.css.j2" %}
 .tile .value.muted { color: var(--muted); }
+.tile .value small.period { display: block; margin: 2px 0 0; font-size: 0.5em; }
 .tile .value.name { font-size: 1.25rem; line-height: 1.35; padding-top: 4px; }
 .tiles.hero { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin-bottom: 12px; }
 .tile.double { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -148,7 +149,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% if h.biggest_safe %}
 {% set p = h.biggest_safe %}
   <div class="tile savings double">
-    <div><div class="label">Biggest safe saving</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small>saved over {{ h.period }}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
+    <div><div class="label">Biggest safe saving</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
     <div><div class="label">Biggest safe saving · {{ p.feature.feature }}</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
   </div>
 {% else %}
@@ -157,14 +158,14 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% if h.biggest_any %}
 {% set p = h.biggest_any %}
   <div class="tile risky double">
-    <div><div class="label">Biggest saving, no quality guarantee</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small>saved over {{ h.period }}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
+    <div><div class="label">Biggest saving, no quality guarantee</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
     <div><div class="label">{{ p.feature.feature }} · {{ passed(p.tested.summary) }} passed</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
   </div>
 {% endif %}
 </div>
 <div class="tiles">
 {% if h.raw %}
-  <div class="tile savings"><div class="label">Switch every safe feature</div><div class="value">{{ h.total_safe | usd }} <small>saved over {{ h.period }}</small></div></div>
+  <div class="tile savings"><div class="label">Switch every safe feature</div><div class="value">{{ h.total_safe | usd }} <small class="period">saved over {{ h.period }}</small></div></div>
 {% endif %}
   <div class="tile savings"><div class="label">Features with a safe switch</div><div class="value">{{ h.safe_features }} <small>of {{ h.features }}</small></div></div>
   <div class="tile savings"><div class="label">Typical safe saving</div><div class="value">{% if h.typical_safe_share is not none %}{{ "%.0f%%" | format(h.typical_safe_share * 100) }}{% else %}–{% endif %}</div></div>
