@@ -29,7 +29,7 @@
 {% if h.biggest_safe %}
 | Biggest safe saving, quality held | {% if h.raw %}{{ h.biggest_safe.tested.traffic_saving | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.biggest_safe.tested.traffic_saving * h.monthly_factor) | usd }} a month){% endif %}{% else %}{{ h.biggest_safe.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_safe) }} |
 {% elif h.biggest_borderline %}
-{% set step = v.step("borderline", h.biggest_borderline.feature.feature) %}
+{% set step = v.step("borderline", h.biggest_borderline.feature.tag) %}
 | Biggest borderline saving, your call | {% if step and step.monthly is not none %}{{ step.monthly | usd }} a month at {{ step.volume_note | md }}{% else %}{{ h.biggest_borderline.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_borderline) }} ({{ passed(h.biggest_borderline.tested.summary) }} passed) |
 {% else %}
 | Biggest safe model switch | Keep the current model |

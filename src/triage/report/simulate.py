@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
+from triage.pricing import PricingTable
 from triage.report import simulate_charts
 from triage.report._jinja import HTML, MD
 from triage.report.json_out import write_simulation_json
@@ -37,10 +38,19 @@ class SimulateReportInput(BaseModel):
     volumes: dict[str, int] | None = None
     min_pass_rate: float | None = None
 
-    def view(self) -> SimulationView:
-        """What the report shows: build it once and share it between writers and terminal."""
+    def view(self, pricing: PricingTable | None = None) -> SimulationView:
+        """What the report shows: build it once and share it between writers and terminal.
+
+        `pricing` prices the caching and Batch API steps (default: the bundled table).
+        """
         return build_view(
-            self.result, self.outcomes, self.min_pass_rate, self.tasks, self.usage, self.volumes
+            self.result,
+            self.outcomes,
+            self.min_pass_rate,
+            self.tasks,
+            self.usage,
+            self.volumes,
+            pricing,
         )
 
 
@@ -109,15 +119,16 @@ def write_simulation_reports(
     out_dir: Path,
     *,
     view: SimulationView | None = None,
+    pricing: PricingTable | None = None,
     source: str | None = None,
     json_output: bool = True,
 ) -> ReportPaths:
     """Write `triage-simulate.{md,html,json}` into the existing directory `out_dir`.
 
-    `view`, when given, must be `report.view()`. The JSON envelope's source is `source`,
+    `view`, when given, must be `report.view(pricing)`. The JSON envelope's source is `source`,
     falling back to `report.result.source`.
     """
-    shown = view if view is not None else report.view()
+    shown = view if view is not None else report.view(pricing)
     md_path, html_path = out_dir / f"{REPORT_STEM}.md", out_dir / f"{REPORT_STEM}.html"
     md_path.write_text(render_markdown(report, view=shown), encoding="utf-8")
     html_path.write_text(render_html(report, view=shown), encoding="utf-8")

@@ -36,6 +36,7 @@ StepKind = Literal["switch", "borderline", "keep", "cache", "batch", "howto"]
 
 class NextStep(_View):
     kind: StepKind
+    tag: str | None = None  # the raw feature tag this step is about, if any
     title: str
     body: str
     monthly: Decimal | None = None  # the step's saving a month, at the stated volume
@@ -125,6 +126,7 @@ def _feature_step(
         )
         return NextStep(
             kind="switch",
+            tag=feature.tag,
             monthly=_monthly(best.saving, requests),
             volume_note=note,
             title=f"Switch {feature.feature}: {current} → {new}",
@@ -147,6 +149,7 @@ def _feature_step(
         new = model_name(best.summary.model)
         return NextStep(
             kind="borderline",
+            tag=feature.tag,
             monthly=_monthly(best.saving, requests),
             volume_note=note,
             title=f"Borderline: {feature.feature} on {new}",
@@ -165,6 +168,7 @@ def _feature_step(
     tried = ", ".join(f"{model_name(t.summary.model)} passed {_passed(t)}" for t in options)
     return NextStep(
         kind="keep",
+        tag=feature.tag,
         title=f"Keep {feature.feature} on {current}",
         body=(
             f"The cheaper models didn't hold up: {tried}. Switching would save money but "
@@ -213,6 +217,7 @@ def _cache_step(
         saving = tokens * rates.input * (1 - rates.cache_read_multiplier) * requests
         step = NextStep(
             kind="cache",
+            tag=feature,
             monthly=saving,
             volume_note=note,
             title=f"Cache the repeated instructions in {feature}",
@@ -251,6 +256,7 @@ def _batch_step(
     saving = monthly * (1 - Decimal(str(pricing.config.batch_discount)))
     return NextStep(
         kind="batch",
+        tag=feature.tag,
         monthly=saving,
         volume_note=note,
         title=f"If {feature.feature} can wait, use the Batch API",
@@ -288,7 +294,7 @@ def next_steps(
         for f in features
         if (
             step := _feature_step(
-                f, bar, vols, [o for o in outcomes if (o.feature or None) == _tag(f)]
+                f, bar, vols, [o for o in outcomes if (o.feature or None) == f.tag]
             )
         )
         is not None
@@ -300,8 +306,3 @@ def next_steps(
     if any(s.kind in ("switch", "borderline") for s in steps):
         steps.append(HOWTO)
     return steps
-
-
-def _tag(feature: FeatureView) -> str | None:
-    """The outcomes' feature tag for a card; untagged cards carry a display label instead."""
-    return feature.feature if feature.feature not in ("All requests", "Untagged requests") else None

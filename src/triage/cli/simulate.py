@@ -215,7 +215,7 @@ def simulate(
         volumes=volumes,
         min_pass_rate=min_pass_rate,
     )
-    view = report.view()
+    view = report.view(pricing)
     written = write_simulation_reports(
         report, out, view=view, source=sim_plan.source, json_output=not no_json
     )

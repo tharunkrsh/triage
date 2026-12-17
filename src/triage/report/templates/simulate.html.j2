@@ -178,7 +178,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
   </div>
 {% elif h.biggest_borderline %}
 {% set p = h.biggest_borderline %}
-{% set step = v.step("borderline", p.feature.feature) %}
+{% set step = v.step("borderline", p.feature.tag) %}
   <div class="tile risky double">
     <div><div class="label">Biggest borderline saving: your call</div><div class="value">{% if step and step.monthly is not none %}{{ step.monthly | usd }} <small>a month at {{ step.volume_note }}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
     <div><div class="label">{{ p.feature.feature }} · {{ passed(p.tested.summary) }} passed, likely range {{ p.tested.summary.pass_rate.low | pct }} to {{ p.tested.summary.pass_rate.high | pct }}</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>

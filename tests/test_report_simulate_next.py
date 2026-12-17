@@ -10,6 +10,7 @@ from rich.console import Console
 from tests.simulate_fakes import make_outcome, make_task, make_usage
 from triage.cli import simulate as cli_simulate
 from triage.cli.simulate import parse_volumes
+from triage.pricing import PricingTable
 from triage.report import simulate as sim_report
 from triage.report.simulate_next import DEFAULT_MONTHLY_REQUESTS
 from triage.report.simulate_view import build_view
@@ -199,3 +200,45 @@ def test_terminal_steps_follow_the_report_order_with_usage(monkeypatch):
     assert printed == [s.title for s in view.next if s.kind != "howto"]
     markdown = sim_report.render_markdown(report, view=view)
     assert markdown.index("Switch beta") < markdown.index("Switch alpha")
+
+
+def test_steps_carry_the_raw_tag_and_step_lookup_matches_it_exactly():
+    """A feature named inside another's title must not pick up that feature's step."""
+    outcomes = [
+        make_outcome(f"{feature}{i}", HAIKU, det=i < passes, projected="0.001", feature=feature)
+        for feature, passes in (("summary of calls", 57), ("summary", 57), (None, 57))
+        for i in range(60)
+    ]
+    keys = [("summary of calls", "v1"), ("summary", "v1"), (None, "v1")]
+    result = summarize_simulation(
+        outcomes,
+        targets=[HAIKU],
+        logged_models=dict.fromkeys(keys, OPUS),
+        baseline_costs=dict.fromkeys(keys, Decimal("0.010")),
+    )
+    view = build_view(result, outcomes)
+
+    assert {f.tag for f in view.features} == {"summary of calls", "summary", None}
+    assert next(f for f in view.features if f.tag is None).feature == "Untagged requests"
+    borderline = [s for s in view.next if s.kind == "borderline"]
+    assert {s.tag for s in borderline} == {"summary of calls", "summary", None}
+    for tag in ("summary", "summary of calls", None):
+        step = view.step("borderline", tag)
+        assert step is not None and step.tag == tag
+    assert view.step("borderline") is borderline[0]
+    assert view.step("borderline", "missing") is None
+
+
+def test_build_view_prices_tips_with_the_table_it_is_given():
+    result, outcomes = _run({HAIKU: 10})
+    tasks = _tasks(batch=False)
+    bundled = PricingTable.load()
+    free_batch = PricingTable(bundled.config.model_copy(update={"batch_discount": Decimal(1)}))
+
+    default = build_view(result, outcomes, None, tasks).next
+    given = build_view(result, outcomes, None, tasks, pricing=free_batch).next
+
+    (batch,) = [s for s in default if s.kind == "batch"]
+    assert batch.tag == "summarise" and batch.monthly
+    (no_saving,) = [s for s in given if s.kind == "batch"]
+    assert no_saving.monthly == 0

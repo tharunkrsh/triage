@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
 
+from triage.pricing import PricingTable
 from triage.report.format import model_name
 from triage.report.simulate_charts import Point, build_chart
 from triage.report.simulate_failures import FailureGroup, group_failures
@@ -32,6 +33,12 @@ from triage.simulate.models import (
 )
 from triage.simulate.volume import UsageVolume
 
+
+class _Any:
+    """`SimulationView.step` without a feature: any step of the kind matches."""
+
+
+ANY_FEATURE = _Any()
 DEFAULT_BAR = 0.9  # without --min-pass-rate: 90% of requests, at the low end of the range
 FEATURE_CARDS = 6  # charted features; the rest fold away so 50 features stay readable
 
@@ -49,10 +56,13 @@ class SimulationView(_View):
     raw: bool = False  # real-dollar savings available (`--usage`)
     next: list[NextStep] = []  # plain-English steps for the top of the report
 
-    def step(self, kind: str, feature: str | None = None) -> NextStep | None:
-        """The first next step of `kind` (for `feature`, when given), for the summary tiles."""
+    def step(self, kind: str, tag: str | None | _Any = ANY_FEATURE) -> NextStep | None:
+        """The first next step of `kind`, for the summary tiles.
+
+        With `tag`, only a step about that raw feature tag (None = untagged requests).
+        """
         for s in self.next:
-            if s.kind == kind and (feature is None or f" {feature} " in f" {s.title} "):
+            if s.kind == kind and (isinstance(tag, _Any) or s.tag == tag):
                 return s
         return None
 
@@ -113,6 +123,7 @@ def _features(
         views.append(
             FeatureView(
                 feature=feature or untagged,
+                tag=feature,
                 prompt_version=version,
                 current=current,
                 current_cost=base,
@@ -130,7 +141,9 @@ def build_view(
     tasks: Sequence[ReplayTask] = (),
     volume: UsageVolume | None = None,
     volumes: Mapping[str, int] | None = None,
+    pricing: PricingTable | None = None,
 ) -> SimulationView:
+    """`pricing` prices the caching and Batch API steps (default: the bundled table)."""
     level = DEFAULT_BAR if bar is None else bar
     features = _features(result, level, volume)
     pairs = [ResultRow(feature=f, tested=t) for f in features for t in f.tested]
@@ -153,5 +166,5 @@ def build_view(
         any_errored=any(row.errored for row in [*result.summaries, *result.overall]),
         raw=top.raw,
         untagged=untagged_label(result),
-        next=next_steps(features, level, outcomes, tasks, volumes),
+        next=next_steps(features, level, outcomes, tasks, volumes, pricing),
     )
