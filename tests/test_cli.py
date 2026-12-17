@@ -39,3 +39,9 @@ def test_ingest_missing_file():
     result = runner.invoke(app, ["ingest", "nope.jsonl"])
     assert result.exit_code == 1
     assert "no such file" in result.output
+
+
+def test_version_matches_the_package_metadata():
+    from importlib.metadata import version
+
+    assert __version__ == version("triage") != "0.1.0"
