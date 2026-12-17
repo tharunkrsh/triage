@@ -52,7 +52,12 @@ def check_unique_task_ids(tasks: Sequence[ReplayTask]) -> None:
 
 
 def _params(task: ReplayTask, model: str) -> JsonObject:
-    optional = {"system": task.system, "tools": task.tools, "tool_choice": task.tool_choice}
+    optional = {
+        "system": task.system,
+        "tools": task.tools,
+        "tool_choice": task.tool_choice,
+        "output_config": {"format": task.output_format} if task.output_format else None,
+    }
     return {
         "model": model,
         "max_tokens": task.max_tokens or DEFAULT_MAX_TOKENS,

@@ -4,7 +4,13 @@ import pytest
 
 from tests.conftest import FIXTURES
 from triage.ingest import IngestError
-from triage.ingest.jsonl import ReplayIngestResult, map_line, map_replay, read_replays
+from triage.ingest.jsonl import (
+    ReplayIngestResult,
+    _map_replay,
+    map_line,
+    map_replay,
+    read_replays,
+)
 from triage.simulate.models import ReplayTask, ToolCall
 
 REPLAY = FIXTURES / "simulate" / "replay.jsonl"
@@ -151,4 +157,39 @@ def test_audit_ignores_replay_only_keys():
             "temperature": 0.1,
         }
     )
+    assert unknown == set()
+
+
+def _replay_row(**extra):
+    return {
+        "model": "claude-sonnet-5-5",
+        "messages": [{"role": "user", "content": "q"}],
+        "response": '{"a": 1}',
+        **extra,
+    }
+
+
+def test_output_config_format_is_kept_and_model_specific_keys_dropped():
+    fmt = {"type": "json_schema", "schema": {"type": "object"}}
+    task, unknown = _map_replay(
+        _replay_row(output_config={"format": fmt, "effort": "high"}), "line 1"
+    )
+    assert task.output_format == fmt
+    assert unknown == {"output_config.effort"}  # surfaced as an "ignored field" warning
+
+
+def test_output_config_without_format_replays_without_one():
+    task, unknown = _map_replay(_replay_row(output_config={"effort": "low"}), "line 1")
+    assert task.output_format is None
+    assert unknown == {"output_config.effort"}
+
+
+@pytest.mark.parametrize("bad", ["json", ["format"], {"format": "json_schema"}])
+def test_malformed_output_config_is_rejected(bad):
+    with pytest.raises(ValueError):
+        map_replay(_replay_row(output_config=bad), loc="line 1")
+
+
+def test_audit_ignores_output_config():
+    _, unknown = map_line({"model": "m", "output_config": {"format": {"type": "json_schema"}}})
     assert unknown == set()

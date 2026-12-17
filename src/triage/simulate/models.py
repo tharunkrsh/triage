@@ -92,6 +92,9 @@ class ReplayTask(_Strict):
     tools: list[JsonObject] | None = None
     tool_choice: JsonObject | None = None
     expected_schema: JsonObject | None = None
+    # The logged request's output_config.format (structured outputs). Replayed to every
+    # candidate so they answer under the same format contract the baseline had.
+    output_format: JsonObject | None = None
     baseline_model: str
     baseline_response: ResponseContent
     baseline_usage: UsageRecord | None = None

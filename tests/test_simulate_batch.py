@@ -430,3 +430,22 @@ def test_estimate_needs_no_api_key_or_client(pricing, monkeypatch):
 
     assert estimate.expected_usd > 0
     assert attempts == []
+
+
+SCHEMA_FORMAT = {"type": "json_schema", "schema": {"type": "object", "required": ["clips"]}}
+
+
+def test_structured_output_format_is_replayed_to_every_candidate(pricing):
+    # Regression: the baseline ran with output_config.format but candidates got free text,
+    # so they were graded on a format the original request had enforced for them.
+    task = make_task(output_format=SCHEMA_FORMAT)
+
+    requests = build_batch_requests([task], [SONNET, HAIKU], pricing)
+
+    assert [r.params["output_config"] for r in requests] == [{"format": SCHEMA_FORMAT}] * 2
+
+
+def test_no_output_config_is_sent_when_none_was_logged(pricing):
+    (request,) = build_batch_requests([make_task()], [SONNET], pricing)
+
+    assert "output_config" not in request.params
