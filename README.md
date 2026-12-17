@@ -298,9 +298,10 @@ bound assumes every response runs to `max_tokens`; input token counts are still 
 
 ![triage simulation HTML report](docs/simulate-report.png)
 
-*Excerpt of the HTML report for a 30-task synthetic replay set. The model outputs and judge
-verdicts are synthetic too, served by a local stand-in for the Batch API, so they are not real
-model results.*
+*Top of the HTML report for the [support-tickets workload](examples/workloads/support-tickets/):
+60 logged Opus 5.5 requests replayed on Haiku 5.5 and Sonnet 5.5 and graded by Opus, all real
+model answers (17 Dec 2026). Neither cheaper model held up, so the report says keep Opus, and
+points to the savings that don't touch quality: prompt caching and the Batch API.*
 
 </details>
 
