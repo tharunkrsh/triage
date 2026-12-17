@@ -45,6 +45,9 @@ details.more > summary { margin: 14px 0 10px; }
 .nums .value.save { color: var(--good); }
 .nums .value.warn { color: var(--warn); }
 .warn-text { color: var(--warn); }
+.floor { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.floor li { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
+.floor li.self { border-left-color: var(--warn); }
 .save-text { color: var(--good); font-weight: 600; }
 .sub-inline { color: var(--muted); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
@@ -152,7 +155,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% include "_logo.svg.j2" %}
 </header>
 <nav class="toc" aria-label="Sections">
-{% if v.next %}<a href="#next">What to do next</a>{% endif %}<a href="#summary">Summary</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}<button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
+{% if v.next %}<a href="#next">What to do next</a>{% endif %}<a href="#summary">Summary</a>{% if v.noise_floor %}<a href="#noise-floor">Noise floor</a>{% endif %}<a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}<button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
 </nav>
 <p class="intro">{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (<code>{{ r.source }}</code>){% endif %}. Each answer was compared with the one your current model gave. {% if r.judge_model %}An independent AI judge reviews every answer blind, never knowing which model wrote it. {% endif %}"Passed" counts the answers judged as good as your original.</p>
 
@@ -233,6 +236,21 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 </div>
 </details>
 
+{% if v.noise_floor %}
+<details class="part" id="noise-floor" open>
+<summary><h2>Noise floor: your current model against itself</h2></summary>
+<ul class="floor">
+{% for nf in v.noise_floor %}
+<li{% if nf.flag %} class="self"{% endif %}><strong>{{ nf.feature }}</strong>{% if nf.prompt_version %} <span class="sub">{{ nf.prompt_version }}</span>{% endif %}: {{ nf.text }}{% if nf.flag %} <span class="warn-text">{{ nf.flag }}</span>{% endif %}</li>
+{% endfor %}
+</ul>
+<div class="help">
+<h3>What the noise floor is</h3>
+<p>Your current model answered the same requests again and the <strong>same judge</strong> graded it, exactly like the cheaper models. Models don't give the same answer twice, so even the original rarely scores 100%. No cheaper model can be expected to beat this figure. It is <strong>context only</strong>: it is never offered as a switch and the {{ v.bar | pct }} bar does not move.</p>
+</div>
+</details>
+
+{% endif %}
 <details class="part" id="savings" open>
 <summary><h2>Savings by feature</h2></summary>
 {% if v.features %}

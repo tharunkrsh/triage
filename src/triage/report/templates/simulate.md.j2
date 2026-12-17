@@ -54,6 +54,16 @@
 {% endif %}
 | Requests tested | {{ h.requests | tokens }} |
 
+{% if v.noise_floor %}
+## Noise floor: your current model against itself
+
+Your current model answered the same requests again and the same judge graded it. No cheaper model can be expected to beat this. It is context only: the {{ v.bar | pct }} bar does not move.
+
+{% for nf in v.noise_floor %}
+- **{{ nf.feature | md }}{% if nf.prompt_version %} ({{ nf.prompt_version | md }}){% endif %}:** {{ nf.text | md }}{% if nf.flag %} **Note:** {{ nf.flag | md }}{% endif %}
+
+{% endfor %}
+{% endif %}
 ## Savings by feature
 
 Biggest dollar saving first.
@@ -124,6 +134,9 @@ No failed requests.
 - **Failure:** the answer was not as good as your original{% if r.judge_model %} (the grader marked it down){% endif %}, or it broke the format your app relies on.
 {% if r.judge_model %}
 - **Grader agreement:** the grader and triage's own format checks gave the same verdict {{ r.agreement | ci }}.
+{% endif %}
+{% if v.noise_floor %}
+- **Noise floor:** how often your current model agrees with its own earlier answers when asked again, graded the same way. It shows how much of a cheaper model's gap is the original's own inconsistency; it is never a switch and never lowers the bar.
 {% endif %}
 - **Errors:** requests that errored, expired or were canceled have no answer to grade; they are counted separately, never as failures.
 

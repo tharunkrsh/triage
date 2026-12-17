@@ -16,7 +16,12 @@ from pydantic import BaseModel, ConfigDict
 from triage.ingest.base import IngestIssue
 from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
-from triage.simulate.batch import check_unique_task_ids, resolve_targets, run_replay
+from triage.simulate.batch import (
+    baseline_model,
+    check_unique_task_ids,
+    resolve_targets,
+    run_replay,
+)
 from triage.simulate.estimate import estimate_cost
 from triage.simulate.eval_judge import run_judge
 from triage.simulate.models import (
@@ -63,6 +68,8 @@ class SimulationPlan(BaseModel):
     cost: CostEstimate  # at the prices this run will pay
     realtime: bool = False  # Messages API at standard price instead of the Batch API
     batch_cost: CostEstimate | None = None  # realtime only: the same run on the Batch API
+    # `--noise-floor`: also replay each task on its original model, graded by the same judge.
+    noise_floor: bool = False
 
 
 class SimulationRun(BaseModel):
@@ -88,7 +95,11 @@ def _select_tasks(
 
 
 def _judge(requested: str | None, targets: Sequence[str], pricing: PricingTable) -> str | None:
-    """The grader: never one of the tested models, so it can't favour its own answers."""
+    """The grader: never one of the tested models, so it can't favour its own answers.
+
+    Only real candidates count here. The noise floor's replay of an original model never
+    changes the pick; when the grader is that model, the report says so instead.
+    """
     if requested is None:
         return None
     if requested == AUTO_JUDGE:
@@ -105,6 +116,21 @@ def _judge(requested: str | None, targets: Sequence[str], pricing: PricingTable)
     return judge
 
 
+def _check_baselines(tasks: Sequence[ReplayTask], pricing: PricingTable) -> None:
+    """The noise floor replays each original model, so each must be known and priced."""
+    unknown = set()
+    for task in tasks:
+        try:
+            baseline_model(task, pricing)
+        except UnknownModelError:
+            unknown.add(task.baseline_model)
+    if unknown:
+        raise ValueError(
+            "--noise-floor replays each request's original model, but "
+            f"{', '.join(sorted(unknown))} has no price in pricing.yaml"
+        )
+
+
 def plan(
     path: str,
     targets: Sequence[str],
@@ -114,10 +140,12 @@ def plan(
     seed: int,
     pricing: PricingTable,
     realtime: bool = False,
+    noise_floor: bool = False,
 ) -> SimulationPlan:
     """Resolve the models, load and sample the replay file, and estimate the spend.
 
     Models are checked before the file is read. Raises `PlanError` for any input problem.
+    `noise_floor` also replays each task on its original model, which must be priced.
     """
     issues: list[IngestIssue] = []
     try:
@@ -126,10 +154,11 @@ def plan(
         replays = load_replays(path)
         issues = list(replays.issues)
         tasks = _select_tasks(replays.tasks, replays.source, sample=sample, seed=seed)
-        cost = estimate_cost(tasks, resolved, pricing, judge_model=judge, realtime=realtime)
-        batch_cost = (
-            estimate_cost(tasks, resolved, pricing, judge_model=judge) if realtime else None
-        )
+        if noise_floor:
+            _check_baselines(tasks, pricing)
+        priced = {"judge_model": judge, "noise_floor": noise_floor}
+        cost = estimate_cost(tasks, resolved, pricing, realtime=realtime, **priced)
+        batch_cost = estimate_cost(tasks, resolved, pricing, **priced) if realtime else None
     except (OSError, UnknownModelError, ValueError) as exc:
         raise PlanError(str(exc), issues) from exc
     return SimulationPlan(
@@ -142,6 +171,7 @@ def plan(
         cost=cost,
         realtime=realtime,
         batch_cost=batch_cost,
+        noise_floor=noise_floor,
     )
 
 
@@ -169,6 +199,7 @@ def execute(
             pricing,
             on_submit=announcer("replay"),
             realtime=plan.realtime,
+            noise_floor=plan.noise_floor,
         )
     except Exception as exc:  # SDK, auth and network errors all end the run the same way
         raise ReplayError(str(exc)) from exc

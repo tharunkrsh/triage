@@ -8,7 +8,7 @@ import typer
 from rich.console import Console
 
 from tests.simulate_fakes import make_outcome, make_task, make_usage
-from triage.cli import simulate as cli_simulate
+from triage.cli import simulate_text as cli_simulate
 from triage.cli.simulate import parse_volumes
 from triage.pricing import PricingTable
 from triage.report import simulate as sim_report

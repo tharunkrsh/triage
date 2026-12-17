@@ -397,6 +397,24 @@ Monthly figures are the saving per 1,000 requests times your monthly volume. Tel
 volume per feature with `--volume "ticket-routing=40000"`; without it the report assumes 1,000
 requests a month and says so next to every figure. The terminal prints the step titles too.
 
+### How consistent is your current model? (`--noise-floor`)
+
+Models rarely give the same answer twice. `--noise-floor` asks your current (original) model
+the same logged requests again and grades the new answers exactly like the cheaper models',
+with the same judge. That pass rate is the **noise floor**: if the original only agrees with
+itself 85% of the time, no cheaper model can be expected to hit 100%.
+
+It costs one extra run of the original model, plus grading it; the estimate shows it on its own
+"noise floor" lines. It adds context without lowering the bar: it is never offered as a switch
+and the quality bar stays where it was. If the judge is the original model, the report flags
+that it graded its own model's answers.
+
+```text
+$ triage simulate replay.jsonl -t haiku-5-5 --noise-floor
+...
+summarise: Opus 5.5 agrees with itself 88% of the time [likely 76–94%]. Haiku 5.5's 70% is about 80% of what's achievable.
+```
+
 ### Gate CI on quality (`--min-pass-rate`)
 
 ```bash
@@ -450,8 +468,9 @@ summary, one line per (request, model). Line 1 is a header (`schema_version`, `k
 follow). Each other line holds `task_id`, `feature`, `prompt_version`, `model`, `status`,
 `passed` (`true`, `false`, or `null` when nothing graded it), the format checks (`det`), the
 judge's verdict (`judge`: passed, score 1–5, rationale), `usage`, `sim_cost`,
-`projected_cost` and the model's answer (`response`). `--no-json` does not skip it (it is the
-raw data); `--no-outcomes` does. `triage.report.outcomes_out.load_outcomes(path)` returns the
+`projected_cost` and the model's answer (`response`). Noise-floor replays carry
+`"noise_floor": true`. `--no-json` does not skip it (it is the raw data); `--no-outcomes`
+does. `triage.report.outcomes_out.load_outcomes(path)` returns the
 lines as typed `CandidateOutcome` objects.
 
 > **The outcomes file contains the models' answers to your real requests**, so treat it like

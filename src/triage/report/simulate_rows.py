@@ -45,6 +45,8 @@ class FeatureView(_View):
     current_cost: Decimal | None
     tested: list[Tested]  # biggest saving first
     chart: SliceChart | None
+    # `--noise-floor`: the original model replayed on these requests. Context, not a switch.
+    noise_floor: CandidateSummary | None = None
 
     @property
     def best_saving(self) -> Decimal:

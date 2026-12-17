@@ -20,37 +20,25 @@ from triage.cli._common import (
     out_dir,
     print_issues,
 )
+from triage.cli.simulate_text import (
+    announce,
+    noise_floor_line,
+    print_next_steps,
+    print_noise_floor,
+    realtime_warning,
+)
 from triage.cli.tables import estimate_table, simulation_table
 from triage.ingest import load
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import usd
 from triage.report.outcomes_out import write_outcomes
 from triage.report.simulate import SimulateReportInput, write_simulation_reports
-from triage.report.simulate_view import SimulationView
 
 # A module, so tests can swap `batch.create_client` for the offline fake.
 from triage.simulate import batch
 from triage.simulate import run as simulation
 from triage.simulate.timing import describe_eta
 from triage.simulate.volume import usage_volume
-
-
-def announce(kind: str, batch_id: str) -> None:
-    """Print a batch id at once: paid results stay retrievable if polling is interrupted."""
-    if batch_id == "realtime":
-        typer.echo(f"Sending {kind} requests over the Messages API (realtime)...")
-        return
-    typer.echo(f"Submitted {kind} batch {batch_id}; waiting for results.")
-
-
-def print_next_steps(view: SimulationView) -> None:
-    """The report's 'what to do next' titles, so the terminal says what to do too."""
-    steps = [s for s in view.next if s.kind != "howto"]
-    if not steps:
-        return
-    console.print("[bold]What to do next[/bold] (details in the report):")
-    for step in steps:
-        console.print(f"  - {escape(step.title)}")
 
 
 def parse_volumes(values: list[str] | None) -> dict[str, int]:
@@ -66,16 +54,6 @@ def parse_volumes(values: list[str] | None) -> dict[str, int]:
             )
         volumes[feature] = int(number)
     return volumes
-
-
-def realtime_warning(sim_plan: simulation.SimulationPlan) -> str:
-    """The price of speed, in one line: realtime vs the same run on the Batch API."""
-    batch_usd = sim_plan.batch_cost.expected_usd if sim_plan.batch_cost else None
-    vs = f" (the Batch API would be about {usd(batch_usd)})" if batch_usd is not None else ""
-    return (
-        f"[yellow]Realtime runs at standard price, about 2x the Batch API:[/yellow] "
-        f"expected {usd(sim_plan.cost.expected_usd)}{vs}."
-    )
 
 
 @app.command()
@@ -111,6 +89,15 @@ def simulate(
             "--realtime",
             help="Send requests now over the Messages API: results in minutes instead of up "
             "to hours, at standard price (about 2x the Batch API). Asks to confirm.",
+        ),
+    ] = False,
+    noise_floor: Annotated[
+        bool,
+        typer.Option(
+            "--noise-floor",
+            help="Also replay each feature's original model, graded by the same judge, to show "
+            "how often it agrees with itself. Context only: the bar does not move. Costs one "
+            "more run of the original model.",
         ),
     ] = False,
     sample: Annotated[
@@ -172,6 +159,7 @@ def simulate(
             seed=seed,
             pricing=pricing,
             realtime=realtime,
+            noise_floor=noise_floor,
         )
         usage_spend = None
         if usage is not None:
@@ -190,6 +178,8 @@ def simulate(
             f"Sampled {len(sim_plan.tasks):,} of {sim_plan.total_tasks:,} tasks (seed {seed})."
         )
     console.print(estimate_table(sim_plan.cost, console))
+    if (floor_line := noise_floor_line(sim_plan)) is not None:
+        console.print(floor_line)
     if realtime:
         console.print(realtime_warning(sim_plan))
     console.print(describe_eta(sim_plan.cost, realtime=realtime))
@@ -249,6 +239,7 @@ def simulate(
     console.print(simulation_table(result, console))
     api = "Realtime (standard price)" if realtime else "Batch API"
     console.print(f"{api} spend (from reported usage): {usd(result.total_sim_cost)}")
+    print_noise_floor(view)
     print_next_steps(view)
     echo_written(*written, outcomes_path)
 

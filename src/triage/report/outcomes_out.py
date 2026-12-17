@@ -2,7 +2,8 @@
 
 The summary JSON keeps only aggregates. This file keeps the raw data behind them, one line per
 (task, model): status, the deterministic checks, the judge verdict, usage, costs and the
-model's answer. `triage report` rebuilds the reports from it with no API key, and later
+model's answer. Noise-floor replays (`--noise-floor`) are marked `"noise_floor": true`.
+`triage report` rebuilds the reports from it with no API key, and later
 features (noise floor, router) learn from it without paying for the run again.
 
 Line 1 is a header carrying the schema version, the triage version and the judge model; every
@@ -70,6 +71,8 @@ class OutcomeLine(_Strict):
     sim_cost: USD
     projected_cost: USD
     response: ResponseContent | None = None  # the answer: text, tool calls, stop reason
+    # A `--noise-floor` replay of the task's own original model, not a candidate.
+    noise_floor: bool = False
 
     @classmethod
     def of(cls, outcome: CandidateOutcome) -> OutcomeLine:
@@ -151,7 +154,7 @@ def load_outcomes_file(path: Path) -> OutcomesFile:
             f"{path}: header promises {header.outcomes:,} outcomes, found {len(outcomes):,} "
             "(was the file cut off?)"
         )
-    keys = [(o.task_id, o.model) for o in outcomes]
+    keys = [(o.task_id, o.model, o.noise_floor) for o in outcomes]
     if len(set(keys)) != len(keys):
         raise ValueError(f"{path}: a (task_id, model) pair appears twice")
     return OutcomesFile(header=header, outcomes=outcomes)

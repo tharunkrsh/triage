@@ -16,6 +16,7 @@ from triage.report.simulate_charts import Point, build_chart
 from triage.report.simulate_failures import FailureGroup, group_failures
 from triage.report.simulate_headline import Headline, headline
 from triage.report.simulate_next import NextStep, next_steps
+from triage.report.simulate_noise import NoiseFloorView, noise_floor_views
 from triage.report.simulate_rows import (
     FeatureView,
     ResultRow,
@@ -55,6 +56,7 @@ class SimulationView(_View):
     untagged: str = "All requests"
     raw: bool = False  # real-dollar savings available (`--usage`)
     next: list[NextStep] = []  # plain-English steps for the top of the report
+    noise_floor: list[NoiseFloorView] = []  # `--noise-floor`: each original against itself
 
     def step(self, kind: str, tag: str | None | _Any = ANY_FEATURE) -> NextStep | None:
         """The first next step of `kind`, for the summary tiles.
@@ -107,6 +109,7 @@ def _features(
     result: SimulationResult, bar: float, volume: UsageVolume | None
 ) -> list[FeatureView]:
     untagged = untagged_label(result)
+    floors = {(row.feature, row.prompt_version): row for row in result.noise_floor}
     groups: dict[tuple[str | None, str | None], list[CandidateSummary]] = {}
     for row in result.summaries:
         groups.setdefault((row.feature, row.prompt_version), []).append(row)
@@ -129,6 +132,7 @@ def _features(
                 current_cost=base,
                 tested=tested,
                 chart=_chart(tested, current, base, bar),
+                noise_floor=floors.get((feature, version)),
             )
         )
     return sorted(views, key=lambda f: f.best_saving, reverse=True)
@@ -143,7 +147,13 @@ def build_view(
     volumes: Mapping[str, int] | None = None,
     pricing: PricingTable | None = None,
 ) -> SimulationView:
-    """`pricing` prices the caching and Batch API steps (default: the bundled table)."""
+    """`pricing` prices the caching and Batch API steps (default: the bundled table).
+
+    Noise-floor outcomes never reach the failures or the next steps' failure analysis: they
+    are the original model, not a cheaper one.
+    """
+    floor = [o for o in outcomes if o.noise_floor]
+    outcomes = [o for o in outcomes if not o.noise_floor]
     level = DEFAULT_BAR if bar is None else bar
     features = _features(result, level, volume)
     pairs = [ResultRow(feature=f, tested=t) for f in features for t in f.tested]
@@ -167,4 +177,5 @@ def build_view(
         raw=top.raw,
         untagged=untagged_label(result),
         next=next_steps(features, level, outcomes, tasks, volumes, pricing),
+        noise_floor=noise_floor_views(features, result.judge_model, floor),
     )

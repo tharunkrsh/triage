@@ -13,7 +13,7 @@ from rich.markup import escape
 
 from triage.cli._app import app
 from triage.cli._common import console, echo_written, fail, print_issues
-from triage.cli.simulate import parse_volumes, print_next_steps
+from triage.cli.simulate import parse_volumes, print_next_steps, print_noise_floor
 from triage.ingest import load
 from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
@@ -32,11 +32,16 @@ def _check_same_run(envelope: SimulateEnvelope, saved: OutcomesFile) -> None:
             f"{OUTCOMES_JSONL} was graded by {saved.header.judge_model or 'no judge'} but "
             f"{SIMULATE_JSON} by {result.judge_model or 'no judge'}: files from different runs"
         )
-    extra = sorted({o.model for o in saved.outcomes} - set(result.targets))
+    extra = sorted({o.model for o in saved.outcomes if not o.noise_floor} - set(result.targets))
     if extra:
         raise ValueError(
             f"{OUTCOMES_JSONL} has models {', '.join(extra)} that {SIMULATE_JSON} did not "
             "test: files from different runs"
+        )
+    if any(o.noise_floor for o in saved.outcomes) != bool(result.noise_floor):
+        raise ValueError(
+            f"only one of {OUTCOMES_JSONL} and {SIMULATE_JSON} has a noise floor: "
+            "files from different runs"
         )
 
 
@@ -142,5 +147,6 @@ def report(
         )
     except OSError as exc:
         raise fail(f"cannot write the reports: {exc}") from exc
+    print_noise_floor(view)
     print_next_steps(view)
     echo_written(written.md, written.html)

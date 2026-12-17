@@ -88,7 +88,10 @@ def build_judge_request(
         "baseline_response": _response_view(task.baseline_response),
         "candidate_response": _response_view(outcome.response or ResponseContent()),
     }
-    key = json.dumps([outcome.task_id, outcome.model])
+    # A noise-floor replay may share its (task, model) pair with a candidate's, so it is
+    # keyed apart; candidate ids are unchanged.
+    parts = [outcome.task_id, outcome.model, *(["noise-floor"] if outcome.noise_floor else [])]
+    key = json.dumps(parts)
     return BatchRequest(
         custom_id="judge-" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:48],
         task_id=task.task_id,

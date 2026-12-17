@@ -25,6 +25,9 @@ USD = Annotated[Decimal, BeforeValidator(_reject_float), Field(ge=0)]
 JsonObject = dict[str, JsonValue]
 CheckName = Literal["json_parse", "json_schema", "tool_call"]
 OutcomeStatus = Literal["succeeded", "errored", "expired", "canceled"]
+# What a priced request is for: a tested model, the grader, or the noise floor (each
+# feature's original model replayed, and the grader's verdicts on those replays).
+CostRole = Literal["candidate", "judge", "noise floor", "noise floor judge"]
 MIXED_MODELS = "mixed"  # a slice whose logged requests used more than one model
 
 
@@ -164,6 +167,9 @@ class CandidateOutcome(_Strict):
     projected_cost: USD = Decimal(0)  # same tokens at standard (non-batch) rates
     det: DeterministicResult | None = None
     judge: JudgeVerdict | None = None
+    # True for a noise-floor replay: the task's own original model asked again, never a
+    # candidate to switch to.
+    noise_floor: bool = False
 
     @property
     def passed(self) -> bool | None:
@@ -203,7 +209,7 @@ class CandidateSummary(_Strict):
 
 class CostLine(_Strict):
     model: str
-    role: Literal["candidate", "judge"]
+    role: CostRole
     requests: int
     input_tokens: int
     output_tokens: int
@@ -224,6 +230,12 @@ class CostEstimate(_Strict):
     def upper_bound_usd(self) -> Decimal:
         return sum((line.upper_bound_usd for line in self.lines), Decimal(0))
 
+    @property
+    def noise_floor_usd(self) -> Decimal:
+        """Expected spend on the noise floor: the original models' replays and their grading."""
+        lines = (line for line in self.lines if line.role.startswith("noise floor"))
+        return sum((line.expected_usd for line in lines), Decimal(0))
+
 
 class SimulationResult(_Strict):
     source: str | None = None
@@ -235,3 +247,6 @@ class SimulationResult(_Strict):
     total_sim_cost: USD = Decimal(0)
     realtime: bool = False  # ran on the Messages API at standard price
     insights: list[FeatureInsights] = Field(default_factory=list)  # per feature, from run
+    # `--noise-floor`: each (feature, prompt_version)'s original model replayed and graded by
+    # the same judge. Context only: never a switch, never part of `summaries` or `overall`.
+    noise_floor: list[CandidateSummary] = Field(default_factory=list)

@@ -20,6 +20,7 @@ from typing import Literal
 from triage.models import UsageRecord
 from triage.pricing import PricingTable, UnknownModelError, model_family
 from triage.report.format import model_name, usd
+from triage.report.simulate_noise import floor_note
 from triage.report.simulate_rows import PER, FeatureView, Tested, _View
 from triage.simulate.models import CandidateOutcome, ReplayTask
 
@@ -134,7 +135,8 @@ def _feature_step(
                 f"{new} passed {_passed(best)} tests, and even the low end of its likely range "
                 f"({_pct(best.summary.pass_rate.low)}) clears your {_pct(bar)} bar. It costs "
                 f"{_pct(best.saving_share or 0)} less: about "
-                f"{usd(_monthly(best.saving, requests))} a month at {note}.{aside} To switch, "
+                f"{usd(_monthly(best.saving, requests))} a month at {note}.{aside}"
+                f"{floor_note(best, feature.noise_floor)} To switch, "
                 f"change the model name where {feature.feature} calls the API, then keep a "
                 "check in CI so a later prompt change can't quietly break it:"
             ),
@@ -160,10 +162,12 @@ def _feature_step(
                 f"critical for {feature.feature}: it saves about "
                 f"{usd(_monthly(best.saving, requests))} a month at {note}. Otherwise stay on "
                 f"{current}, with no savings. Testing more requests narrows the range."
+                + floor_note(best, feature.noise_floor)
                 + _middle_hint(feature)
             ),
         )
     worst = min(options, key=lambda t: t.summary.pass_rate.p_hat or 0)
+    closest = max(options, key=lambda t: t.summary.pass_rate.p_hat or 0)
     failed = [o for o in outcomes if o.model == worst.summary.model and o.passed is not True]
     tried = ", ".join(f"{model_name(t.summary.model)} passed {_passed(t)}" for t in options)
     return NextStep(
@@ -172,7 +176,10 @@ def _feature_step(
         title=f"Keep {feature.feature} on {current}",
         body=(
             f"The cheaper models didn't hold up: {tried}. Switching would save money but "
-            f"hurt the answers." + _failure_fix(failed) + _middle_hint(feature)
+            f"hurt the answers."
+            + floor_note(closest, feature.noise_floor)
+            + _failure_fix(failed)
+            + _middle_hint(feature)
         ),
     )
 

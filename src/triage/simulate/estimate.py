@@ -13,12 +13,18 @@ import json
 import math
 from collections.abc import Sequence
 from decimal import Decimal
-from typing import Any, Literal, NamedTuple
+from typing import Any, NamedTuple
 
 from triage.pricing import PricingTable
-from triage.simulate.batch import DEFAULT_MAX_TOKENS, resolve_targets
+from triage.simulate.batch import DEFAULT_MAX_TOKENS, baseline_model, resolve_targets
 from triage.simulate.eval_judge import JUDGE_MAX_TOKENS, build_judge_request
-from triage.simulate.models import CandidateOutcome, CostEstimate, CostLine, ReplayTask
+from triage.simulate.models import (
+    CandidateOutcome,
+    CostEstimate,
+    CostLine,
+    CostRole,
+    ReplayTask,
+)
 
 CHARS_PER_TOKEN = 4
 JUDGE_EXPECTED_OUTPUT_TOKENS = 500  # verdict plus some thinking
@@ -70,7 +76,7 @@ def _judge_size(task: ReplayTask, model: str, pricing: PricingTable) -> _Size:
 
 def _line(
     model: str,
-    role: Literal["candidate", "judge"],
+    role: CostRole,
     sizes: list[_Size],
     pricing: PricingTable,
     *,
@@ -101,18 +107,31 @@ def estimate_cost(
     *,
     judge_model: str | None = None,
     realtime: bool = False,
+    noise_floor: bool = False,
 ) -> CostEstimate:
     """One line per target model, plus one for the judge when `judge_model` is given.
 
     `realtime` prices every request at standard rates, as the Messages API charges.
+    `noise_floor` adds a "noise floor" line per original model (each task replayed on the
+    model that answered it in production) and a "noise floor judge" line for grading them.
     """
     models = resolve_targets(targets, pricing)
     candidate_sizes = [_candidate_size(task) for task in tasks]
     lines = [
         _line(model, "candidate", candidate_sizes, pricing, realtime=realtime) for model in models
     ]
+    if noise_floor:
+        by_model: dict[str, list[_Size]] = {}
+        for task, size in zip(tasks, candidate_sizes, strict=True):
+            by_model.setdefault(baseline_model(task, pricing), []).append(size)
+        lines += [
+            _line(model, "noise floor", sizes, pricing, realtime=realtime)
+            for model, sizes in by_model.items()
+        ]
     if judge_model is not None:
         judge = pricing.resolve(judge_model)
-        sizes = [_judge_size(task, judge, pricing) for task in tasks] * len(models)
-        lines.append(_line(judge, "judge", sizes, pricing, realtime=realtime))
+        per_task = [_judge_size(task, judge, pricing) for task in tasks]
+        lines.append(_line(judge, "judge", per_task * len(models), pricing, realtime=realtime))
+        if noise_floor:
+            lines.append(_line(judge, "noise floor judge", per_task, pricing, realtime=realtime))
     return CostEstimate(lines=lines, realtime=realtime)

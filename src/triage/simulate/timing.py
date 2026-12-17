@@ -14,6 +14,10 @@ from triage.pricing import model_family
 from triage.simulate.models import CostEstimate
 from triage.simulate.realtime import CONCURRENCY
 
+# Noise-floor replays travel with the candidates, and their grading with the judge's.
+REPLAY_ROLES = ("candidate", "noise floor")
+JUDGE_ROLES = ("judge", "noise floor judge")
+
 # Typical output tokens per second for one stream, by model family (rough medians).
 OUTPUT_TOKENS_PER_SECOND = {"opus": 40.0, "sonnet": 65.0, "haiku": 130.0}
 DEFAULT_TOKENS_PER_SECOND = 50.0
@@ -21,8 +25,8 @@ FIRST_TOKEN_SECONDS = 1.5
 LOW, HIGH = 0.6, 2.0  # the range printed around the point estimate
 
 
-def _phase_seconds(estimate: CostEstimate, role: str, concurrency: int) -> float:
-    lines = [line for line in estimate.lines if line.role == role]
+def _phase_seconds(estimate: CostEstimate, roles: tuple[str, ...], concurrency: int) -> float:
+    lines = [line for line in estimate.lines if line.role in roles]
     requests = sum(line.requests for line in lines)
     if not requests:
         return 0.0
@@ -36,8 +40,8 @@ def _phase_seconds(estimate: CostEstimate, role: str, concurrency: int) -> float
 
 def realtime_seconds(estimate: CostEstimate, concurrency: int = CONCURRENCY) -> tuple[float, float]:
     """(low, high) wall-clock seconds for a realtime run of `estimate`."""
-    total = _phase_seconds(estimate, "candidate", concurrency)
-    total += _phase_seconds(estimate, "judge", concurrency)
+    total = _phase_seconds(estimate, REPLAY_ROLES, concurrency)
+    total += _phase_seconds(estimate, JUDGE_ROLES, concurrency)
     return total * LOW, total * HIGH
 
 
@@ -55,7 +59,7 @@ def describe_eta(estimate: CostEstimate, *, realtime: bool) -> str:
             f"Expected time: about {_minutes(low)} to {_minutes(high)} "
             f"(realtime, {CONCURRENCY} requests at a time)."
         )
-    judged = any(line.role == "judge" for line in estimate.lines)
+    judged = any(line.role in JUDGE_ROLES for line in estimate.lines)
     if judged:
         return (
             "Expected time: usually under 2 hours (two Batch API jobs, one after the other); "

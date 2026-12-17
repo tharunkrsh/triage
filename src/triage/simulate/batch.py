@@ -31,6 +31,7 @@ class BatchRequest(BaseModel):
     task_id: str
     model: str
     params: JsonObject
+    noise_floor: bool = False  # the task's original model, replayed for the noise floor
 
 
 def create_client() -> Any:
@@ -89,6 +90,35 @@ def build_batch_requests(
     ]
 
 
+def baseline_model(task: ReplayTask, pricing: PricingTable) -> str:
+    """The canonical id of the model that answered `task` in production; UnknownModelError."""
+    return pricing.resolve(task.baseline_model)
+
+
+def build_noise_floor_requests(
+    tasks: Sequence[ReplayTask], pricing: PricingTable
+) -> list[BatchRequest]:
+    """One request per task to its own original model: the noise floor (`--noise-floor`).
+
+    Each feature's baseline is replayed for that feature's tasks only, so a run over features
+    on different production models asks each original model about its own requests.
+    """
+    check_unique_task_ids(tasks)
+    requests = []
+    for i, task in enumerate(tasks):
+        model = baseline_model(task, pricing)
+        requests.append(
+            BatchRequest(
+                custom_id=f"task{i}-floor",
+                task_id=task.task_id,
+                model=model,
+                params=_params(task, model),
+                noise_floor=True,
+            )
+        )
+    return requests
+
+
 def submit_and_collect(
     client: Any,
     requests: Sequence[BatchRequest],
@@ -139,13 +169,15 @@ def collect(
 
 
 def _outcome(
-    task: ReplayTask, model: str, result: Any, pricing: PricingTable, *, is_batch: bool = True
+    task: ReplayTask, request: BatchRequest, result: Any, pricing: PricingTable, *, is_batch: bool
 ) -> CandidateOutcome:
+    model = request.model
     base = {
         "task_id": task.task_id,
         "feature": task.feature,
         "prompt_version": task.prompt_version,
         "model": model,
+        "noise_floor": request.noise_floor,
     }
     if result is None or result.type != "succeeded":
         return CandidateOutcome(**base, status="errored" if result is None else result.type)
@@ -172,9 +204,16 @@ def run_replay(
     poll_interval: float = POLL_INTERVAL_SECONDS,
     on_submit: Callable[[str], None] | None = None,
     realtime: bool = False,
+    noise_floor: bool = False,
 ) -> list[CandidateOutcome]:
-    """Replay every task against every target and grade the deterministic checks."""
+    """Replay every task against every target and grade the deterministic checks.
+
+    With `noise_floor`, the same job also replays each task on its own original model;
+    those outcomes come last and carry `noise_floor=True`.
+    """
     requests = build_batch_requests(tasks, targets, pricing)
+    if noise_floor:
+        requests += build_noise_floor_requests(tasks, pricing)
     results = collect(
         client,
         requests,
@@ -185,8 +224,6 @@ def run_replay(
     )
     by_id = {task.task_id: task for task in tasks}
     return [
-        _outcome(
-            by_id[r.task_id], r.model, results.get(r.custom_id), pricing, is_batch=not realtime
-        )
+        _outcome(by_id[r.task_id], r, results.get(r.custom_id), pricing, is_batch=not realtime)
         for r in requests
     ]

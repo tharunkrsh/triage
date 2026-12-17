@@ -13,7 +13,7 @@ from decimal import Decimal
 from triage.pricing import PricingTable, UnknownModelError
 from triage.simulate.insights import feature_insights
 from triage.simulate.models import MIXED_MODELS, CandidateOutcome, ReplayTask, SimulationResult
-from triage.simulate.summarize import summarize_simulation
+from triage.simulate.summarize import summarize_noise_floor, summarize_simulation
 
 Slice = tuple[str | None, str | None]  # (feature, prompt_version)
 
@@ -63,17 +63,32 @@ def summarise_run(
     realtime: bool = False,
     source: str | None = None,
 ) -> SimulationResult:
-    """Pass rates, costs against the logged baseline, and per-feature insights for one run."""
+    """Pass rates, costs against the logged baseline, and per-feature insights for one run.
+
+    Noise-floor outcomes (`noise_floor=True`) are summarised on their own, per feature, and
+    never mixed into the candidate rows; only their spend joins the run's total.
+    """
+    candidates = [o for o in outcomes if not o.noise_floor]
+    floor = [o for o in outcomes if o.noise_floor]
     baselines, baseline_overall = baseline_costs(tasks, pricing)
-    return summarize_simulation(
-        outcomes,
+    logged = logged_models(tasks, pricing)
+    result = summarize_simulation(
+        candidates,
         targets=targets,
-        logged_models=logged_models(tasks, pricing),
+        logged_models=logged,
         baseline_costs=baselines,
         baseline_overall=baseline_overall,
         judge_model=judge,
         judge_cost=judge_cost,
         source=source,
         realtime=realtime,
-        insights=feature_insights(tasks, outcomes, pricing),
+        insights=feature_insights(tasks, candidates, pricing),
+    )
+    if not floor:
+        return result
+    return result.model_copy(
+        update={
+            "noise_floor": summarize_noise_floor(floor, logged),
+            "total_sim_cost": result.total_sim_cost + sum((o.sim_cost for o in floor), Decimal(0)),
+        }
     )
