@@ -75,11 +75,14 @@ def _input(
     )
 
 
-def _context(report: SimulateReportInput, view: SimulationView | None) -> dict[str, object]:
+def _context(
+    report: SimulateReportInput, view: SimulationView | None, generated_at: datetime | None
+) -> dict[str, object]:
+    when = generated_at if generated_at is not None else datetime.now(UTC)
     return {
         "r": report.result,
         "v": view if view is not None else report.view(),
-        "generated": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
+        "generated": when.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC"),
         "marks": {"radius": simulate_charts.RADIUS, "cap": simulate_charts.CAP},
     }
 
@@ -93,10 +96,14 @@ def render_markdown(
     tasks: Sequence[ReplayTask] = (),
     usage: UsageVolume | None = None,
     volumes: Mapping[str, int] | None = None,
+    generated_at: datetime | None = None,
 ) -> str:
-    """`view`, when given, must be `report.view()`; it saves building it again."""
+    """`view`, when given, must be `report.view()`; it saves building it again.
+
+    `generated_at` is the time the report says it was made (default: now).
+    """
     data = _input(report, outcomes, min_pass_rate, tasks, usage, volumes)
-    return MD.get_template("simulate.md.j2").render(_context(data, view))
+    return MD.get_template("simulate.md.j2").render(_context(data, view, generated_at))
 
 
 def render_html(
@@ -108,10 +115,14 @@ def render_html(
     tasks: Sequence[ReplayTask] = (),
     usage: UsageVolume | None = None,
     volumes: Mapping[str, int] | None = None,
+    generated_at: datetime | None = None,
 ) -> str:
-    """`view`, when given, must be `report.view()`; it saves building it again."""
+    """`view`, when given, must be `report.view()`; it saves building it again.
+
+    `generated_at` is the time the report says it was made (default: now).
+    """
     data = _input(report, outcomes, min_pass_rate, tasks, usage, volumes)
-    return HTML.get_template("simulate.html.j2").render(_context(data, view))
+    return HTML.get_template("simulate.html.j2").render(_context(data, view, generated_at))
 
 
 def write_simulation_reports(
@@ -122,18 +133,21 @@ def write_simulation_reports(
     pricing: PricingTable | None = None,
     source: str | None = None,
     json_output: bool = True,
+    generated_at: datetime | None = None,
 ) -> ReportPaths:
     """Write `triage-simulate.{md,html,json}` into the existing directory `out_dir`.
 
     `view`, when given, must be `report.view(pricing)`. The JSON envelope's source is `source`,
-    falling back to `report.result.source`.
+    falling back to `report.result.source`. Every file carries the one `generated_at` time
+    (default: now), so a rebuilt report can show the time of the run it came from.
     """
+    when = generated_at if generated_at is not None else datetime.now(UTC)
     shown = view if view is not None else report.view(pricing)
     md_path, html_path = out_dir / f"{REPORT_STEM}.md", out_dir / f"{REPORT_STEM}.html"
-    md_path.write_text(render_markdown(report, view=shown), encoding="utf-8")
-    html_path.write_text(render_html(report, view=shown), encoding="utf-8")
+    md_path.write_text(render_markdown(report, view=shown, generated_at=when), encoding="utf-8")
+    html_path.write_text(render_html(report, view=shown, generated_at=when), encoding="utf-8")
     json_path = None
     if json_output:
         json_source = source if source is not None else report.result.source or ""
-        json_path = write_simulation_json(report.result, json_source, out_dir)
+        json_path = write_simulation_json(report.result, json_source, out_dir, generated_at=when)
     return ReportPaths(md_path, html_path, json_path)

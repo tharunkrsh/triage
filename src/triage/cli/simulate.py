@@ -4,6 +4,7 @@ The workflow itself is `triage.simulate.run`; this module only adapts it to the 
 """
 
 import sys
+from datetime import UTC, datetime
 from typing import Annotated
 
 import typer
@@ -23,6 +24,7 @@ from triage.cli.tables import estimate_table, simulation_table
 from triage.ingest import load
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import usd
+from triage.report.outcomes_out import write_outcomes
 from triage.report.simulate import SimulateReportInput, write_simulation_reports
 from triage.report.simulate_view import SimulationView
 
@@ -129,6 +131,14 @@ def simulate(
     ] = None,
     output_dir: OutputDirOption = None,
     no_json: NoJsonOption = False,
+    no_outcomes: Annotated[
+        bool,
+        typer.Option(
+            "--no-outcomes",
+            help="Skip triage-simulate-outcomes.jsonl, the per-request results (with the "
+            "models' answers) that `triage report` rebuilds reports from.",
+        ),
+    ] = False,
     volume: Annotated[
         list[str] | None,
         typer.Option(
@@ -216,15 +226,31 @@ def simulate(
         min_pass_rate=min_pass_rate,
     )
     view = report.view(pricing)
+    now = datetime.now(UTC)
+    # The raw results first: they are what was paid for, and rebuild every report later.
+    outcomes_path = None
+    if not no_outcomes:
+        outcomes_path = write_outcomes(
+            sim_run.outcomes,
+            out,
+            judge_model=result.judge_model,
+            source=sim_plan.source,
+            generated_at=now,
+        )
     written = write_simulation_reports(
-        report, out, view=view, source=sim_plan.source, json_output=not no_json
+        report,
+        out,
+        view=view,
+        source=sim_plan.source,
+        json_output=not no_json,
+        generated_at=now,
     )
 
     console.print(simulation_table(result, console))
     api = "Realtime (standard price)" if realtime else "Batch API"
     console.print(f"{api} spend (from reported usage): {usd(result.total_sim_cost)}")
     print_next_steps(view)
-    echo_written(*written)
+    echo_written(*written, outcomes_path)
 
     if sim_run.judge_error is not None:
         raise fail(sim_run.judge_error)

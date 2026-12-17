@@ -327,8 +327,9 @@ before submitting. **Without a terminal (CI, pipes) it proceeds without asking**
 | `--yes`, `-y` | Skip the spend confirmation |
 | `--min-pass-rate P` | Exit 1 if any target's 95% lower bound is below `P` (0 to 1); also the report's "safe" bar (default 0.9) |
 | `--usage PATH` | Usage log or Console export: the report's headline savings become real dollars over its period |
-| `--output-dir`, `-o` | Where to write `triage-simulate.md`, `.html` and `.json` |
+| `--output-dir`, `-o` | Where to write `triage-simulate.md`, `.html`, `.json` and `-outcomes.jsonl` |
 | `--no-json` | Skip `triage-simulate.json` |
+| `--no-outcomes` | Skip `triage-simulate-outcomes.jsonl`, the per-request results (see [Rebuild reports for free](#rebuild-reports-for-free-triage-report)) |
 
 ### Speed vs cost (`--realtime` and `--no-judge`)
 
@@ -443,6 +444,36 @@ exact; parse them with a decimal type, not a float. Token counts and rates are p
 From Python, `triage.report.json_out.load_audit(path)` and `load_simulation(path)` accept the
 file or the folder holding it, validate the envelope and return the typed result.
 
+A paid simulate run also writes **`triage-simulate-outcomes.jsonl`**: the raw data behind the
+summary, one line per (request, model). Line 1 is a header (`schema_version`, `kind`,
+`triage_version`, `judge_model`, `source`, `generated_at`, and the number of lines that
+follow). Each other line holds `task_id`, `feature`, `prompt_version`, `model`, `status`,
+`passed` (`true`, `false`, or `null` when nothing graded it), the format checks (`det`), the
+judge's verdict (`judge`: passed, score 1–5, rationale), `usage`, `sim_cost`,
+`projected_cost` and the model's answer (`response`). `--no-json` does not skip it (it is the
+raw data); `--no-outcomes` does. `triage.report.outcomes_out.load_outcomes(path)` returns the
+lines as typed `CandidateOutcome` objects.
+
+> **The outcomes file contains the models' answers to your real requests**, so treat it like
+> the logs it came from: keep it local and don't commit or share it.
+
+### Rebuild reports for free (`triage report`)
+
+The paid part of a simulation is the API calls. Once a run has saved its results, you can
+redraw its reports as often as you like, with no API key, no network and no cost:
+
+```bash
+uv run triage report reports/ --replay replay.jsonl --min-pass-rate 0.95 --volume "ticket-routing=40000"
+```
+
+It reads `triage-simulate.json` and `triage-simulate-outcomes.jsonl` from the folder and writes
+`triage-simulate.md` and `.html` there again (or into `-o OUT`). Use it to try a different
+quality bar (`--min-pass-rate`), monthly volumes (`--volume`) or real usage (`--usage`), or to
+get the newest report layout for an old run. `--replay` is optional: give it the replay file
+the run used and the failure examples show each request and its original answer, and the
+caching / Batch API tips can appear; without it the report still renders. It refuses an
+outcomes file that came from a different run than the JSON next to it.
+
 ## Input format
 
 `audit` accepts Anthropic Console usage exports (CSV or JSON), Claude Code session logs as
@@ -497,7 +528,7 @@ from the pass rate. Reports also show how often the deterministic checks and the
 
 | Module | Responsibility |
 | --- | --- |
-| `cli/` | Typer commands: `ingest`, `audit`, `simulate`, one module each |
+| `cli/` | Typer commands: `ingest`, `audit`, `simulate`, `report`, one module each |
 | `ingest/` | Console CSV/JSON, JSONL and Claude Code adapters; file, folder and glob inputs |
 | `pricing.py` | Loads `pricing.yaml` and computes per-request cost |
 | `audit/` | Bleed detection in DuckDB SQL |

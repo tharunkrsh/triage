@@ -1,7 +1,8 @@
 """Typer entrypoint.
 
-`ingest` previews a usage file, `audit` writes a bleed report and `simulate` replays logged
-requests against other models through the Batch API. One module per command.
+`ingest` previews a usage file, `audit` writes a bleed report, `simulate` replays logged
+requests against other models through the Batch API, and `report` rebuilds its reports
+from the saved results for free. One module per command.
 """
 
 from triage.cli._app import app
@@ -12,6 +13,7 @@ from triage.cli._app import app
 from triage.cli import ingest  # noqa: F401
 from triage.cli import audit  # noqa: F401
 from triage.cli import simulate  # noqa: F401
+from triage.cli import report  # noqa: F401
 # isort: on
 
 __all__ = ["app", "run"]
