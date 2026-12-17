@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en" data-gbp-per-usd="0.7566">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>triage simulation report</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d1d9e0;
+  --panel: #f6f8fa; --accent: #0969da; --good: #1a7f37; --warn: #9a6700;
+  --series-0: #8c8c8c; --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
+  --series-8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+    --panel: #151b23; --accent: #4493f8; --good: #3fb950; --warn: #d29922;
+    --series-0: #6e6e6e; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
+    --series-8: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; padding: 0 16px 56px; background: var(--bg); color: var(--fg);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1080px; margin: 0 auto; }
+header.top {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 24px 0 16px; border-bottom: 1px solid var(--border);
+}
+header.top .logo { flex: none; width: 128px; height: auto; }
+.logo .lg-line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.logo .lg-bar1 { fill: var(--border); }
+.logo .lg-bar2 { fill: var(--accent); }
+.logo .lg-bar3 { fill: var(--fg); }
+svg.logo text.lg-text { fill: var(--fg); font-size: 38px; font-weight: 600; letter-spacing: -0.5px; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+nav.toc {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border);
+}
+nav.toc a {
+  color: var(--muted); text-decoration: none; font-size: 0.85rem; padding: 3px 10px;
+  border: 1px solid var(--border); border-radius: 999px;
+}
+nav.toc a:hover { color: var(--accent); border-color: var(--accent); }
+section.part { scroll-margin-top: 56px; }
+h1 { font-size: 1.9rem; font-weight: 700; line-height: 1.2; margin: 0; letter-spacing: -0.02em; }
+footer.foot { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; }
+footer.foot p { margin: 0 0 6px; }
+h2 { font-size: 1.2rem; margin: 36px 0 10px; letter-spacing: -0.01em; }
+h3 { font-size: 1rem; margin: 22px 0 6px; }
+.meta, .note, .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
+.sub { display: block; font-size: 0.8rem; margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.tile .label { color: var(--muted); font-size: 0.85rem; }
+.tile .value { font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.tile .value small { font-size: 0.55em; font-weight: 500; color: var(--muted); margin-right: 4px; }
+.tile.savings { border-left: 4px solid var(--good); }
+.tile.savings .value { color: var(--good); }
+.tile.switch { border-left: 4px solid var(--accent); }
+.tile.switch .value { color: var(--accent); }
+.callout { border-left: 4px solid var(--accent); background: var(--panel); padding: 10px 14px; border-radius: 4px; }
+.clean { color: var(--good); font-weight: 600; }
+.scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin: 6px 0 12px; }
+.scroll table { margin: 0; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 0.9rem; }
+th, td { border-bottom: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; font-size: 0.8rem; color: var(--muted); }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: var(--panel); }
+td.save { color: var(--good); font-weight: 600; }
+td.save.maybe { color: var(--accent); }
+.badge {
+  vertical-align: middle;
+  display: inline-block; margin-top: 3px; padding: 0 8px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 500; border: 1px solid currentColor;
+}
+.b-uncached_repeat { color: var(--accent); }
+.b-haiku_cliff { color: var(--warn); }
+.b-bloated_max_tokens { color: var(--muted); }
+.b-model_switch { color: var(--series-7); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.model { white-space: nowrap; }
+td.when { min-width: 150px; }
+code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.85em; word-break: break-all; }
+details { margin: 0 0 16px; }
+summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
+.charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 16px 24px; align-items: start; }
+@media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.card h3 { margin: 0 0 8px; font-size: 0.95rem; }
+svg { display: block; width: 100%; height: auto; }
+svg.pie { max-width: 220px; margin: 0 auto 8px; }
+svg text { fill: var(--fg); font-size: 12px; }
+svg text.tick { fill: var(--muted); font-size: 11px; }
+svg text.slice-label { font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid { stroke: var(--border); stroke-opacity: 0.7; }
+svg .axis { stroke: var(--muted); stroke-opacity: 0.6; }
+svg .hit { fill: transparent; }
+svg .hit:hover { fill: var(--border); fill-opacity: 0.35; }
+svg .mark:hover { opacity: 0.8; }
+.slice { stroke: var(--panel); stroke-width: 2; }
+.s0 { fill: var(--series-0); background: var(--series-0); }
+.s1 { fill: var(--series-1); background: var(--series-1); }
+.s2 { fill: var(--series-2); background: var(--series-2); }
+.s3 { fill: var(--series-3); background: var(--series-3); }
+.s4 { fill: var(--series-4); background: var(--series-4); }
+.s5 { fill: var(--series-5); background: var(--series-5); }
+.s6 { fill: var(--series-6); background: var(--series-6); }
+.s7 { fill: var(--series-7); background: var(--series-7); }
+.s8 { fill: var(--series-8); background: var(--series-8); }
+.legend { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend .chip { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.legend .val { color: var(--muted); font-variant-numeric: tabular-nums; }
+.legend.stacked { flex-direction: column; }
+details.part { scroll-margin-top: 56px; margin: 0; }
+details.part > summary { list-style: none; color: inherit; font-size: inherit; }
+details.part > summary::-webkit-details-marker { display: none; }
+details.part > summary h2 { display: inline-block; }
+details.part > summary h2::after { content: "▾"; color: var(--muted); font-size: 0.8em; margin-left: 8px; }
+details.part:not([open]) > summary h2::after { content: "▸"; }
+.intro { margin: 18px 0 0; }
+.intro code { word-break: normal; white-space: nowrap; }
+.help { display: none; border-left: 4px solid var(--accent); background: var(--panel); border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+body.show-help .help { display: block; }
+.help h3 { margin: 4px 0 6px; font-size: 0.95rem; }
+.help p { margin: 0 0 8px; }
+.help strong { color: var(--accent); }
+button.help-toggle { font: inherit; font-size: 0.85rem; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: transparent; cursor: pointer; }
+button.help-toggle[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.nav-right { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.currency { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.currency button { font: inherit; font-size: 0.85rem; padding: 3px 10px; border: none; background: transparent; color: var(--muted); cursor: pointer; }
+.currency button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.steps { display: grid; gap: 10px; margin: 8px 0 4px; }
+.step { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
+.step h3 { margin: 0 0 4px; font-size: 1rem; }
+.step p { margin: 0; }
+.step pre { margin: 8px 0 0; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+.step.switch { border-left-color: var(--good); }
+.step.borderline { border-left-color: var(--warn); }
+.step.keep { border-left-color: var(--series-8); }
+.step.cache, .step.batch { border-left-color: var(--accent); }
+.tile .value.muted { color: var(--muted); }
+.tile .value small.period { display: block; margin: 2px 0 0; font-size: 0.5em; }
+.tile .value.name { font-size: 1.25rem; line-height: 1.35; padding-top: 4px; }
+.tiles.hero { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin-bottom: 12px; }
+.tile.double { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.tile.double > div + div { border-left: 1px solid var(--border); padding-left: 16px; }
+.tile.risky { border-left: 4px solid var(--warn); }
+.tile.risky .value { color: var(--warn); }
+.tile.savings .value.name, .tile.risky .value.name { color: var(--fg); }
+.badge { white-space: nowrap; }
+.b-holds { color: var(--good); }
+.b-below { color: var(--warn); }
+.b-unrated, .b-current { color: var(--muted); }
+.card > svg { max-width: 600px; margin: 0 auto; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
+details.more > summary { margin: 14px 0 10px; }
+.card h3 .ver { color: var(--muted); font-weight: 500; }
+.swap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.card h3 + .swap { border-top: none; padding-top: 0; }
+.swap .from, .swap .arrow { color: var(--muted); }
+.swap .to { font-weight: 650; }
+.swap .badge { margin: 0 0 0 auto; }
+.nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.nums .label { color: var(--muted); font-size: 0.78rem; }
+.nums .value { font-size: 1.05rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.nums .value small { font-weight: 500; color: var(--muted); }
+.nums .value.save { color: var(--good); }
+.nums .value.warn { color: var(--warn); }
+.warn-text { color: var(--warn); }
+.save-text { color: var(--good); font-weight: 600; }
+.sub-inline { color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
+.controls button { font: inherit; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
+.controls button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.controls label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.stat { display: none; }
+body:has(#show-stats:checked) .stat { display: table-cell; }
+body:has(#only-safe:checked) #results-table tbody tr:not(.v-row-holds) { display: none; }
+td.to { font-weight: 600; white-space: nowrap; }
+td.from { color: var(--muted); white-space: nowrap; }
+math { font-size: 1.05em; }
+.fail { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin: 0 0 12px; }
+.fail-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.fail-head .count { color: var(--warn); font-weight: 650; }
+.fail-head .why { flex-basis: 100%; }
+.fail details { margin: 8px 0 0; }
+.example { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; margin: 10px 0; padding-top: 10px; border-top: 1px dashed var(--border); }
+.example .label { color: var(--muted); font-size: 0.78rem; margin-bottom: 2px; }
+.example pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 0.82rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--panel); border-radius: 6px; padding: 8px 10px; max-height: 220px; overflow: auto; }
+.example .bad pre { border-left: 3px solid var(--warn); }
+.help svg { max-width: 420px; margin: 8px 0; }
+svg .safe { fill: var(--good); fill-opacity: 0.09; }
+svg text.safe-text { fill: var(--good); font-size: 11px; }
+svg .axis { stroke: var(--muted); stroke-opacity: 0.9; stroke-width: 1.5; }
+svg .arrowhead { fill: var(--muted); }
+svg text.axis-title { fill: var(--muted); font-size: 12px; font-weight: 600; }
+svg .current { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg text.current-text { fill: var(--muted); font-size: 11px; }
+svg .whisker line { stroke-width: 1.5; }
+svg .whisker.low-n .stem { stroke-dasharray: 4 3; }
+svg text.label { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+svg circle.dot { stroke-width: 2; }
+svg .v-holds line { stroke: var(--good); }
+svg circle.v-holds { fill: var(--good); stroke: var(--good); }
+svg .v-below line { stroke: var(--warn); }
+svg circle.v-below { fill: var(--warn); stroke: var(--warn); }
+svg .v-unrated line { stroke: var(--muted); }
+svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
+@media (max-width: 520px) { .tile.double { grid-template-columns: 1fr; } .tile.double > div + div { border-left: none; padding-left: 0; border-top: 1px solid var(--border); padding-top: 10px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 z"/></marker></defs></svg>
+<main>
+<header class="top">
+<div>
+<h1>Can a cheaper model do the job?</h1>
+</div>
+<svg class="logo" viewBox="4 2 186 58" role="img" aria-label="triage">
+  <path class="lg-line" d="M8 6 H23 V22 H41 V38 H56"/>
+  <rect class="lg-bar1" x="8" y="13" width="12" height="43" rx="2"/>
+  <rect class="lg-bar2" x="26" y="29" width="12" height="27" rx="2"/>
+  <rect class="lg-bar3" x="44" y="45" width="12" height="11" rx="2"/>
+  <text class="lg-text" x="70" y="50" font-size="38" font-weight="600" letter-spacing="-0.5">triage</text>
+</svg>
+</header>
+<nav class="toc" aria-label="Sections">
+<a href="#next">What to do next</a><a href="#summary">Summary</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right"><span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span><button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
+</nav>
+<p class="intro">1 model answered 50 real requests from your logs (<code>replay.jsonl</code>). Each answer was compared with the one your current model gave. An independent AI judge reviews every answer blind, never knowing which model wrote it. "Passed" counts the answers judged as good as your original.</p>
+
+<details class="part" id="next" open>
+<summary><h2>What to do next</h2></summary>
+<div class="steps">
+<div class="step borderline"><h3>Borderline: invoice-extraction on Haiku 5.5</h3><p>Haiku 5.5 passed 47 of 50 tests (94%), but its likely range dips to 84%, under your 90% bar, so it can&#39;t be called safe yet. Switch if top quality isn&#39;t critical for invoice-extraction: it saves about $73.83 a month at 8,000 requests a month (your --volume). Otherwise stay on Sonnet 5.5, with no savings. Testing more requests narrows the range.</p></div>
+<div class="step batch"><h3>If invoice-extraction can wait, use the Batch API</h3><p>If nobody waits on invoice-extraction&#39;s answers within seconds (back-office or overnight work, say), the Batch API answers within 24 hours, usually within an hour, at half price: about $39.46 a month at 8,000 requests a month (your --volume).</p></div>
+<div class="step howto"><h3>How to make a switch</h3><p>Changing the model name in your code is usually a one-line change per feature. To route each feature to a different model from config instead, an LLM gateway such as LiteLLM, OpenRouter or Portkey can do it without code changes.</p></div>
+</div>
+</details>
+
+<details class="part" id="summary" open>
+<summary><h2>Summary</h2></summary>
+<div class="tiles hero">
+  <div class="tile"><div class="label">Biggest safe saving</div><div class="value muted">None yet</div></div>
+  <div class="tile risky double">
+    <div><div class="label">Biggest saving, quality not held</div><div class="value"><span class="money" data-usd="9.228326000000">$9.23</span> <small>per 1,000 requests</small></div></div>
+    <div><div class="label">invoice-extraction · 47/50 passed</div><div class="value name">Sonnet 5.5 → Haiku 5.5</div></div>
+  </div>
+</div>
+<div class="tiles">
+  <div class="tile savings"><div class="label">Features with a safe switch</div><div class="value">0 <small>of 1</small></div></div>
+  <div class="tile savings"><div class="label">Typical safe saving</div><div class="value">–</div></div>
+  <div class="tile"><div class="label">Requests tested</div><div class="value">50</div></div>
+</div>
+<div class="help">
+<h3>Safe to switch</h3>
+<p>A handful of answers can pass by luck, so every pass rate has a <strong>likely range</strong>: the true rate is very likely (95%) inside it. A switch is <strong>safe</strong> when even the low end of that range is at least 90.0%. Testing more requests narrows the range. Set your own bar with <code>--min-pass-rate</code>.</p>
+<svg viewBox="0 0 420 110" role="img" aria-label="Example: 23 of 30 passed, likely range 59% to 88%">
+  <rect class="safe" x="362" y="30" width="38" height="28"/>
+  <line class="grid" x1="20" y1="44" x2="400" y2="44"/>
+  <g class="whisker v-below"><line x1="244" y1="44" x2="355" y2="44"/><line x1="244" y1="37" x2="244" y2="51"/><line x1="355" y1="37" x2="355" y2="51"/></g>
+  <circle class="dot v-below" cx="312" cy="44" r="6"/>
+  <text class="tick" x="312" y="20" text-anchor="middle">passed 23/30 (77%)</text>
+  <text class="tick" x="20" y="74">0%</text>
+  <text class="tick" x="244" y="74" text-anchor="middle">59%</text>
+  <text class="tick" x="312" y="74" text-anchor="middle">77%</text>
+  <text class="tick" x="355" y="74" text-anchor="middle">88%</text>
+  <text class="tick" x="400" y="74" text-anchor="end">100%</text>
+  <text class="tick" x="244" y="100">likely range</text>
+  <text class="safe-text" x="400" y="100" text-anchor="end">safe: 90%+</text>
+</svg>
+<p>Example: 23 of 30 passed (77%). The true rate is likely between 59% and 88%, so it is <strong>not safe</strong> yet at a 90% bar. The <strong>biggest saving, quality not held</strong> tile shows where the most money is if you accept that risk, or want to test it on more requests.</p>
+</div>
+</details>
+
+<details class="part" id="savings" open>
+<summary><h2>Savings by feature</h2></summary>
+<div class="features">
+<section class="card">
+<h3>invoice-extraction <span class="ver">· v2</span></h3>
+<div class="swap"><span class="from">Sonnet 5.5</span><span class="arrow">→</span><span class="to">Haiku 5.5</span><span class="badge b-below">Not safe</span></div>
+<div class="nums">
+<div><div class="label">Cost per 1,000 requests</div><div class="value"><span class="money" data-usd="9.865680000000">$9.87</span> → <span class="money" data-usd="0.637354000000">$0.64</span></div></div>
+<div><div class="label">Saving</div><div class="value save">94%</div></div>
+<div><div class="label">Passed</div><div class="value warn">47/50 <small>(94%)</small></div></div>
+</div>
+<svg viewBox="0 0 560 300" role="img" aria-label="Pass rate against cost per 1,000 requests">
+  <rect class="safe" x="56" y="28" width="480" height="21.6"/>
+  <text class="safe-text" x="536" y="18" text-anchor="end">Safe zone: 90%+</text>
+  <line class="grid" x1="56" y1="244.0" x2="536" y2="244.0"/>
+  <text class="tick" x="48" y="248.0" text-anchor="end">0%</text>
+  <line class="grid" x1="56" y1="190.0" x2="536" y2="190.0"/>
+  <text class="tick" x="48" y="194.0" text-anchor="end">25%</text>
+  <line class="grid" x1="56" y1="136.0" x2="536" y2="136.0"/>
+  <text class="tick" x="48" y="140.0" text-anchor="end">50%</text>
+  <line class="grid" x1="56" y1="82.0" x2="536" y2="82.0"/>
+  <text class="tick" x="48" y="86.0" text-anchor="end">75%</text>
+  <line class="grid" x1="56" y1="28.0" x2="536" y2="28.0"/>
+  <text class="tick" x="48" y="32.0" text-anchor="end">100%</text>
+  <line class="axis" x1="56" y1="244" x2="56" y2="12" marker-end="url(#arrow)"/>
+  <line class="axis" x1="56" y1="244" x2="552" y2="244" marker-end="url(#arrow)"/>
+  <text class="axis-title" x="66" y="18">Higher-quality answers</text>
+  <text class="axis-title" x="550" y="282" text-anchor="end">More expensive (per 1,000 requests)</text>
+  <text class="tick" x="70.0" y="261" text-anchor="middle"><tspan class="money" data-usd="0.0" data-fmt="tick">$0</tspan></text>
+  <text class="tick" x="296.0" y="261" text-anchor="middle"><tspan class="money" data-usd="7.5" data-fmt="tick">$7.50</tspan></text>
+  <text class="tick" x="522.0" y="261" text-anchor="middle"><tspan class="money" data-usd="15.0" data-fmt="tick">$15</tspan></text>
+  <line class="current" x1="367.29" y1="28" x2="367.29" y2="244"/>
+  <text class="current-text" x="361.29" y="236" text-anchor="end">Now: Sonnet 5.5</text>
+  <g class="whisker v-below">
+    <line class="stem" x1="89.21" y1="32.45" x2="89.21" y2="63.03"/>
+    <line x1="84.21" y1="32.45" x2="94.21" y2="32.45"/>
+    <line x1="84.21" y1="63.03" x2="94.21" y2="63.03"/>
+  </g>
+  <circle class="dot v-below" data-model="claude-haiku-5-5" cx="89.21" cy="40.96" r="6"><title>Haiku 5.5</title></circle>
+  <text class="label" x="99.21" y="44.96" text-anchor="start">Haiku 5.5</text>
+</svg>
+</section>
+</div>
+<div class="help">
+<h3>Reading the charts</h3>
+<p>Each dot is a cheaper model you could switch to. <strong>Up</strong> means more of its answers passed; <strong>right</strong> means it costs more. The bar through the dot is its <strong>likely range</strong>, and the shaded band is the <strong>safe zone</strong>. The dashed line is what your <strong>current model</strong> costs. Green is safe to switch; amber needs more evidence or a better prompt.</p>
+<h3>Features and versions</h3>
+<p>A <strong>feature</strong> is the tag in your logs for the part of your product that sent the request, such as a ticket classifier or a code-review bot. The <strong>version</strong> (v3, v5) is the prompt version you logged, so a new prompt is judged on its own. Features are sorted by saving; past the first six, the rest fold away.</p>
+<h3>Costs</h3>
+<p>Costs are <strong>per 1,000 requests</strong> at standard API prices, from the tokens each model actually used. Your current model's cost comes from the token counts in your logs. Running this test used the Messages API in realtime (standard price) and cost <span class="money" data-usd="0.363419700000">$0.36</span>.</p>
+</div>
+</details>
+
+<details class="part" id="results" open>
+<summary><h2>All results</h2></summary>
+<div class="controls">
+<span>Sort by</span><button type="button" data-sort="saving" data-table="#results-table" aria-pressed="true">$ saved</button><button type="button" data-sort="share" data-table="#results-table" aria-pressed="false">% saved</button>
+<label><input type="checkbox" id="only-safe"> Only safe switches</label>
+<label><input type="checkbox" id="show-stats"> Show likely ranges and grader agreement</label>
+</div>
+<div class="scroll"><table id="results-table">
+<thead><tr><th>Feature</th><th>Now</th><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th><th class="stat">Grader agreement</th><th class="num">Cost per 1,000</th><th class="num">$ saved per 1,000</th><th class="num">% saved</th><th>Verdict</th></tr></thead>
+<tbody>
+<tr class="v-row-below" data-saving="9.228326000000" data-share="0.9353968504958604"><td>invoice-extraction <span class="sub">v2</span></td><td class="from">Sonnet 5.5</td><td class="to">Haiku 5.5</td><td class="num">47/50</td><td class="num">94%</td><td class="stat">83.8% to 97.9%</td><td class="stat"><math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>94.0%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>83.8%</mn><mo>,</mo><mn>97.9%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>50</mn></math></td><td class="num"><span class="money" data-usd="0.637354000000">$0.64</span></td><td class="num save"><span class="money" data-usd="9.228326000000">$9.23</span></td><td class="num save">94%</td><td><span class="badge b-below">Not safe</span></td></tr>
+</tbody>
+</table></div>
+<h3>All features combined</h3>
+<div class="scroll"><table>
+<thead><tr><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th><th class="num">Cost per 1,000</th></tr></thead>
+<tbody>
+<tr><td class="to">Haiku 5.5</td><td class="num">47/50</td><td class="num">94%</td><td class="stat">83.8% to 97.9%</td><td class="num"><span class="money" data-usd="0.637354000000">$0.64</span></td></tr>
+</tbody>
+</table></div>
+<div class="help">
+<h3>Likely range</h3>
+<p>With a limited number of requests, the pass rate you measured could be off by luck. The <strong>likely range</strong> is where the true rate very likely (95%) sits. Tick <strong>Show likely ranges</strong> to see it.</p>
+<h3>Grader agreement</h3>
+<p>How often the grader and triage's own format checks gave the <strong>same verdict</strong> on the same answer: <math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>94.0%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>83.8%</mn><mo>,</mo><mn>97.9%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>50</mn></math>. High agreement means the grader's scores can be trusted.</p>
+</div>
+</details>
+
+<details class="part" id="insights" open>
+<summary><h2>Insights</h2></summary>
+<h3>Prompt and answer size</h3>
+<div class="scroll"><table>
+<thead><tr><th>Feature</th><th class="num">Avg prompt</th><th class="num">Fixed instructions</th><th class="num">Answer now</th><th>Answer on tested models</th><th class="num">Refusals</th><th class="num">max_tokens</th></tr></thead>
+<tbody>
+<tr><td>invoice-extraction <span class="sub">v2</span></td><td class="num">1,719</td><td class="num">≈184 <span class="sub">11% of prompt</span></td><td class="num">643</td><td><div><strong>Haiku 5.5</strong> 931 <span class="warn-text">(+45%)</span></div></td><td class="num">0</td><td class="num">4,096</td></tr>
+</tbody>
+</table></div>
+<h3>Most expensive requests</h3>
+<details class="more">
+<summary>invoice-extraction · v2: top 5, up to <span class="money" data-usd="0.025276000000">$0.03</span> each</summary>
+<div class="scroll"><table>
+<thead><tr><th>Request</th><th class="num">Prompt</th><th class="num">Answer</th><th class="num">Cost now</th></tr></thead>
+<tbody>
+<tr><td><code>invoice-12456262</code><span class="sub">Invoice no: 12456262 Date of issue: 02/22/2012 Seller: Client: Williams and Sons Medina-Kennedy 655 Stephanie Inlet 217 Veronica Glen East James, DC 00603 Floyd…</span></td><td class="num">1,923</td><td class="num">2,143</td><td class="num"><span class="money" data-usd="0.025276000000">$0.03</span></td></tr>
+<tr><td><code>invoice-84422507</code><span class="sub">Invoice no: 84422507 Date of issue: 12/08/2019 Seller: Client: Shelton Inc Watson, White and Lawrence 6718 Esparza Bridge 5575 Santiago Extension Lake Waltermou…</span></td><td class="num">1,992</td><td class="num">1,577</td><td class="num"><span class="money" data-usd="0.019754000000">$0.02</span></td></tr>
+<tr><td><code>invoice-70372519</code><span class="sub">Invoice no: 70372519 Date of issue: 05/01/2013 Seller: Client: Williamson, Murphy and Winters Brown, Rodriguez and Lopez 6341 Pamela Views 8747 Charles Alley Sm…</span></td><td class="num">1,911</td><td class="num">1,537</td><td class="num"><span class="money" data-usd="0.019192000000">$0.02</span></td></tr>
+<tr><td><code>invoice-76999802</code><span class="sub">Invoice no: 76999802 Date of issue: 07/14/2020 Seller: Client: Nolan, Williams and Roach Dixon, Hall and Payne 6916 Terry Forest 104 Maxwell Coves Kelseyland, W…</span></td><td class="num">1,880</td><td class="num">1,256</td><td class="num"><span class="money" data-usd="0.016320000000">$0.02</span></td></tr>
+<tr><td><code>invoice-61356291</code><span class="sub">Invoice no: 61356291 Date of issue: 09/06/2012 Seller: Client: Chapman, Kim and Green Rodriguez-Stevens 64731 James Branch 2280 Angela Plain Smithmouth, NC 2687…</span></td><td class="num">1,716</td><td class="num">1,167</td><td class="num"><span class="money" data-usd="0.015102000000">$0.02</span></td></tr>
+</tbody>
+</table></div>
+</details>
+<div class="help">
+<h3>Reading the insights</h3>
+<p><strong>Avg prompt</strong> is what each request sent, in tokens, and <strong>Fixed instructions</strong> is how much of that is the same instruction text (the system prompt) sent with every request of that feature (estimated). A large share is a candidate for prompt caching or trimming. <strong>Answer now</strong> is your current model's average answer length; a tested model that writes much more (amber) gives back some of its saving. <strong>Refusals</strong> are answers a model declined to give. <strong>max_tokens</strong> shows the limit you set and, in green, a safer, tighter limit: twice the longest answer seen. <strong>Most expensive requests</strong> lists each feature's priciest calls, the first place to look for oversized prompts.</p>
+</div>
+</details>
+
+<details class="part" id="failures" open>
+<summary><h2>Failures</h2></summary>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate fills in net_worth for items 2 and 3 (112.32 and 7.5) even though those values are blank on the invoice. The system prompt says to use 0 for missing values, and the baseline does that. The candidate also leaves the PDF line-break artifact &#34;Ir on&#34; in item 2&#39;s description, while the baseline correctly rejoins it as &#34;Iron&#34;. The header, parties, IBAN, currency and totals all match.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>invoice-61356291</code></div><pre>Invoice no: 61356291
+
+Date of issue:          09/06/2012
+
+Seller:                                     Client:
+Chapman, Kim and Green                      Rodriguez-Stevens
+64731 James Branch                          2280 Angela Plain
+Smithmouth, NC 26872                        Hortonshire, MS 93248
+
+Tax Id: 949-84-9105                         Tax Id: 939-98-8477
+IBAN: GB50ACIE59715038217063
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                             …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;61356291&#34;,&#34;issue_date&#34;:&#34;2012-09-06&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Chapman, Kim and Green&#34;,&#34;address&#34;:&#34;64731 James Branch Smithmouth, NC 26872&#34;,&#34;tax_id&#34;:&#34;949-84-9105&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Rodriguez-Stevens&#34;,&#34;address&#34;:&#34;2280 Angela Plain Hortonshire, MS 93248&#34;,&#34;tax_id&#34;:&#34;939-98-8477&#34;},&#34;iban&#34;:&#34;GB50ACIE59715038217063&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Wine Glasses Goblets Pair Clear Glass&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:12,&#34;net_worth&#34;:60,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:66},{&#34;description&#34;:&#34;With Hooks Stemware Storage Multiple Uses Iron Wine Rack Hanging Glass&#34;,&#34;quantity&#34;:4,&#34;unit_n…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;61356291&#34;,&#34;issue_date&#34;:&#34;2012-09-06&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Chapman, Kim and Green&#34;,&#34;address&#34;:&#34;64731 James Branch Smithmouth, NC 26872&#34;,&#34;tax_id&#34;:&#34;949-84-9105&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Rodriguez-Stevens&#34;,&#34;address&#34;:&#34;2280 Angela Plain Hortonshire, MS 93248&#34;,&#34;tax_id&#34;:&#34;939-98-8477&#34;},&#34;iban&#34;:&#34;GB50ACIE59715038217063&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Wine Glasses Goblets Pair Clear Glass&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:12,&#34;net_worth&#34;:60,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:66},{&#34;description&#34;:&#34;With Hooks Stemware Storage Multiple Uses Ir on Wine Rack Hanging Glass&#34;,&#34;quantity&#34;:4,&#34;unit_…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Nearly identical to the baseline, with the same numbers (34.00 and 34 are equal values) and the same dates, IDs and totals. But line item 2 keeps the PDF line-wrap artifact &#34;My akka&#34; instead of the rejoined &#34;Myakka&#34; that the baseline produced, so the description is corrupted.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>invoice-25342867</code></div><pre>Invoice no: 25342867
+
+Date of issue:          01/10/2015
+
+Seller:                                     Client:
+Scott LLC                                   Brown, Miller and Wise
+9711 Baker Estates                          3723 Scott Glen
+Suite 344 New Cheryl, MN 85424              Lake Christophershire, AR 12597
+
+Tax Id: 930-98-9727                         Tax Id: 943-78-4216
+IBAN: GB48GPKP09511878652700
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;25342867&#34;,&#34;issue_date&#34;:&#34;2015-01-10&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Scott LLC&#34;,&#34;address&#34;:&#34;9711 Baker Estates Suite 344 New Cheryl, MN 85424&#34;,&#34;tax_id&#34;:&#34;930-98-9727&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Brown, Miller and Wise&#34;,&#34;address&#34;:&#34;3723 Scott Glen Lake Christophershire, AR 12597&#34;,&#34;tax_id&#34;:&#34;943-78-4216&#34;},&#34;iban&#34;:&#34;GB48GPKP09511878652700&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;VTG 1970s MCM Brown Steel Tube Wall or Desk Mounted 12-Wine Rack Bottle Holder&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:34,&#34;net_worth&#34;:34,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:37.4},{&#34;description&#34;:&#34;Stemless wine glass Etched coordinates …</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;25342867&#34;,&#34;issue_date&#34;:&#34;2015-01-10&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Scott LLC&#34;,&#34;address&#34;:&#34;9711 Baker Estates Suite 344 New Cheryl, MN 85424&#34;,&#34;tax_id&#34;:&#34;930-98-9727&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Brown, Miller and Wise&#34;,&#34;address&#34;:&#34;3723 Scott Glen Lake Christophershire, AR 12597&#34;,&#34;tax_id&#34;:&#34;943-78-4216&#34;},&#34;iban&#34;:&#34;GB48GPKP09511878652700&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;VTG 1970s MCM Brown Steel Tube Wall or Desk Mounted 12-Wine Rack Bottle Holder&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:34.00,&#34;net_worth&#34;:34.00,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:37.40},{&#34;description&#34;:&#34;Stemless wine glass Etched coord…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: All values, dates, currency and totals match the baseline, and the numeric formatting differences (3.00 vs 3) are equivalent. However, the candidate&#39;s first description reads &#34;Derek Stro ng&#34; because the line-wrap split was not rejoined, whereas the baseline correctly gives &#34;Derek Strong&#34;; this corrupts the extracted data.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>invoice-26675003</code></div><pre>Invoice no: 26675003
+
+Date of issue:          10/24/2012
+
+Seller:                                     Client:
+Wright-Lucas                                Hayes Inc
+602 Lisa Mews                               959 Michael Ridges
+Suite 300 Livingstonton, VT 48889           Carterhaven, MO 19856
+
+Tax Id: 946-79-2529                         Tax Id: 966-87-8299
+IBAN: GB92UKUV22836497179015
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                                    …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;26675003&#34;,&#34;issue_date&#34;:&#34;2012-10-24&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Wright-Lucas&#34;,&#34;address&#34;:&#34;602 Lisa Mews Suite 300 Livingstonton, VT 48889&#34;,&#34;tax_id&#34;:&#34;946-79-2529&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Hayes Inc&#34;,&#34;address&#34;:&#34;959 Michael Ridges Carterhaven, MO 19856&#34;,&#34;tax_id&#34;:&#34;966-87-8299&#34;},&#34;iban&#34;:&#34;GB92UKUV22836497179015&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;How to Get an Asian Girlfriend by Derek Strong (English) Paperback Book Free Shi&#34;,&#34;quantity&#34;:3,&#34;unit_net_price&#34;:15.44,&#34;net_worth&#34;:46.32,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:50.95},{&#34;description&#34;:&#34;A boy who grew up eating nightmare It&#39;s Okay to N…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;26675003&#34;,&#34;issue_date&#34;:&#34;2012-10-24&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Wright-Lucas&#34;,&#34;address&#34;:&#34;602 Lisa Mews Suite 300 Livingstonton, VT 48889&#34;,&#34;tax_id&#34;:&#34;946-79-2529&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Hayes Inc&#34;,&#34;address&#34;:&#34;959 Michael Ridges Carterhaven, MO 19856&#34;,&#34;tax_id&#34;:&#34;966-87-8299&#34;},&#34;iban&#34;:&#34;GB92UKUV22836497179015&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;How to Get an Asian Girlfriend by Derek Stro ng (English) Paperback Book Free Shi&#34;,&#34;quantity&#34;:3.00,&#34;unit_net_price&#34;:15.44,&#34;net_worth&#34;:46.32,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:50.95},{&#34;description&#34;:&#34;A boy who grew up eating nightmare It&#39;s Okay …</pre></div>
+</div>
+</details>
+</div>
+<div class="help">
+<h3>What counts as a failure</h3>
+<p>An answer <strong>fails</strong> when it is not as good as your original: the <strong>grader</strong> (Sonnet 5.5) marked it down, or it broke the format your app relies on. Identical failures are grouped; open a group to see the <strong>request</strong>, <strong>your original answer</strong> and the <strong>cheaper model's answer</strong> side by side.</p>
+<h3>Errors</h3>
+<p>Requests that errored, expired or were canceled have no answer to grade. They are counted separately, never as failures.</p>
+</div>
+</details>
+<footer class="foot">
+<p>£ figures use 0.7566 GBP per USD (mid-market, 2026-11-16); costs are computed in USD.</p><p>Source: <code>replay.jsonl</code> · Generated 2026-12-17 14:12 UTC</p>
+</footer>
+</main>
+<script>
+// Inline and offline: collapsible sections, the "How to read" toggle and table sorting.
+(function () {
+  var parts = Array.prototype.slice.call(document.querySelectorAll("details.part"));
+  function current() {
+    var here = parts[0];
+    parts.forEach(function (p) { if (p.getBoundingClientRect().top <= 120) here = p; });
+    return here;
+  }
+  document.querySelectorAll('nav.toc a[href^="#"]').forEach(function (a) {
+    a.addEventListener("click", function () {
+      var target = document.querySelector(a.getAttribute("href"));
+      if (target && target.tagName === "DETAILS") target.open = true;
+    });
+  });
+  var toggle = document.querySelector("button.help-toggle");
+  if (toggle) {
+    toggle.addEventListener("click", function () {
+      var on = document.body.classList.toggle("show-help");
+      toggle.setAttribute("aria-pressed", on ? "true" : "false");
+      var here = current();
+      if (on && here) {
+        here.open = true;
+        var help = here.querySelector(".help");
+        if (help) help.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    });
+  }
+  document.querySelectorAll("[data-sort]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var key = button.getAttribute("data-sort");
+      var body = document.querySelector(button.getAttribute("data-table") + " tbody");
+      var value = function (row) {
+        var n = parseFloat(row.getAttribute("data-" + key));
+        return isNaN(n) ? -Infinity : n;
+      };
+      Array.prototype.slice.call(body.rows)
+        .sort(function (a, b) { return value(b) - value(a) || 0; })
+        .forEach(function (row) { body.appendChild(row); });
+      document.querySelectorAll("[data-sort]").forEach(function (other) {
+        other.setAttribute("aria-pressed", other === button ? "true" : "false");
+      });
+    });
+  });
+})();
+// The $/£ switch: amounts carry their USD value; the rate comes from pricing.yaml.
+(function () {
+  var rate = parseFloat(document.documentElement.getAttribute("data-gbp-per-usd"));
+  var buttons = document.querySelectorAll("[data-currency]");
+  if (!rate || !buttons.length) return;
+  function format(usd, currency, tick) {
+    var value = currency === "GBP" ? usd * rate : usd;
+    var symbol = currency === "GBP" ? "\u00a3" : "$";
+    var sign = value < 0 ? "-" : "";
+    var size = Math.abs(value);
+    if (tick) {
+      if (size === 0) return symbol + "0";
+      if (size >= 10) return sign + symbol + Math.round(size).toLocaleString("en-US");
+      return sign + symbol + (size >= 0.1 ? size.toFixed(2) : size.toPrecision(3));
+    }
+    if (size > 0 && size < 0.005) return sign + "<" + symbol + "0.01";
+    var text = size.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return symbol + sign + text;
+  }
+  function show(currency) {
+    document.querySelectorAll(".money").forEach(function (el) {
+      el.textContent = format(parseFloat(el.getAttribute("data-usd")), currency, el.getAttribute("data-fmt") === "tick");
+    });
+    buttons.forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-currency") === currency ? "true" : "false");
+    });
+    try { localStorage.setItem("triage-currency", currency); } catch (e) { /* storage blocked */ }
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () { show(b.getAttribute("data-currency")); });
+  });
+  var saved = null;
+  try { saved = localStorage.getItem("triage-currency"); } catch (e) { /* storage blocked */ }
+  if (saved === "GBP") show("GBP");
+})();
+</script>
+</body>
+</html>

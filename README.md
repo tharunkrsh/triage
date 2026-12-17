@@ -16,11 +16,23 @@ using the logs you already have.
   - spend concentration
   It runs offline, makes no API calls and needs no prompt text.
 
-- **`triage simulate`** replays logged single-turn requests against other Claude models through
-  the Message Batches API, grades the answers, and compares cost with pass rate. Pass rates
-  always come with a 95% confidence interval (Wilson score) and sample size, and can gate a CI job.
+- **`triage simulate`** replays logged single-turn requests against other Claude models (on the
+  Message Batches API at half price, or in minutes with `--realtime`), grades the answers, and
+  compares cost with pass rate. Pass rates always come with a 95% confidence interval (Wilson
+  score) and sample size, and can gate a CI job. The report opens with plain-English next
+  steps: which switches are safe, what each saves a month, and how to make the change.
 
 There is no proxy, SDK wrapper or hosted service: no third-party server ever touches your data.
+
+![triage audit running on real Claude Code logs, then the HTML report](docs/demo/audit-demo.gif)
+
+*`triage audit` on the author's own Claude Code logs (5,392 requests over three weeks; project
+names anonymised, costs are what the same tokens would cost on the API).
+[Full-quality video](docs/demo/audit-demo.mp4).*
+
+**Try it on realistic workloads:** [`examples/workloads/`](examples/workloads/) has three
+logged Claude apps with real answers: support-ticket routing (Opus 5.5), invoice extraction
+(Sonnet 5.5) and contract review (Opus 5.5), built from public datasets.
 
 ![triage audit HTML report](docs/audit-report.png)
 
@@ -299,20 +311,89 @@ export ANTHROPIC_API_KEY=...        # PowerShell: $env:ANTHROPIC_API_KEY = "..."
 uv run triage simulate replay.jsonl -t haiku-5-5 -t sonnet-5-5 -o reports/
 ```
 
-`triage` prints the estimate and, in an interactive terminal, asks before submitting.
-**Without a terminal (CI, pipes) it proceeds without asking**, so run `--dry-run` first.
+`triage` prints the estimate and the expected time and, in an interactive terminal, asks
+before submitting. **Without a terminal (CI, pipes) it proceeds without asking**, so run
+`--dry-run` first.
 
 | Option | Effect |
 | --- | --- |
 | `--target`, `-t` | Candidate model; repeat to compare several |
 | `--judge-model` | Model that grades answers; never one of the tested models (default `claude-sonnet-5-5`, or `claude-opus-5-5` when Sonnet 5.5 is tested) |
-| `--no-judge` | Deterministic checks only |
+| `--realtime` | Send requests now over the Messages API: minutes instead of up to hours, at standard price (about 2× the Batch API). See [Speed vs cost](#speed-vs-cost---realtime-and---no-judge) |
+| `--no-judge` | Deterministic checks only: no grading model, so cheaper and faster, but no quality verdict |
+| `--volume FEATURE=N` | Requests a month for a feature (repeatable), for the monthly savings in "What to do next". Default 1,000 a month |
 | `--sample N`, `--seed S` | Replay a reproducible random subset |
 | `--yes`, `-y` | Skip the spend confirmation |
 | `--min-pass-rate P` | Exit 1 if any target's 95% lower bound is below `P` (0 to 1); also the report's "safe" bar (default 0.9) |
 | `--usage PATH` | Usage log or Console export: the report's headline savings become real dollars over its period |
 | `--output-dir`, `-o` | Where to write `triage-simulate.md`, `.html` and `.json` |
 | `--no-json` | Skip `triage-simulate.json` |
+
+### Speed vs cost (`--realtime` and `--no-judge`)
+
+A full run is two jobs: the cheaper models answer every logged request, then a grading model
+(the judge) compares each answer with your original. Two flags trade price for speed:
+
+| Command | Typical wait | Price | What you give up |
+| --- | --- | --- | --- |
+| `simulate ... -t haiku-5-5` (default) | Usually under 2 hours (two Batch API jobs, one after the other); each can take up to 24 h | Lowest: Batch API, half the standard price | Time |
+| `simulate ... -t haiku-5-5 --no-judge` | Usually under 1 hour (one batch) | Lowest, and no judge to pay for | The quality verdict: only the format checks run (valid JSON, schema, tool calls) |
+| `simulate ... -t haiku-5-5 --realtime` | Minutes | About 2× the default | Nothing but money |
+| `simulate ... -t haiku-5-5 --realtime --no-judge` | Fastest, often under a minute | About 2× the default, minus the judge | The quality verdict |
+
+Every run prints the estimated price **and** the expected time before it spends anything, and
+`--dry-run` shows both for free:
+
+```text
+$ triage simulate replay.jsonl -t haiku-5-5 --realtime --dry-run
+...
+Realtime runs at standard price, about 2x the Batch API: expected $0.78 (the Batch API would be about $0.39).
+Expected time: about 50 s to 3 min (realtime, 8 requests at a time).
+Dry run: nothing was submitted.
+```
+
+With `--realtime`, an interactive run asks twice: once to spend, and once more to confirm the
+doubled price. `--yes` skips both (CI can't answer prompts), but the price line is still
+printed. Realtime requests go out 8 at a time; rate-limit and overload errors are retried with
+backoff, and a request that still fails is counted as errored, never as a failed answer.
+
+When to use which:
+
+- **A big decision** (moving a whole feature to a cheaper model): the default, batch + judge.
+  It's the cheapest way to get the full verdict and there's no hurry.
+- **Trying things out, a demo, or iterating on a prompt:** `--realtime`. The extra cost is
+  usually cents.
+- **A CI check on every pull request:** `--realtime --no-judge` if the feature returns JSON or
+  tool calls, so a broken format fails the build in a minute; add the judge (still
+  `--realtime`) on release branches.
+- **A quick format sanity check** on a big log: `--no-judge --sample 50`.
+
+The time estimate uses each model family's typical output speed and the expected output
+tokens, so treat it as a range, not a promise.
+
+### What to do next
+
+The simulate report opens with one plain-English step per feature:
+
+- **Switch**: the cheaper model passed and even the low end of its likely range clears the bar.
+  The step says what it saves a month, gives the one-line change (`model="claude-haiku-5-5"`)
+  and a CI check that keeps the switch honest.
+- **Borderline**: most answers held, but the likely range dips under the bar. It says so, and
+  that you can switch if top quality isn't critical for that feature, or stay on the current
+  model with no savings. Testing more requests narrows the range.
+- **Keep**: the cheaper models didn't hold up. The step names the main way they failed and the
+  usual fix: structured outputs for formatting failures, worked examples in the prompt for
+  quality failures.
+
+Then, only when the data supports them: a **caching** tip when a feature resends the same long
+instructions uncached, a **Batch API** tip when your logs show a feature isn't batched (worded
+as a condition, since only you know whether anyone waits on the answer), and a short how-to
+(change the model name, or route per feature from config with a gateway such as LiteLLM,
+OpenRouter or Portkey).
+
+Monthly figures are the saving per 1,000 requests times your monthly volume. Tell triage the
+volume per feature with `--volume "ticket-routing=40000"`; without it the report assumes 1,000
+requests a month and says so next to every figure. The terminal prints the step titles too.
 
 ### Gate CI on quality (`--min-pass-rate`)
 
@@ -377,8 +458,13 @@ fields or an API-style `usage` object:
 {"task_id": "t-1", "feature": "extract", "prompt_version": "v2", "baseline_model": "claude-sonnet-4-6", "messages": [{"role": "user", "content": "Extract name and age as JSON: Ada Lovelace, 36."}], "baseline_response": "{\"name\": \"Ada Lovelace\", \"age\": 36}", "expected_schema": {"type": "object", "required": ["name", "age"]}, "usage": {"input_tokens": 900, "output_tokens": 20}}
 ```
 
-`system`, `tools`, `tool_choice` and `max_tokens` are optional. Multi-turn conversations are
-skipped with a warning.
+`system`, `tools`, `tool_choice`, `output_config` and `max_tokens` are optional. Multi-turn
+conversations are skipped with a warning.
+
+If your app uses **structured outputs**, log the request's `output_config` too: its `format`
+(the JSON schema) is sent to every candidate model, so they answer under the same contract your
+production model had. Model-specific settings such as `effort` are not carried over and are
+listed as ignored fields.
 
 ## How grading works
 
