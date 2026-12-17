@@ -573,7 +573,8 @@ def test_how_to_read_is_hidden_help_under_each_section():
 
     assert 'class="help-toggle"' in html
     assert html.count('<div class="help">') == 5  # summary, savings, results, insights, failures
-    assert html.count('<details class="part"') == 5
+    # + "What to do next", which has no help box: it is the plain-language part already
+    assert html.count('<details class="part"') == 6
     assert '<p class="intro">' in html
 
 

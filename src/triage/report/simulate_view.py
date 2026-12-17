@@ -7,13 +7,14 @@ read as money rather than fractions of a cent. A switch is "safe" when the low e
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 
 from triage.report.format import model_name
 from triage.report.simulate_charts import Point, build_chart
 from triage.report.simulate_failures import FailureGroup, group_failures
 from triage.report.simulate_headline import Headline, headline
+from triage.report.simulate_next import NextStep, next_steps
 from triage.report.simulate_rows import (
     FeatureView,
     ResultRow,
@@ -46,6 +47,7 @@ class SimulationView(_View):
     any_errored: bool
     untagged: str = "All requests"
     raw: bool = False  # real-dollar savings available (`--usage`)
+    next: list[NextStep] = []  # plain-English steps for the top of the report
 
     @property
     def cards(self) -> list[FeatureView]:
@@ -120,6 +122,7 @@ def build_view(
     bar: float | None = None,
     tasks: Sequence[ReplayTask] = (),
     volume: UsageVolume | None = None,
+    volumes: Mapping[str, int] | None = None,
 ) -> SimulationView:
     level = DEFAULT_BAR if bar is None else bar
     features = _features(result, level, volume)
@@ -143,4 +146,5 @@ def build_view(
         any_errored=any(row.errored for row in [*result.summaries, *result.overall]),
         raw=top.raw,
         untagged=untagged_label(result),
+        next=next_steps(features, level, outcomes, tasks, volumes),
     )

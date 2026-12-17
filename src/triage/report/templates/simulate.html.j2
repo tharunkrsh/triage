@@ -7,6 +7,15 @@
 <title>triage simulation report</title>
 <style>
 {% include "_base.css.j2" %}
+.steps { display: grid; gap: 10px; margin: 8px 0 4px; }
+.step { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
+.step h3 { margin: 0 0 4px; font-size: 1rem; }
+.step p { margin: 0; }
+.step pre { margin: 8px 0 0; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+.step.switch { border-left-color: var(--good); }
+.step.borderline { border-left-color: var(--warn); }
+.step.keep { border-left-color: var(--series-8); }
+.step.cache, .step.batch { border-left-color: var(--accent); }
 .tile .value.muted { color: var(--muted); }
 .tile .value small.period { display: block; margin: 2px 0 0; font-size: 0.5em; }
 .tile .value.name { font-size: 1.25rem; line-height: 1.35; padding-top: 4px; }
@@ -143,9 +152,20 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% include "_logo.svg.j2" %}
 </header>
 <nav class="toc" aria-label="Sections">
-<a href="#summary">Summary</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}<button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
+{% if v.next %}<a href="#next">What to do next</a>{% endif %}<a href="#summary">Summary</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}<button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
 </nav>
 <p class="intro">{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (<code>{{ r.source }}</code>){% endif %}. Each answer was compared with the one your current model gave. {% if r.judge_model %}An independent AI judge reviews every answer blind, never knowing which model wrote it. {% endif %}"Passed" counts the answers judged as good as your original.</p>
+
+{% if v.next %}
+<details class="part" id="next" open>
+<summary><h2>What to do next</h2></summary>
+<div class="steps">
+{% for step in v.next %}
+<div class="step {{ step.kind }}"><h3>{{ step.title }}</h3><p>{{ step.body }}</p>{% for c in step.commands %}<pre><code>{{ c }}</code></pre>{% endfor %}</div>
+{% endfor %}
+</div>
+</details>
+{% endif %}
 
 <details class="part" id="summary" open>
 <summary><h2>Summary</h2></summary>

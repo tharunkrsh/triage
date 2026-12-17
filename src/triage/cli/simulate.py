@@ -24,6 +24,7 @@ from triage.ingest import load
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import usd
 from triage.report.simulate import write_simulation_reports
+from triage.report.simulate_view import build_view
 
 # A module, so tests can swap `batch.create_client` for the offline fake.
 from triage.simulate import batch
@@ -38,6 +39,32 @@ def announce(kind: str, batch_id: str) -> None:
         typer.echo(f"Sending {kind} requests over the Messages API (realtime)...")
         return
     typer.echo(f"Submitted {kind} batch {batch_id}; waiting for results.")
+
+
+def print_next_steps(result, outcomes, tasks, volumes, min_pass_rate) -> None:
+    """The report's 'what to do next' titles, so the terminal says what to do too."""
+    view = build_view(result, outcomes, min_pass_rate, tasks, None, volumes)
+    steps = [s for s in view.next if s.kind != "howto"]
+    if not steps:
+        return
+    console.print("[bold]What to do next[/bold] (details in the report):")
+    for step in steps:
+        console.print(f"  - {escape(step.title)}")
+
+
+def parse_volumes(values: list[str] | None) -> dict[str, int]:
+    """`--volume FEATURE=N` pairs: monthly requests per feature, for the monthly figures."""
+    volumes: dict[str, int] = {}
+    for value in values or []:
+        feature, sep, count = value.rpartition("=")
+        number = count.replace(",", "").replace("_", "")
+        if not sep or not feature or not number.isdigit() or int(number) <= 0:
+            raise typer.BadParameter(
+                f"expected FEATURE=N with N a positive whole number, got {value!r}",
+                param_hint="--volume",
+            )
+        volumes[feature] = int(number)
+    return volumes
 
 
 def realtime_warning(sim_plan: simulation.SimulationPlan) -> str:
@@ -103,6 +130,15 @@ def simulate(
     ] = None,
     output_dir: OutputDirOption = None,
     no_json: NoJsonOption = False,
+    volume: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--volume",
+            metavar="FEATURE=N",
+            help="Requests a month for a feature, for 'what to do next' monthly savings; "
+            "repeat per feature. Default: 1,000 a month.",
+        ),
+    ] = None,
     usage: Annotated[
         str | None,
         typer.Option(
@@ -116,6 +152,7 @@ def simulate(
 
     Runs on the Batch API (half price, usually under an hour) unless --realtime is given.
     """
+    volumes = parse_volumes(volume)
     try:
         pricing = PricingTable.load()
         sim_plan = simulation.plan(
@@ -127,11 +164,11 @@ def simulate(
             pricing=pricing,
             realtime=realtime,
         )
-        volume = None
+        usage_spend = None
         if usage is not None:
             ingested = load(usage)
             print_issues(ingested.issues)
-            volume = usage_volume(ingested.records, pricing)
+            usage_spend = usage_volume(ingested.records, pricing)
     except simulation.PlanError as exc:
         print_issues(exc.issues)
         raise fail(str(exc)) from exc
@@ -179,12 +216,14 @@ def simulate(
         json_output=not no_json,
         min_pass_rate=min_pass_rate,
         tasks=sim_plan.tasks,
-        usage=volume,
+        usage=usage_spend,
+        volumes=volumes,
     )
 
     console.print(simulation_table(result, console))
     api = "Realtime (standard price)" if realtime else "Batch API"
     console.print(f"{api} spend (from reported usage): {usd(result.total_sim_cost)}")
+    print_next_steps(result, sim_run.outcomes, sim_plan.tasks, volumes, min_pass_rate)
     echo_written(*written)
 
     if sim_run.judge_error is not None:

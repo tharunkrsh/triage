@@ -8,6 +8,20 @@
 
 {{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (`{{ r.source | md }}`){% endif %}. Each answer was compared with the one your current model gave. {% if r.judge_model %}An independent AI judge reviews every answer blind, never knowing which model wrote it. {% endif %}"Passed" counts the answers judged as good as your original.
 
+{% if v.next %}
+## What to do next
+
+{% for step in v.next %}
+**{{ step.title | md_text }}.** {{ step.body | md_text }}
+{% for c in step.commands %}
+
+```
+{{ c }}
+```
+{% endfor %}
+
+{% endfor %}
+{% endif %}
 ## Summary
 
 | | |
