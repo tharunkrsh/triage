@@ -165,9 +165,15 @@ class RateCache:
 
         Identical (value and exponent) to `PricingTable.cost` on the equivalent record.
         """
+        return self.request_cost(model, input_tokens, output_tokens, is_batch=True)
+
+    def request_cost(
+        self, model: str, input_tokens: int, output_tokens: int, *, is_batch: bool
+    ) -> Decimal:
+        """`batch_cost`, or the same request at standard (Messages API) rates."""
         model_id = self.table.resolve(model)
         tier = _applied_tier(self.table.config.models[model_id], input_tokens)
-        entry = self.entry(RateKey(model_id, tier, "standard", "global", True, None))
+        entry = self.entry(RateKey(model_id, tier, "standard", "global", is_batch, None))
         rates = entry.rates
         parts = (input_tokens * rates.input, *entry.zero_cache, output_tokens * rates.output)
         return sum(parts, Decimal(0))

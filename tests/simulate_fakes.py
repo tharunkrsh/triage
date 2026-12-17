@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import threading
 from collections.abc import Callable
 from decimal import Decimal
 from types import ModuleType
@@ -200,19 +201,43 @@ class FakeBatches:
         return FakeBatch(id=batch_id, processing_status=status)
 
 
-class FakeMessages:
-    def __init__(self, batches: FakeBatches) -> None:
-        self.batches = batches
+class FakeApiError(Exception):
+    """What a realtime request raises once the SDK's own retries are exhausted."""
 
-    def create(self, **kwargs: Any) -> None:
-        raise AssertionError("simulate must use the Batch API, not messages.create")
+
+class FakeMessages:
+    """`create` answers only when `realtime=True`: batch runs must never send a request directly."""
+
+    def __init__(self, batches: FakeBatches, responder: Responder, realtime: bool) -> None:
+        self.batches = batches
+        self._responder = responder
+        self._realtime = realtime
+        self._lock = threading.Lock()
+        self.create_calls: list[dict[str, Any]] = []
+
+    def create(self, **kwargs: Any) -> FakeMessage:
+        if not self._realtime:
+            raise AssertionError("simulate must use the Batch API, not messages.create")
+        params = _plain(kwargs)
+        with self._lock:
+            self.create_calls.append(params)
+            custom_id = f"rt{len(self.create_calls)}"
+        result = self._responder(custom_id, params)
+        if result is None or result.type != "succeeded" or result.message is None:
+            raise FakeApiError("overloaded_error")
+        return result.message
 
 
 class FakeAnthropic:
     def __init__(
-        self, responder: Responder = default_responder, polls_until_ended: int = 0
+        self,
+        responder: Responder = default_responder,
+        polls_until_ended: int = 0,
+        *,
+        realtime: bool = False,
     ) -> None:
-        self.messages = FakeMessages(FakeBatches(responder, polls_until_ended))
+        batches = FakeBatches(responder, polls_until_ended)
+        self.messages = FakeMessages(batches, responder, realtime)
 
     @property
     def batches(self) -> FakeBatches:

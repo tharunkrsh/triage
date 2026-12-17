@@ -28,12 +28,26 @@ from triage.report.simulate import write_simulation_reports
 # A module, so tests can swap `batch.create_client` for the offline fake.
 from triage.simulate import batch
 from triage.simulate import run as simulation
+from triage.simulate.timing import describe_eta
 from triage.simulate.volume import usage_volume
 
 
 def announce(kind: str, batch_id: str) -> None:
     """Print a batch id at once: paid results stay retrievable if polling is interrupted."""
+    if batch_id == "realtime":
+        typer.echo(f"Sending {kind} requests over the Messages API (realtime)...")
+        return
     typer.echo(f"Submitted {kind} batch {batch_id}; waiting for results.")
+
+
+def realtime_warning(sim_plan: simulation.SimulationPlan) -> str:
+    """The price of speed, in one line: realtime vs the same run on the Batch API."""
+    batch_usd = sim_plan.batch_cost.expected_usd if sim_plan.batch_cost else None
+    vs = f" (the Batch API would be about {usd(batch_usd)})" if batch_usd is not None else ""
+    return (
+        f"[yellow]Realtime runs at standard price, about 2x the Batch API:[/yellow] "
+        f"expected {usd(sim_plan.cost.expected_usd)}{vs}."
+    )
 
 
 @app.command()
@@ -60,7 +74,16 @@ def simulate(
         bool, typer.Option("--no-judge", help="Deterministic checks only.")
     ] = False,
     dry_run: Annotated[
-        bool, typer.Option("--dry-run", help="Estimate spend and stop. Needs no API key.")
+        bool,
+        typer.Option("--dry-run", help="Estimate spend and time, then stop. Needs no API key."),
+    ] = False,
+    realtime: Annotated[
+        bool,
+        typer.Option(
+            "--realtime",
+            help="Send requests now over the Messages API: results in minutes instead of up "
+            "to hours, at standard price (about 2x the Batch API). Asks to confirm.",
+        ),
     ] = False,
     sample: Annotated[
         int | None, typer.Option("--sample", min=1, help="Replay a random subset of N tasks.")
@@ -89,7 +112,10 @@ def simulate(
         ),
     ] = None,
 ) -> None:
-    """Replay logged requests against other models via the Batch API; compare cost and quality."""
+    """Replay logged requests against other models; compare cost and quality.
+
+    Runs on the Batch API (half price, usually under an hour) unless --realtime is given.
+    """
     try:
         pricing = PricingTable.load()
         sim_plan = simulation.plan(
@@ -99,6 +125,7 @@ def simulate(
             sample=sample,
             seed=seed,
             pricing=pricing,
+            realtime=realtime,
         )
         volume = None
         if usage is not None:
@@ -117,12 +144,20 @@ def simulate(
             f"Sampled {len(sim_plan.tasks):,} of {sim_plan.total_tasks:,} tasks (seed {seed})."
         )
     console.print(estimate_table(sim_plan.cost, console))
+    if realtime:
+        console.print(realtime_warning(sim_plan))
+    console.print(describe_eta(sim_plan.cost, realtime=realtime))
     if dry_run:
         console.print("Dry run: nothing was submitted.")
         return
     # Only a terminal can answer the prompt; scripted runs proceed after the printed estimate.
     if not yes and sys.stdin.isatty():
-        typer.confirm("Submit these requests to the paid Batch API?", abort=True)
+        api = "Messages API (realtime)" if realtime else "Batch API"
+        typer.confirm(f"Submit these requests to the paid {api}?", abort=True)
+        if realtime:
+            typer.confirm(
+                "Realtime costs about twice the Batch API. Run in realtime anyway?", abort=True
+            )
 
     out = out_dir(output_dir)
     try:
@@ -148,7 +183,8 @@ def simulate(
     )
 
     console.print(simulation_table(result, console))
-    console.print(f"Batch API spend (from reported usage): {usd(result.total_sim_cost)}")
+    api = "Realtime (standard price)" if realtime else "Batch API"
+    console.print(f"{api} spend (from reported usage): {usd(result.total_sim_cost)}")
     echo_written(*written)
 
     if sim_run.judge_error is not None:

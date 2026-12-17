@@ -90,7 +90,12 @@ def estimate_table(cost: CostEstimate, console: Console | None = None) -> Table:
     def build(compact: bool) -> Table:
         numbers = ("Reqs", "Est.", "Max") if compact else ("Requests", "Expected", "Upper bound")
         headers = ("Model", "Role", *numbers)
-        table = _table("Estimated Batch API spend", headers, compact=compact)
+        title = (
+            "Estimated realtime spend (standard price)"
+            if cost.realtime
+            else "Estimated Batch API spend"
+        )
+        table = _table(title, headers, compact=compact)
         for line in cost.lines:
             table.add_row(
                 line.model + (" *" if line.estimated_tokens else ""),

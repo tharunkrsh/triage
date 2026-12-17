@@ -219,7 +219,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <h3>Features and versions</h3>
 <p>A <strong>feature</strong> is the tag in your logs for the part of your product that sent the request, such as a ticket classifier or a code-review bot. The <strong>version</strong> (v3, v5) is the prompt version you logged, so a new prompt is judged on its own. Features are sorted by saving; past the first six, the rest fold away.</p>
 <h3>Costs</h3>
-<p>{% if v.raw %}The headline dollars apply each switch's saving to what that feature really spent in your usage log over <strong>{{ h.period }}</strong>. {% endif %}Costs are <strong>per 1,000 requests</strong> at standard API prices, from the tokens each model actually used. Your current model's cost comes from the token counts in your logs. Running this test used the Batch API (half price) and cost {{ r.total_sim_cost | usd }}.</p>
+<p>{% if v.raw %}The headline dollars apply each switch's saving to what that feature really spent in your usage log over <strong>{{ h.period }}</strong>. {% endif %}Costs are <strong>per 1,000 requests</strong> at standard API prices, from the tokens each model actually used. Your current model's cost comes from the token counts in your logs. Running this test {% if r.realtime %}used the Messages API in realtime (standard price){% else %}used the Batch API (half price){% endif %} and cost {{ r.total_sim_cost | usd }}.</p>
 </div>
 </details>
 

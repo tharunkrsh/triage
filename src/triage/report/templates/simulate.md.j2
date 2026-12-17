@@ -93,7 +93,7 @@ No failed requests.
 - **Likely range:** a handful of answers can pass by luck, so the true pass rate is very likely (95%) inside this range. Testing more requests narrows it.
 - **Safe:** even the low end of the likely range is at least {{ v.bar | pct }}. Set your own bar with `--min-pass-rate`.
 - **Feature / version:** the tag in your logs for the part of your product that sent the request, and the prompt version it used.
-- **Costs:** per 1,000 requests at standard API prices, from the tokens each model used; your current model's cost comes from your logs. This test ran on the Batch API (half price) and cost {{ r.total_sim_cost | usd }}.
+- **Costs:** per 1,000 requests at standard API prices, from the tokens each model used; your current model's cost comes from your logs. This test ran {% if r.realtime %}in realtime on the Messages API (standard price){% else %}on the Batch API (half price){% endif %} and cost {{ r.total_sim_cost | usd }}.
 - **Failure:** the answer was not as good as your original{% if r.judge_model %} (the grader marked it down){% endif %}, or it broke the format your app relies on.
 {% if r.judge_model %}
 - **Grader agreement:** the grader and triage's own format checks gave the same verdict {{ r.agreement | ci }}.

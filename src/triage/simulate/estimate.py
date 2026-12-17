@@ -1,4 +1,4 @@
-"""Pre-flight Batch API spend estimate. Offline: no client, no key, no network.
+"""Pre-flight spend estimate (Batch API, or realtime). Offline: no client, no key, no network.
 
 Every request is priced on its own (so tier cliffs apply per request) from cached Batch API
 rates, summed exactly as `PricingTable.cost(is_batch=True)` does. Prompt tokens come from the
@@ -69,11 +69,16 @@ def _judge_size(task: ReplayTask, model: str, pricing: PricingTable) -> _Size:
 
 
 def _line(
-    model: str, role: Literal["candidate", "judge"], sizes: list[_Size], pricing: PricingTable
+    model: str,
+    role: Literal["candidate", "judge"],
+    sizes: list[_Size],
+    pricing: PricingTable,
+    *,
+    realtime: bool = False,
 ) -> CostLine:
     def price(tokens_in: int, tokens_out: int) -> Decimal:
-        # Cached per-key Batch rates; equals pricing.cost(UsageRecord(..., is_batch=True)).
-        return pricing.rate_cache.batch_cost(model, tokens_in, tokens_out)
+        # Cached per-key rates; equals pricing.cost(UsageRecord(..., is_batch=not realtime)).
+        return pricing.rate_cache.request_cost(model, tokens_in, tokens_out, is_batch=not realtime)
 
     return CostLine(
         model=model,
@@ -95,13 +100,19 @@ def estimate_cost(
     pricing: PricingTable,
     *,
     judge_model: str | None = None,
+    realtime: bool = False,
 ) -> CostEstimate:
-    """One line per target model, plus one for the judge when `judge_model` is given."""
+    """One line per target model, plus one for the judge when `judge_model` is given.
+
+    `realtime` prices every request at standard rates, as the Messages API charges.
+    """
     models = resolve_targets(targets, pricing)
     candidate_sizes = [_candidate_size(task) for task in tasks]
-    lines = [_line(model, "candidate", candidate_sizes, pricing) for model in models]
+    lines = [
+        _line(model, "candidate", candidate_sizes, pricing, realtime=realtime) for model in models
+    ]
     if judge_model is not None:
         judge = pricing.resolve(judge_model)
         sizes = [_judge_size(task, judge, pricing) for task in tasks] * len(models)
-        lines.append(_line(judge, "judge", sizes, pricing))
-    return CostEstimate(lines=lines)
+        lines.append(_line(judge, "judge", sizes, pricing, realtime=realtime))
+    return CostEstimate(lines=lines, realtime=realtime)

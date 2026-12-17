@@ -214,6 +214,7 @@ class CostLine(_Strict):
 
 class CostEstimate(_Strict):
     lines: list[CostLine] = Field(default_factory=list)
+    realtime: bool = False  # priced at standard (Messages API) rates instead of Batch rates
 
     @property
     def expected_usd(self) -> Decimal:
@@ -232,4 +233,5 @@ class SimulationResult(_Strict):
     overall: list[CandidateSummary] = Field(default_factory=list)  # per model, groups pooled
     agreement: WilsonInterval | None = None
     total_sim_cost: USD = Decimal(0)
+    realtime: bool = False  # ran on the Messages API at standard price
     insights: list[FeatureInsights] = Field(default_factory=list)  # per feature, from run

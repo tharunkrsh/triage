@@ -18,6 +18,7 @@ from triage.models import UsageRecord
 from triage.pricing import PricingTable
 from triage.simulate.eval_det import evaluate
 from triage.simulate.models import CandidateOutcome, JsonObject, ReplayTask, ResponseContent
+from triage.simulate.realtime import MAX_RETRIES, send_realtime
 
 DEFAULT_MAX_TOKENS = 4096  # used when the logged request carries no max_tokens
 POLL_INTERVAL_SECONDS = 30.0
@@ -36,7 +37,8 @@ def create_client() -> Any:
     """The only place a client is constructed. Credentials come from the SDK's environment."""
     import anthropic  # lazy: dry runs never need the SDK or a key
 
-    return anthropic.Anthropic()
+    # The SDK retries rate-limit, overload and connection errors with backoff.
+    return anthropic.Anthropic(max_retries=MAX_RETRIES)
 
 
 def resolve_targets(targets: Sequence[str], pricing: PricingTable) -> list[str]:
@@ -108,13 +110,35 @@ def submit_and_collect(
     return {entry.custom_id: entry.result for entry in batches.results(batch.id)}
 
 
-def usage_from_message(model: str, message: Any) -> UsageRecord:
-    """Batch-priced usage for a response, attributed to the requested (canonical) model."""
+def usage_from_message(model: str, message: Any, *, is_batch: bool = True) -> UsageRecord:
+    """Usage for a response, attributed to the requested (canonical) model.
+
+    Batch-priced by default; realtime responses are priced at standard rates.
+    """
     row, _ = map_line({"usage": message.usage.model_dump()})
-    return UsageRecord.model_validate({**row, "model": model, "is_batch": True})
+    return UsageRecord.model_validate({**row, "model": model, "is_batch": is_batch})
 
 
-def _outcome(task: ReplayTask, model: str, result: Any, pricing: PricingTable) -> CandidateOutcome:
+def collect(
+    client: Any,
+    requests: Sequence[BatchRequest],
+    *,
+    realtime: bool,
+    sleep: Callable[[float], None] = time.sleep,
+    poll_interval: float = POLL_INTERVAL_SECONDS,
+    on_submit: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Results keyed by custom_id, from one Batch API job or from realtime requests."""
+    if realtime:
+        return send_realtime(client, requests, on_submit=on_submit)
+    return submit_and_collect(
+        client, requests, sleep=sleep, poll_interval=poll_interval, on_submit=on_submit
+    )
+
+
+def _outcome(
+    task: ReplayTask, model: str, result: Any, pricing: PricingTable, *, is_batch: bool = True
+) -> CandidateOutcome:
     base = {
         "task_id": task.task_id,
         "feature": task.feature,
@@ -124,7 +148,7 @@ def _outcome(task: ReplayTask, model: str, result: Any, pricing: PricingTable) -
     if result is None or result.type != "succeeded":
         return CandidateOutcome(**base, status="errored" if result is None else result.type)
     response = ResponseContent.from_api(result.message.model_dump())
-    usage = usage_from_message(model, result.message)
+    usage = usage_from_message(model, result.message, is_batch=is_batch)
     return CandidateOutcome(
         **base,
         status="succeeded",
@@ -145,13 +169,22 @@ def run_replay(
     sleep: Callable[[float], None] = time.sleep,
     poll_interval: float = POLL_INTERVAL_SECONDS,
     on_submit: Callable[[str], None] | None = None,
+    realtime: bool = False,
 ) -> list[CandidateOutcome]:
     """Replay every task against every target and grade the deterministic checks."""
     requests = build_batch_requests(tasks, targets, pricing)
-    results = submit_and_collect(
-        client, requests, sleep=sleep, poll_interval=poll_interval, on_submit=on_submit
+    results = collect(
+        client,
+        requests,
+        realtime=realtime,
+        sleep=sleep,
+        poll_interval=poll_interval,
+        on_submit=on_submit,
     )
     by_id = {task.task_id: task for task in tasks}
     return [
-        _outcome(by_id[r.task_id], r.model, results.get(r.custom_id), pricing) for r in requests
+        _outcome(
+            by_id[r.task_id], r.model, results.get(r.custom_id), pricing, is_batch=not realtime
+        )
+        for r in requests
     ]

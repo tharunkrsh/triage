@@ -1,4 +1,4 @@
-"""The simulate workflow: `plan` a run offline, then `execute` it against a Batch API client.
+"""The simulate workflow: `plan` a run offline, then `execute` it against an API client.
 
 `plan` makes no network calls; it validates the inputs and prices the run. `execute` takes
 the client as an argument, so the real Anthropic SDK and the offline test fake are
@@ -62,7 +62,9 @@ class SimulationPlan(BaseModel):
     targets: list[str]  # canonical model IDs
     judge: str | None  # canonical judge model, or None for deterministic checks only
     issues: list[IngestIssue]  # skipped replay-file rows
-    cost: CostEstimate
+    cost: CostEstimate  # at the prices this run will pay
+    realtime: bool = False  # Messages API at standard price instead of the Batch API
+    batch_cost: CostEstimate | None = None  # realtime only: the same run on the Batch API
 
 
 class SimulationRun(BaseModel):
@@ -149,6 +151,7 @@ def plan(
     sample: int | None,
     seed: int,
     pricing: PricingTable,
+    realtime: bool = False,
 ) -> SimulationPlan:
     """Resolve the models, load and sample the replay file, and estimate the spend.
 
@@ -161,7 +164,10 @@ def plan(
         replays = load_replays(path)
         issues = list(replays.issues)
         tasks = _select_tasks(replays.tasks, replays.source, sample=sample, seed=seed)
-        cost = estimate_cost(tasks, resolved, pricing, judge_model=judge)
+        cost = estimate_cost(tasks, resolved, pricing, judge_model=judge, realtime=realtime)
+        batch_cost = (
+            estimate_cost(tasks, resolved, pricing, judge_model=judge) if realtime else None
+        )
     except (OSError, UnknownModelError, ValueError) as exc:
         raise PlanError(str(exc), issues) from exc
     return SimulationPlan(
@@ -172,6 +178,8 @@ def plan(
         judge=judge,
         issues=issues,
         cost=cost,
+        realtime=realtime,
+        batch_cost=batch_cost,
     )
 
 
@@ -193,7 +201,12 @@ def execute(
 
     try:
         outcomes = run_replay(
-            client, plan.tasks, plan.targets, pricing, on_submit=announcer("replay")
+            client,
+            plan.tasks,
+            plan.targets,
+            pricing,
+            on_submit=announcer("replay"),
+            realtime=plan.realtime,
         )
     except Exception as exc:  # SDK, auth and network errors all end the run the same way
         raise ReplayError(str(exc)) from exc
@@ -201,7 +214,13 @@ def execute(
     if plan.judge is not None:
         try:
             judged = run_judge(
-                client, plan.tasks, outcomes, plan.judge, pricing, on_submit=announcer("judge")
+                client,
+                plan.tasks,
+                outcomes,
+                plan.judge,
+                pricing,
+                on_submit=announcer("judge"),
+                realtime=plan.realtime,
             )
             outcomes, judge_cost = judged.outcomes, judged.cost
         except Exception as exc:  # SDK, auth and network errors alike
@@ -218,7 +237,12 @@ def execute(
         judge_cost=judge_cost,
         source=plan.source,
     )
-    result = result.model_copy(update={"insights": feature_insights(plan.tasks, outcomes, pricing)})
+    result = result.model_copy(
+        update={
+            "insights": feature_insights(plan.tasks, outcomes, pricing),
+            "realtime": plan.realtime,
+        }
+    )
     return SimulationRun(outcomes=outcomes, result=result, judge_error=judge_error)
 
 
