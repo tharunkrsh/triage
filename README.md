@@ -24,8 +24,10 @@ There is no proxy, SDK wrapper or hosted service: no third-party server ever tou
 
 ![triage audit HTML report](docs/audit-report.png)
 
-*Excerpt of the HTML report for synthetic data: long findings tables are shortened and the
-spend concentration section is omitted.*
+*The full HTML report for synthetic data, with readable names from
+[`examples/sample-names.yaml`](examples/sample-names.yaml).*
+
+<!-- Demo video: add the Loom link here once it is recorded. -->
 
 Try it from a clone (offline, no API key):
 
@@ -77,11 +79,142 @@ uv run triage audit tests/fixtures/ingest/sample.jsonl -o reports/
 └─────────────────────────────┴───────┘
 Wrote reports/triage-audit.md
 Wrote reports/triage-audit.html
+Wrote reports/triage-audit.json
 ```
 
-The reports break spend down by model, feature, API key and workspace, and list the largest
-savings opportunities. Estimated savings cover uncached repeats and cliff crossings;
-`max_tokens` findings are reported without a dollar figure.
+The reports open with the top actions ranked by estimated savings. Each finding is grouped
+into a pattern (a prompt, or a feature and model) with when it happened, and the individual
+requests sit in a collapsed list below it. Spend is broken down by model family (pie chart),
+model, feature, API key and workspace, plus a chart of spend over time. Estimated savings
+cover uncached repeats and cliff crossings. `max_tokens` findings have no dollar figure; each
+setting comes with a suggested value: the largest output seen with it × `max_tokens_headroom`
+from `pricing.yaml`.
+
+**Cheaper model candidates.** The audit also prices each feature's tokens on the next model
+down (`audit.downgrade_targets` in `pricing.yaml`: Opus → Sonnet 5.5, Sonnet → Haiku 5.5,
+Fable → Opus 5.5), with the target's own tiers and cliffs applied. These are upper bounds
+marked untested: the audit never sees prompts or responses, so it can't tell whether the
+cheaper model is good enough. `triage simulate` answers that on real requests. Because a
+switch and a caching fix can act on the same tokens, switch savings are shown separately and
+never added to the estimated savings total.
+
+**Add measured quality to the candidates.** Run `simulate` on the features you want to
+switch, then point the audit at its JSON output:
+
+```bash
+uv run triage simulate replay.jsonl -t claude-sonnet-5-5 -o sim/
+uv run triage audit logs/ --with-simulation sim/ --min-pass-rate 0.9 -o reports/
+```
+
+`--with-simulation` takes `triage-simulate.json` or the folder that holds it. Each candidate
+then gets a **Quality** column with the simulated pass rate on its own target model, its
+Wilson 95% interval and the number of graded tasks (`95.0% (CI 83.5%–98.6%, n=40)`), or
+`untested` when the simulation has no rows for that feature on that target.
+
+- **Matching.** Simulation rows for the same feature and target model are used, preferring
+  slices whose logged production model is the candidate's model (or a mix of models). If
+  none is, every slice for the feature on the target is used and the cell says
+  `feature-only match`. Prompt versions are pooled: tasks and passes are summed and the
+  interval is recomputed. Rows for other target models are ignored.
+- **Verdict.** With `--min-pass-rate` (0 to 1, only valid with `--with-simulation`), a
+  candidate **holds** when the interval's *lower bound* reaches the threshold and is **below
+  threshold** otherwise, so a high rate on a few tasks does not count as holding. Without it,
+  the verdict is `unrated` and only the interval is shown.
+- **Top actions.** A switch that holds loses its untested flag. A switch below threshold
+  stays flagged and moves after every non-switch action.
+- **Feature labels must match exactly.** The audit compares the `feature` values in the
+  simulate JSON with its own. `--aliases` renames only audit-side IDs (keys, workspaces,
+  prompts), never simulate features, so label both logs the same way.
+
+The evidence is also written to `triage-audit.json` (`evidence` on each switch candidate and
+action, `simulation_source` on the result). Without `--with-simulation` the reports are
+unchanged.
+
+### Name keys, workspaces and prompts
+
+Reports shorten opaque IDs (`apikey_…N9DY`, `prompt cf1c8807`). To show readable names, pass
+a YAML file, individual flags, or both (flags win):
+
+```yaml
+# names.yaml
+api_keys:
+  apikey_01sKmKEzqRafckBT8bFiN9DY: Prod backend
+workspaces:
+  wrkspc_01c6rsgA7KZm69wLcTSzrNa4: Legal team
+system_prompts:
+  "sha256:cf1c8807198c7d0945fce87f9d170efcaa245d0716aded744085ac7f88a5f43b": code-review prompt v3
+```
+
+```bash
+uv run triage audit logs/ --aliases names.yaml --alias apikey_01t7PXEC2BQaWhxdwLPv9AQk="Ops jobs"
+```
+
+IDs given the same name are combined into one row.
+
+### Audit a time window (`--since` / `--until`)
+
+Audit last week, or only the traffic after a deploy, without editing the logs. Run the same
+window before and after a fix to check that it actually stopped the bleed:
+
+```bash
+uv run triage audit logs/ --since 7d -o reports/                          # the last 7 days
+uv run triage audit logs/ --since 2026-11-20 --until 2026-11-27 -o reports/
+uv run triage audit logs/ --since 2026-11-24T14:30Z -o reports/after-deploy/
+uv run triage ingest logs/ --since 24h                                     # preview the window
+```
+
+- Each bound is an ISO date (`2026-11-20`, which means midnight UTC), an ISO datetime
+  (no offset means UTC, and an offset is converted to UTC) or a relative value
+  `<n>m`, `<n>h`, `<n>d` or `<n>w`, meaning that long before now. Everything is UTC.
+- The window is **half-open**: a row at exactly `--since` is in and a row at exactly
+  `--until` is out, so back-to-back windows never count a request twice.
+- Console usage exports are time buckets. A bucket is kept **whole** when any part of it
+  overlaps the window; it is never prorated, so a daily bucket that straddles a bound counts
+  in full.
+- Rows without a timestamp are excluded whenever a bound is set. The count is printed as a
+  warning and noted in the report.
+- Rows are dropped before the detectors run, so findings such as uncached repeats only see
+  requests inside the window.
+
+The reports show `Window: … (UTC)` in their header, and `triage-audit.json` records
+`window`, `excluded_untimed` and `excluded_outside`. Without the flags, nothing changes.
+
+### CI gate (`--max-savings` / `--max-spend`)
+
+Fail a nightly job when avoidable spend crosses a dollar limit. For example, a prompt change
+that broke caching shows up as uncached repeats the next morning:
+
+```yaml
+# .github/workflows/spend.yml (excerpt)
+- name: Spend guardrail
+  run: uv run triage audit logs/ --since 24h --max-savings 50 -o reports/
+- uses: actions/upload-artifact@v4
+  if: always()
+  with:
+    name: triage-audit
+    path: reports/
+```
+
+| Option | Exits 1 when |
+| --- | --- |
+| `--max-savings USD` | Estimated savings (uncached repeats + cliff crossings) exceed `USD` |
+| `--max-spend USD` | Total spend in the audited rows exceeds `USD` |
+| `--max-switch-savings USD` | Model-switch savings (untested upper bound) exceed `USD` |
+
+- A breach means **strictly greater than**: savings of exactly `$50` pass `--max-savings 50`.
+  Limits are parsed as exact decimals (`50`, `0.25`, `$1,000`), never floats, and must be
+  0 or more. An invalid value is rejected before anything runs.
+- Model-switch savings are **excluded** from `--max-savings`, because they hold only if the
+  cheaper model's quality does. Gate them separately with `--max-switch-savings`.
+- The `.md`, `.html` and `.json` reports are **written before the gate fails**, so the job
+  still has them as artifacts. Each breach is printed in red with the actual value, the
+  limit and the top contributing action:
+
+```text
+gate: avoidable spend $0.96 exceeds --max-savings $0.00; top contributor: sha256:repeat-a on test-flat (uncached_repeat, $0.52)
+```
+
+Without these flags, the exit code is unchanged.
 
 `triage ingest <path>` previews how a file, folder or glob will be parsed. `--format` overrides auto-detection
 (`console-csv`, `console-json`, `jsonl`, `claude-code`) and `--strict` fails on the first
@@ -127,7 +260,7 @@ uv run triage simulate "replays/**/*.jsonl" -t haiku-5-5 --dry-run
 ### Estimate a simulation (`--dry-run`, free)
 
 ```bash
-uv run triage simulate tests/fixtures/simulate/replay.jsonl -t claude-haiku-5-5 -t claude-sonnet-5-5 --dry-run
+uv run triage simulate examples/sample-replay.jsonl -t claude-haiku-5-5 -t claude-sonnet-5-5 --dry-run
 ```
 
 ```text
@@ -135,18 +268,18 @@ uv run triage simulate tests/fixtures/simulate/replay.jsonl -t claude-haiku-5-5 
 ┌─────────────────────┬───────────┬──────────┬──────────┬─────────────┐
 │ Model               │ Role      │ Requests │ Expected │ Upper bound │
 ├─────────────────────┼───────────┼──────────┼──────────┼─────────────┤
-│ claude-haiku-5-5    │ candidate │        4 │    $0.04 │       $0.05 │
-│ claude-sonnet-5-5   │ candidate │        4 │    $0.16 │       $0.22 │
-│ claude-sonnet-5-5 * │ judge     │        8 │    $0.33 │       $0.50 │
-│ Total               │           │       16 │    $0.52 │       $0.76 │
+│ claude-haiku-5-5    │ candidate │       30 │   <$0.01 │      <$0.01 │
+│ claude-sonnet-5-5   │ candidate │       30 │    $0.01 │       $0.08 │
+│ claude-sonnet-5-5 * │ judge     │       60 │    $0.17 │       $1.28 │
+│ Total               │           │      120 │    $0.18 │       $1.36 │
 └─────────────────────┴───────────┴──────────┴──────────┴─────────────┘
                   * token counts partly approximated
 Dry run: nothing was submitted.
 ```
 
-A dry run needs no API key. The fixture deliberately includes invalid rows, so you will also
-see warnings for the lines that were skipped. The upper bound assumes every response runs to
-`max_tokens`; input token counts are still estimates.
+`examples/sample-replay.jsonl` holds 30 synthetic tasks (support triage, ticket tagging and code
+review) matching the features in the sample usage log. A dry run needs no API key. The upper
+bound assumes every response runs to `max_tokens`; input token counts are still estimates.
 
 <details>
 <summary>Sample simulation report</summary>
@@ -172,12 +305,14 @@ uv run triage simulate replay.jsonl -t haiku-5-5 -t sonnet-5-5 -o reports/
 | Option | Effect |
 | --- | --- |
 | `--target`, `-t` | Candidate model; repeat to compare several |
-| `--judge-model` | Model that grades responses (default `claude-sonnet-5-5`) |
+| `--judge-model` | Model that grades answers; never one of the tested models (default `claude-sonnet-5-5`, or `claude-opus-5-5` when Sonnet 5.5 is tested) |
 | `--no-judge` | Deterministic checks only |
 | `--sample N`, `--seed S` | Replay a reproducible random subset |
 | `--yes`, `-y` | Skip the spend confirmation |
-| `--min-pass-rate P` | Exit 1 if any target's 95% lower bound is below `P` (0 to 1) |
-| `--output-dir`, `-o` | Where to write `triage-simulate.md` and `.html` |
+| `--min-pass-rate P` | Exit 1 if any target's 95% lower bound is below `P` (0 to 1); also the report's "safe" bar (default 0.9) |
+| `--usage PATH` | Usage log or Console export: the report's headline savings become real dollars over its period |
+| `--output-dir`, `-o` | Where to write `triage-simulate.md`, `.html` and `.json` |
+| `--no-json` | Skip `triage-simulate.json` |
 
 ### Gate CI on quality (`--min-pass-rate`)
 
@@ -205,6 +340,26 @@ of tasks still fails. With every task passing, clearing 0.8 takes at least 16 gr
 clearing 0.95 takes at least 73. Reports are written before the command exits non-zero. A dry
 run never applies the gate. Errored requests are counted separately and excluded from the pass
 rate, so check that column too.
+
+### JSON output
+
+Alongside the Markdown and HTML reports, `triage audit` writes `triage-audit.json` and a paid
+`triage simulate` run writes `triage-simulate.json` (a dry run writes no files). Pass
+`--no-json` to either command to skip it. Each file is a versioned envelope:
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | Envelope format version, currently `1`; bumped on breaking changes |
+| `kind` | `"audit"` or `"simulate"` |
+| `triage_version` | Version of triage that wrote the file |
+| `source` | The input file, folder or glob the result came from |
+| `generated_at` | UTC timestamp (ISO 8601, timezone-aware) |
+| `result` | The full audit or simulation result, field for field |
+
+USD amounts are serialised as JSON **strings** (for example `"326.8269245"`) so they stay
+exact; parse them with a decimal type, not a float. Token counts and rates are plain numbers.
+From Python, `triage.report.json_out.load_audit(path)` and `load_simulation(path)` accept the
+file or the folder holding it, validate the envelope and return the typed result.
 
 ## Input format
 
@@ -255,10 +410,11 @@ from the pass rate. Reports also show how often the deterministic checks and the
 
 | Module | Responsibility |
 | --- | --- |
-| `cli.py` | Typer commands: `ingest`, `audit`, `simulate` |
+| `cli/` | Typer commands: `ingest`, `audit`, `simulate`, one module each |
 | `ingest/` | Console CSV/JSON, JSONL and Claude Code adapters; file, folder and glob inputs |
 | `pricing.py` | Loads `pricing.yaml` and computes per-request cost |
 | `audit/` | Bleed detection in DuckDB SQL |
+| `timefilter.py` | `--since`/`--until` parsing and the time-window filter (applied in DuckDB) |
 | `simulate/` | Cost estimate, batch submission, graders, statistics, summaries |
 | `report/` | Report rendering and templates |
 
@@ -275,6 +431,14 @@ Design choices:
 
 Out of scope for v1: live proxying, multi-turn or agentic replay, third-party observability
 adapters and a hosted UI. See [`SPEC.md`](SPEC.md) and [`ARCHITECTURE.md`](ARCHITECTURE.md).
+
+## Help reading the results
+
+If you'd like a second opinion on an audit report or help putting together a replay set,
+[open an issue](https://github.com/tharunkrsh/triage/issues). Share the Markdown report rather
+than your logs. It contains token counts, costs and system-prompt hashes, never prompt text,
+but it can list request IDs and API key, workspace and feature names, so redact any you'd
+rather keep private.
 
 ## Development
 

@@ -21,9 +21,17 @@ triage/
 ├── src/
 │   └── triage/
 │       ├── __init__.py
-│       ├── cli.py               # Typer entrypoint (`ingest`, `audit`, `simulate`)
+│       ├── cli/                 # Typer entrypoint, one module per command
+│       │   ├── __init__.py      # `app` and the `run` console script
+│       │   ├── _app.py          # The Typer app and --version
+│       │   ├── _common.py       # Shared options, error and warning output
+│       │   ├── ingest.py        # `triage ingest`
+│       │   ├── audit.py         # `triage audit` (incl. the --max-* CI gate)
+│       │   ├── simulate.py      # `triage simulate`: flags, confirm, output, exit codes
+│       │   └── tables.py        # Rich tables for all three commands
 │       ├── models.py            # Canonical Pydantic schemas
 │       ├── pricing.py           # Loads pricing.yaml + cost calculation logic
+│       ├── db.py                # UsageDb: in-memory DuckDB rows, USD and timestamp helpers
 │       ├── ingest/
 │       │   ├── __init__.py      # Format detection and `load` (file, folder or glob)
 │       │   ├── base.py          # Adapter interface, result models and shared helpers
@@ -33,8 +41,13 @@ triage/
 │       │   ├── claude_code.py   # Claude Code session logs, deduplicated across files
 │       │   └── replay.py        # Loads replay tasks for `simulate`
 │       ├── audit/
-│       │   ├── bleed.py         # Runs the bleed detectors
-│       │   ├── sql.py           # DuckDB SQL for Mode 1 bleed detection
+│       │   ├── bleed.py         # Builds the priced `usage` table, runs each finding, assembles AuditResult
+│       │   ├── caching.py       # Uncached repeated system prompts (SQL + mapping)
+│       │   ├── cliff.py         # Long-context price cliff, per request and per feature
+│       │   ├── max_tokens.py    # Bloated max_tokens, per request and per setting
+│       │   ├── switch.py        # Cheaper-model switch candidates
+│       │   ├── spend.py         # Totals, Priority Tier, concentration, spend over time
+│       │   ├── actions.py       # Ranks the top actions from the findings
 │       │   └── models.py        # Audit result schemas
 │       ├── simulate/
 │       │   ├── estimate.py      # Batch API spend estimate (shown before any paid call)
@@ -43,11 +56,17 @@ triage/
 │       │   ├── eval_judge.py    # LLM-as-a-judge scorer
 │       │   ├── stats.py         # Wilson score 95% confidence intervals
 │       │   ├── summarize.py     # DuckDB aggregates per feature, prompt version and model
-│       │   ├── charts.py        # Inline SVG charts for the report
-│       │   ├── cli_helpers.py   # Sampling, terminal tables, report writing
+│       │   ├── run.py           # plan() offline, execute() with the client passed in
 │       │   └── models.py        # Replay task and outcome schemas
 │       └── report/
-│           ├── builder.py       # Jinja2 renderer and formatting helpers
+│           ├── audit.py         # Audit report: render Markdown/HTML, write_audit_reports
+│           ├── simulate.py      # Simulation report: render Markdown/HTML, write_simulation_reports
+│           ├── format.py        # Pure formatters (usd, ci, span, ...) for reports and the CLI
+│           ├── _jinja.py        # Jinja2 environments, filters and labels
+│           ├── audit_charts.py  # Inline SVG pie and timeline for the audit report
+│           ├── simulate_charts.py # Inline SVG cost vs pass-rate charts
+│           ├── json_out.py      # Versioned JSON envelopes (write and load)
+│           ├── paths.py         # ReportPaths: the files one run writes
 │           └── templates/
 │               ├── report.html.j2
 │               ├── report.md.j2

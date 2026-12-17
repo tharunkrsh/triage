@@ -7,8 +7,8 @@ import pytest
 from rich.console import Console
 
 from tests.simulate_fakes import make_outcome
-from triage.report.builder import ci
-from triage.simulate import cli_helpers
+from triage.cli import tables
+from triage.report.format import ci
 from triage.simulate.models import CostEstimate, CostLine, SimulationResult
 from triage.simulate.summarize import summarize_simulation
 
@@ -68,7 +68,7 @@ def _cells(text: str) -> list[list[str]]:
 
 @pytest.mark.parametrize(("width", "headers"), [(64, COMPACT), (80, FULL), (120, FULL)])
 def test_estimate_table_keeps_headers_roles_and_models_whole(width, headers):
-    header, *rows = _cells(_render(cli_helpers.estimate_table, _estimate(), width))
+    header, *rows = _cells(_render(tables.estimate_table, _estimate(), width))
 
     assert header == headers
     assert [row[:2] for row in rows] == [
@@ -83,7 +83,7 @@ def test_estimate_table_keeps_headers_roles_and_models_whole(width, headers):
 def test_estimate_table_with_long_values_only_wraps_the_model_when_narrow(width, headers):
     data = _estimate((LONG,), requests=12_000, usd="1234.56")
 
-    header, *rows = _cells(_render(cli_helpers.estimate_table, data, width))
+    header, *rows = _cells(_render(tables.estimate_table, data, width))
 
     assert header == headers
     assert [row[1] for row in rows if row[1]] == ["candidate", "judge"]
@@ -99,7 +99,7 @@ def test_estimate_table_with_long_values_only_wraps_the_model_when_narrow(width,
 def test_simulation_table_keeps_headers_and_models_whole(width, rate_header):
     result = _results()
 
-    text = _render(cli_helpers.simulation_table, result, width)
+    text = _render(tables.simulation_table, result, width)
     header, *rows = _cells(text)
 
     assert header == ["Model", rate_header, "Errored", "Cost per task"]
@@ -114,12 +114,12 @@ def test_simulation_table_keeps_headers_and_models_whole(width, rate_header):
 def test_simulation_table_keeps_a_long_model_id_whole(width):
     result = _results((LONG,), tasks=1000)
 
-    rows = _cells(_render(cli_helpers.simulation_table, result, width))
+    rows = _cells(_render(tables.simulation_table, result, width))
 
     assert LONG in [row[0] for row in rows]
 
 
 def test_tables_without_a_console_use_the_full_layout():
-    table = cli_helpers.estimate_table(_estimate())
+    table = tables.estimate_table(_estimate())
 
     assert [column.header for column in table.columns] == FULL

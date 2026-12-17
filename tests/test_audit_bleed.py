@@ -16,6 +16,7 @@ from triage.audit import run_audit
 from triage.ingest import load
 from triage.models import UsageRecord
 from triage.pricing import PricingTable
+from triage.timefilter import TimeWindow
 
 T0 = datetime(2026, 10, 1, 9, 0, tzinfo=UTC)
 _ids = iter(range(1_000_000))
@@ -361,17 +362,18 @@ def test_console_aggregated_rows_in_spend_not_per_request_checks(m3_table):
     assert result.priority.total_tokens == 1_100_000
 
 
-# ================================================================ top offenders
+# ================================================================ top actions
 
 
-def test_top_offenders_sorted_by_savings(m3_table):
+def test_top_actions_sorted_by_savings(m3_table):
     records = load(AUDIT_FIXTURES / "bleed.jsonl").records
-    offenders = run_audit(records, m3_table).top_offenders
-    assert [(o.detector, o.label) for o in offenders[:2]] == [
+    actions = run_audit(records, m3_table).top_actions
+    assert [(a.detector, a.subject) for a in actions[:2]] == [
         ("uncached_repeat", "sha256:repeat-a"),
-        ("haiku_cliff", "req_cliff_over"),
+        ("haiku_cliff", "classify"),  # cliff actions name the feature, not a request id
     ]
-    savings = [float(o.estimated_savings) for o in offenders]
+    assert "summarise" in actions[0].detail
+    savings = [float(a.estimated_savings) for a in actions]
     assert savings == sorted(savings, reverse=True)
     assert all(s > 0 for s in savings)
 
@@ -379,8 +381,8 @@ def test_top_offenders_sorted_by_savings(m3_table):
 def test_top_n_read_from_pricing(tmp_path):
     t = table_with(tmp_path, "top_n: 5", "top_n: 1")
     records = load(AUDIT_FIXTURES / "bleed.jsonl").records
-    offenders = run_audit(records, t).top_offenders
-    assert [o.label for o in offenders] == ["sha256:repeat-a"]
+    actions = run_audit(records, t).top_actions
+    assert [a.subject for a in actions] == ["sha256:repeat-a"]
 
 
 # ================================================================ empty / clean
@@ -391,7 +393,7 @@ def test_empty_input_is_clean(m3_table):
     assert result.total_spend == 0
     assert result.total_estimated_savings == 0
     assert result.uncached_repeats == result.haiku_cliff == result.bloated_max_tokens == []
-    assert result.top_offenders == []
+    assert result.top_actions == []
     c = result.concentration
     assert c.by_model == c.by_feature == c.by_api_key == c.by_workspace == []
     assert result.priority.total_tokens == 0
@@ -407,5 +409,67 @@ def test_clean_log_has_no_findings(m3_table):
     result = run_audit(load(AUDIT_FIXTURES / "clean.jsonl").records, m3_table)
     assert float(result.total_spend) > 0
     assert result.uncached_repeats == result.haiku_cliff == result.bloated_max_tokens == []
-    assert result.top_offenders == []
+    assert result.top_actions == []
     assert result.total_estimated_savings == 0
+
+
+# ================================================================ --since/--until window
+
+
+def test_window_none_is_unchanged(m3_table):
+    records = repeats(3)
+    assert run_audit(records, m3_table, window=None) == run_audit(records, m3_table)
+
+
+def test_window_is_half_open(m3_table):
+    records = [rec(input_tokens=1_000, timestamp=T0 + timedelta(hours=h)) for h in range(5)]
+    window = TimeWindow(since=T0 + timedelta(hours=1), until=T0 + timedelta(hours=3))
+    result = run_audit(records, m3_table, window=window)
+    assert result.rows == 2  # hours 1 and 2: the row at since is in, the row at until is out
+    assert result.excluded_outside == 3 and result.excluded_untimed == 0
+    assert result.window == window
+    full = run_audit(records, m3_table)
+    assert usd(result.total_spend, float(full.total_spend) * 2 / 5)
+
+
+def test_window_keeps_overlapping_buckets_whole(m3_table):
+    def bucket(start_h: int, end_h: int) -> UsageRecord:
+        return rec(
+            input_tokens=1_000,
+            request_count=10,
+            timestamp=T0 + timedelta(hours=start_h),
+            period_end=T0 + timedelta(hours=end_h),
+        )
+
+    records = [bucket(0, 24), bucket(24, 48), bucket(48, 72)]
+    window = TimeWindow(since=T0 + timedelta(hours=30), until=T0 + timedelta(hours=40))
+    result = run_audit(records, m3_table, window=window)
+    assert result.rows == 1 and result.excluded_outside == 2
+    one = run_audit(records[1:2], m3_table)
+    assert result.total_spend == one.total_spend  # whole bucket, not prorated
+
+
+def test_window_excludes_and_counts_untimed_rows(m3_table):
+    records = [rec(input_tokens=1_000, timestamp=T0), rec(input_tokens=1_000), rec(output_tokens=5)]
+    result = run_audit(records, m3_table, window=TimeWindow(until=T0 + timedelta(days=1)))
+    assert result.rows == 1
+    assert result.excluded_untimed == 2 and result.excluded_outside == 0
+    assert result.untimed_spend == 0
+
+
+def test_window_filters_before_detectors(m3_table):
+    # Three repeats a minute apart; a window holding one of them leaves nothing to cache.
+    records = repeats(3)
+    assert run_audit(records, m3_table).uncached_repeats
+    window = TimeWindow(since=T0, until=T0 + timedelta(seconds=30))
+    assert run_audit(records, m3_table, window=window).uncached_repeats == []
+
+
+def test_empty_window_gives_empty_result(m3_table):
+    records = load(AUDIT_FIXTURES / "bleed.jsonl").records
+    window = TimeWindow(since=datetime(3000, 1, 1, tzinfo=UTC))
+    result = run_audit(records, m3_table, window=window)
+    assert result.rows == 0 and result.total_spend == 0
+    assert result.finding_count == 0 and result.top_actions == []
+    assert result.spend_over_time == []
+    assert result.excluded_untimed + result.excluded_outside == len(records)

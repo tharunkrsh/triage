@@ -326,15 +326,16 @@ def test_estimate_prices_baseline_usage_at_batch_rates(pricing):
     assert estimate.expected_usd == full_price.total * pricing.config.batch_discount
 
 
-def test_estimate_goes_through_pricing_table_cost_with_is_batch(pricing, monkeypatch):
+def test_estimate_goes_through_pricing_table_rates_with_is_batch(pricing, monkeypatch):
+    # Estimates use the table's cached rates, which come from PricingTable.effective_rates.
     records: list[UsageRecord] = []
-    original = PricingTable.cost
+    original = PricingTable.effective_rates
 
     def spy(self, record, **kwargs):
         records.append(record)
         return original(self, record, **kwargs)
 
-    monkeypatch.setattr(PricingTable, "cost", spy)
+    monkeypatch.setattr(PricingTable, "effective_rates", spy)
 
     estimate_cost([make_task()], [SONNET, HAIKU], pricing, judge_model=SONNET)
 

@@ -5,14 +5,12 @@ Tool calls are compared, never executed.
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from collections import Counter
 from collections.abc import Mapping
 from typing import Any
-
-from jsonschema.exceptions import SchemaError
-from jsonschema.validators import validator_for
 
 from triage.simulate.models import (
     CheckResult,
@@ -53,11 +51,51 @@ def check_json_parse(text: str) -> CheckResult:
 # --------------------------------------------------------------------------- JSON Schema
 
 
-def validate_schema(schema: Mapping[str, Any]) -> None:
+# jsonschema is imported lazily: it costs ~0.2s and `triage audit` never needs it.
+# Replay files repeat a handful of schemas across thousands of tasks, so the meta-schema
+# check and the compiled validator are memoised on the schema's JSON text.
+
+
+class _SchemaKey:
+    """Cache key equal for schemas with the same canonical JSON; carries the caller's schema
+    so the check itself runs on it unchanged (error messages can depend on key order)."""
+
+    __slots__ = ("canonical", "schema")
+
+    def __init__(self, schema: Mapping[str, Any]) -> None:
+        self.schema = schema
+        self.canonical = json.dumps(schema, sort_keys=True, separators=(",", ":"))
+
+    def __hash__(self) -> int:
+        return hash(self.canonical)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _SchemaKey) and other.canonical == self.canonical
+
+
+@functools.lru_cache(maxsize=256)
+def _check_schema_once(key: _SchemaKey) -> None:
+    """Meta-validate; only successes are cached (lru_cache never stores exceptions)."""
+    from jsonschema.exceptions import SchemaError
+    from jsonschema.validators import validator_for
+
     try:
-        validator_for(schema).check_schema(schema)
+        validator_for(key.schema).check_schema(key.schema)
     except SchemaError as exc:
         raise InvalidSchemaError(f"invalid expected_schema: {exc.message}") from exc
+
+
+@functools.lru_cache(maxsize=256)
+def _compiled_validator(text: str) -> Any:
+    """Validator for a schema, keyed by order-preserving JSON so error order is unchanged."""
+    from jsonschema.validators import validator_for
+
+    schema = json.loads(text)
+    return validator_for(schema)(schema)
+
+
+def validate_schema(schema: Mapping[str, Any]) -> None:
+    _check_schema_once(_SchemaKey(schema))
 
 
 def _path(error: Any) -> str:
@@ -65,7 +103,7 @@ def _path(error: Any) -> str:
 
 
 def check_schema(value: JsonValue, schema: Mapping[str, Any]) -> CheckResult:
-    validator = validator_for(schema)(schema)
+    validator = _compiled_validator(json.dumps(schema))
     errors = sorted(validator.iter_errors(value), key=lambda e: list(e.absolute_path))
     if not errors:
         return CheckResult(name="json_schema", passed=True)

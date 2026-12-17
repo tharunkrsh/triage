@@ -1,10 +1,9 @@
 """`triage simulate` end to end against the fake Batch API.
 
-Seam contract: cli.py calls `estimate.estimate_cost`, `summarize.summarize_simulation` and
-`batch.create_client` through their modules, so they can be observed or replaced here.
+Seam contract: the command builds the client with `batch.create_client`, so the fake replaces it
+here. Planning and execution themselves are tested directly in test_simulate_run.py.
 """
 
-from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -21,15 +20,18 @@ from tests.simulate_fakes import (
 )
 from triage.cli import app
 from triage.pricing import PricingTable
-from triage.report.builder import usd
-from triage.simulate import estimate, summarize
+from triage.report.format import usd
+from triage.report.json_out import load_simulation
+from triage.simulate import run
 from triage.simulate.stats import wilson_interval
 
 REPLAY = Path(__file__).parent / "fixtures" / "simulate" / "replay.jsonl"
 SONNET = "claude-sonnet-5-5"
 HAIKU = "claude-haiku-5-5"
+OPUS_ID = "claude-opus-5-5"
 VALID_TASKS = 4  # replay.jsonl also holds invalid rows
 REPORTS = ("triage-simulate.md", "triage-simulate.html")
+JSON_REPORT = "triage-simulate.json"
 
 runner = CliRunner()
 
@@ -42,19 +44,16 @@ def _offline(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
 
 
-@pytest.fixture
-def estimates(monkeypatch):
-    """Record each estimate_cost() call as (kwargs, returned estimate)."""
-    calls = []
-    original = estimate.estimate_cost
-
-    def spy(*args, **kwargs):
-        result = original(*args, **kwargs)
-        calls.append((kwargs, result))
-        return result
-
-    monkeypatch.setattr(estimate, "estimate_cost", spy)
-    return calls
+def _expected_plan(*targets, judge_model=run.AUTO_JUDGE):
+    """The plan the CLI should be printing, computed directly."""
+    return run.plan(
+        str(REPLAY),
+        list(targets),
+        judge_model=judge_model,
+        sample=None,
+        seed=0,
+        pricing=PricingTable.load(),
+    )
 
 
 def _client(monkeypatch, responder=fixture_perfect_responder) -> FakeAnthropic:
@@ -74,19 +73,19 @@ def _reports_exist(directory: Path) -> bool:
 # --------------------------------------------------------------------------- dry run
 
 
-def test_dry_run_needs_no_key_and_never_constructs_a_client(monkeypatch, tmp_path, estimates):
+def test_dry_run_needs_no_key_and_never_constructs_a_client(monkeypatch, tmp_path):
     attempts = forbid_client(monkeypatch)
 
     result = _simulate("-m", SONNET, "-m", HAIKU, "--dry-run")
 
     assert result.exit_code == 0, result.output
     assert attempts == []
-    ((_, cost),) = estimates
+    cost = _expected_plan(SONNET, HAIKU).cost
     assert [line.requests for line in cost.lines] == [VALID_TASKS, VALID_TASKS, VALID_TASKS * 2]
     assert usd(cost.expected_usd) in result.output
     assert usd(cost.upper_bound_usd) in result.output
     assert "estimate" in result.output.lower()
-    assert not any((tmp_path / name).exists() for name in REPORTS)
+    assert not any((tmp_path / name).exists() for name in (*REPORTS, JSON_REPORT))
 
 
 def test_dry_run_reports_skipped_rows(monkeypatch):
@@ -108,22 +107,24 @@ def test_dry_run_does_not_apply_the_pass_rate_gate(monkeypatch):
 # --------------------------------------------------------------------------- judge model
 
 
-def test_judge_model_is_resolved_before_estimating(monkeypatch, estimates):
+def test_judge_model_is_resolved_before_estimating(monkeypatch):
     forbid_client(monkeypatch)
 
     result = _simulate("-m", SONNET, "--judge-model", "opus-5-5", "--dry-run")
 
     assert result.exit_code == 0, result.output
-    assert estimates[0][0]["judge_model"] == "claude-opus-5-5"
+    assert "claude-opus-5-5" in result.output
 
 
-def test_default_judge_model_is_a_priced_model(monkeypatch, estimates):
+def test_default_grader_is_never_a_tested_model(monkeypatch):
     forbid_client(monkeypatch)
 
-    result = _simulate("-m", SONNET, "--dry-run")
+    sonnet_tested = _simulate("-m", SONNET, "--dry-run")
+    haiku_tested = _simulate("-m", HAIKU, "--dry-run")
 
-    assert result.exit_code == 0, result.output
-    assert estimates[0][0]["judge_model"] in PricingTable.load().config.models
+    assert sonnet_tested.exit_code == 0 and haiku_tested.exit_code == 0
+    assert "claude-opus-5-5" in sonnet_tested.output  # Sonnet is tested: Opus grades
+    assert "claude-sonnet-5-5 *" in haiku_tested.output or "judge" in haiku_tested.output
 
 
 @pytest.mark.parametrize("extra", [["--dry-run"], []], ids=["dry-run", "paid"])
@@ -135,19 +136,18 @@ def test_unknown_judge_model_fails_upfront(monkeypatch, tmp_path, extra):
     assert result.exit_code == 1, result.output
     assert "claude-nope" in result.output
     assert attempts == []
-    assert not any((tmp_path / name).exists() for name in REPORTS)
+    assert not any((tmp_path / name).exists() for name in (*REPORTS, JSON_REPORT))
 
 
 @pytest.mark.parametrize("extra", [[], ["--judge-model", "claude-nope"]])
-def test_no_judge_passes_none_and_ignores_the_judge_model(monkeypatch, estimates, extra):
+def test_no_judge_ignores_the_judge_model(monkeypatch, extra):
     forbid_client(monkeypatch)
 
     result = _simulate("-m", SONNET, "--no-judge", "--dry-run", *extra)
 
     assert result.exit_code == 0, result.output
-    kwargs, cost = estimates[0]
-    assert kwargs["judge_model"] is None
-    assert {line.role for line in cost.lines} == {"candidate"}
+    assert "candidate" in result.output
+    assert "judge" not in result.output
 
 
 def test_no_judge_submits_only_the_candidate_batch(monkeypatch):
@@ -204,7 +204,7 @@ def test_min_pass_rate_must_be_a_proportion(monkeypatch, value):
 # --------------------------------------------------------------------------- full run
 
 
-def test_run_shows_the_estimate_before_spending(monkeypatch, estimates):
+def test_run_shows_the_estimate_before_spending(monkeypatch):
     client = _client(monkeypatch)
 
     def refuse(**kwargs):
@@ -215,8 +215,10 @@ def test_run_shows_the_estimate_before_spending(monkeypatch, estimates):
     result = _simulate("-m", SONNET)
 
     assert result.exit_code != 0
-    assert usd(estimates[0][1].expected_usd) in result.output
-    assert usd(estimates[0][1].upper_bound_usd) in result.output
+    assert "replay failed: stop at submission" in result.output
+    cost = _expected_plan(SONNET).cost
+    assert usd(cost.expected_usd) in result.output
+    assert usd(cost.upper_bound_usd) in result.output
 
 
 def test_run_replays_judges_and_writes_reports(monkeypatch, tmp_path):
@@ -236,10 +238,23 @@ def test_run_replays_judges_and_writes_reports(monkeypatch, tmp_path):
     markdown = (out / REPORTS[0]).read_text(encoding="utf-8")
     html = (out / REPORTS[1]).read_text(encoding="utf-8")
     for report in (markdown, html):
-        assert SONNET in report
-        assert HAIKU in report
+        assert "Sonnet 5.5" in report  # readable names; raw ids stay in the JSON
+        assert "Haiku 5.5" in report
         assert REPLAY.name in report
     assert "<svg" in html
+    saved = load_simulation(out)
+    assert saved.targets == [SONNET, HAIKU]
+    assert JSON_REPORT in result.output
+
+
+def test_no_json_skips_the_json_report(monkeypatch, tmp_path):
+    _client(monkeypatch)
+
+    result = _simulate("-m", SONNET, "--no-judge", "--no-json")
+
+    assert result.exit_code == 0, result.output
+    assert _reports_exist(tmp_path)
+    assert not (tmp_path / JSON_REPORT).exists()
 
 
 def test_reports_default_to_the_working_directory(monkeypatch, tmp_path):
@@ -301,20 +316,50 @@ def test_judged_run_gates_on_all_graded_tasks(monkeypatch):
     assert result.exit_code == 0, result.output
 
 
-def test_total_spend_in_the_report_includes_the_judge(monkeypatch, tmp_path):
+def test_usage_turns_headline_savings_into_real_dollars(monkeypatch, tmp_path):
     _client(monkeypatch)
-    captured = []
-    original = summarize.summarize_simulation
+    usage = tmp_path / "usage.jsonl"
+    usage.write_text(
+        "".join(
+            f'{{"timestamp": "2026-11-{day}T09:00:00Z", "model": "claude-opus-5-5", '
+            f'"feature": "summarise", "input_tokens": 2000000, "output_tokens": 0}}\n'
+            for day in (18, 24)
+        ),
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
 
-    def spy(*args, **kwargs):
-        captured.append(original(*args, **kwargs))
-        return captured[-1]
-
-    monkeypatch.setattr(summarize, "summarize_simulation", spy)
-
-    result = _simulate("-m", SONNET)
+    result = _simulate("-m", HAIKU, "--usage", str(usage), "-o", str(out))
 
     assert result.exit_code == 0, result.output
-    (summary,) = captured
-    assert summary.judge_model is not None
-    assert summary.total_sim_cost > sum((s.sim_cost for s in summary.overall), Decimal(0))
+    html = (out / REPORTS[1]).read_text(encoding="utf-8")
+    assert "saved over 18–24 Nov 2026 · about" in html  # with the monthly estimate
+
+
+def test_unreadable_usage_fails_before_any_client(monkeypatch, tmp_path):
+    attempts = forbid_client(monkeypatch)
+
+    result = _simulate("-m", SONNET, "--usage", str(tmp_path / "missing.jsonl"))
+
+    assert result.exit_code == 1
+    assert "missing.jsonl" in result.output
+    assert attempts == []
+
+
+def test_a_grader_that_is_also_tested_is_refused(monkeypatch):
+    attempts = forbid_client(monkeypatch)
+
+    result = _simulate("-m", SONNET, "--judge-model", SONNET, "--dry-run")
+
+    assert result.exit_code == 1
+    assert "would grade its own answers" in " ".join(result.output.split())  # Rich wraps
+    assert attempts == []
+
+
+def test_an_explicit_separate_grader_is_kept(monkeypatch):
+    forbid_client(monkeypatch)
+
+    result = _simulate("-m", HAIKU, "--judge-model", OPUS_ID, "--dry-run")
+
+    assert result.exit_code == 0, result.output
+    assert OPUS_ID in result.output

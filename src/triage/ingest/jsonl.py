@@ -26,7 +26,6 @@ from triage.ingest.base import (
     _summarise,
 )
 from triage.models import UsageRecord
-from triage.simulate.eval_det import validate_schema
 from triage.simulate.models import ReplayTask, ResponseContent
 
 NAME = "jsonl"
@@ -77,20 +76,28 @@ def from_usage(usage: dict[str, Any]) -> dict[str, Any]:
 
 
 def map_line(obj: dict[str, Any]) -> tuple[dict[str, Any], set[str]]:
-    """Map one JSON object to UsageRecord input; also return unrecognised keys."""
-    obj = dict(obj)
+    """Map one JSON object to UsageRecord input; also return unrecognised keys.
+
+    `obj` is never modified; keys consumed into derived fields are skipped, not popped.
+    """
     row: dict[str, Any] = {}
-    usage = obj.pop("usage", None)
-    if isinstance(usage, dict):
-        row.update(from_usage(usage))
-    system = obj.pop("system", None)
-    if system is not None and "system_prompt_hash" not in obj:
-        row["system_prompt_hash"] = _hash_system(system)
+    consumed: set[str] = set()
+    if "usage" in obj:
+        consumed.add("usage")
+        if isinstance(usage := obj["usage"], dict):
+            row.update(from_usage(usage))
+    if "system" in obj:
+        consumed.add("system")
+        if obj["system"] is not None and "system_prompt_hash" not in obj:
+            row["system_prompt_hash"] = _hash_system(obj["system"])
     if "id" in obj and "request_id" not in obj:
-        row["request_id"] = obj.pop("id")
+        consumed.add("id")
+        row["request_id"] = obj["id"]
 
     unknown = set()
     for key, value in obj.items():
+        if key in consumed:
+            continue
         if key in RECORD_FIELDS:
             row[key] = value  # explicit top-level fields win over `usage`
         elif key not in _SIMULATE_KEYS:
@@ -163,6 +170,9 @@ def _map_replay(obj: dict[str, Any], loc: str, id_prefix: str = "") -> tuple[Rep
     if schema is not None:
         if not isinstance(schema, dict):
             raise ValueError("expected_schema must be a JSON object")
+        # Imported here so usage ingest (`triage audit`) never loads the simulator's checks.
+        from triage.simulate.eval_det import validate_schema
+
         validate_schema(schema)
 
     row, unknown = map_line({k: v for k, v in obj.items() if k not in ("model", "baseline_model")})

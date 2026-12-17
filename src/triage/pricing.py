@@ -9,13 +9,16 @@ from __future__ import annotations
 import os
 import re
 from decimal import Decimal
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import yaml
 
 from triage.models import CostBreakdown, ModelPricing, PricingConfig, UsageRecord
+
+if TYPE_CHECKING:
+    from triage.pricing_cache import RateCache, RowCost
 
 PRICING_ENV_VAR = "TRIAGE_PRICING"
 _PACKAGED_PRICING = Path(__file__).resolve().with_name("pricing.yaml")  # in installed wheels
@@ -23,6 +26,14 @@ _REPO_PRICING = Path(__file__).resolve().parents[2] / "pricing.yaml"  # in a sou
 DEFAULT_PRICING_PATH = _PACKAGED_PRICING if _PACKAGED_PRICING.is_file() else _REPO_PRICING
 _PER_MTOK = Decimal(1_000_000)
 _DATED_SUFFIX = re.compile(r"-\d{8}$")
+# Family from a canonical id: claude-opus-5-5 -> opus, claude-3-5-sonnet-20241022 -> sonnet.
+_FAMILY = re.compile(r"claude-(?:[0-9]+-)*([a-z]+)")
+
+
+def model_family(model: str) -> str:
+    """Model family ("opus", "sonnet", ...); ids outside the claude-* pattern are their own."""
+    m = _FAMILY.match(model)
+    return m.group(1) if m else model
 
 
 class UnknownModelError(KeyError):
@@ -38,6 +49,12 @@ class UnknownGeoError(ValueError):
 
 class UnsupportedSpeedError(ValueError):
     """Raised for a fast-mode record on a model with no fast_multiplier in pricing.yaml."""
+
+
+class Downgrade(NamedTuple):
+    target: str
+    cost: Decimal
+    fast_dropped: bool  # the request used fast mode and the target doesn't offer it
 
 
 class EffectiveRates(NamedTuple):
@@ -192,6 +209,37 @@ class PricingTable:
             service_tier_multiplier=rates.service_tier_multiplier,
             **parts,
         )
+
+    @cached_property
+    def rate_cache(self) -> RateCache:
+        """This table's memo of effective rates per rate key (see pricing_cache)."""
+        from triage.pricing_cache import RateCache  # imports this module
+
+        return RateCache(self)
+
+    def unit_rates(self, record: UsageRecord, *, tiered: bool = True) -> EffectiveRates:
+        """Memoized `effective_rates`: computed once per distinct rate key."""
+        return self.rate_cache.unit_rates(record, tiered=tiered)
+
+    def row_costs(self, record: UsageRecord) -> RowCost:
+        """Float cost, base cost and downgrade cost for one record, from cached rates."""
+        return self.rate_cache.row_costs(record)
+
+    def downgrade_cost(self, record: UsageRecord) -> Downgrade | None:
+        """Cost of the same tokens on the family's `audit.downgrade_targets` model.
+
+        Tiers, batch, geo and service tier apply as for the original request. Fast mode
+        carries over only when the target offers it. None when the family has no target.
+        """
+        targets = self.config.audit.downgrade_targets if self.config.audit else {}
+        model_id = self.resolve(record.model)
+        target = targets.get(model_family(model_id))
+        if target is None or target == model_id:
+            return None
+        fast_dropped = record.speed == "fast" and self.get(target).fast_multiplier is None
+        speed = "standard" if fast_dropped else record.speed
+        moved = record.model_copy(update={"model": target, "speed": speed})
+        return Downgrade(target, self.cost(moved).total, fast_dropped)
 
     def cliff_thresholds(self) -> dict[str, int]:
         """Lowest pricing-tier threshold per model (for SQL bleed detection)."""

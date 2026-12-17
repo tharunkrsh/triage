@@ -1,4 +1,4 @@
-"""DuckDB aggregation (`simulate/summarize.py`) and the simulate reports."""
+"""DuckDB aggregation (`simulate/summarize.py`) and the simulate reports (`report/simulate.py`)."""
 
 import math
 import re
@@ -9,8 +9,10 @@ import duckdb
 import pytest
 
 from tests.simulate_fakes import make_outcome
-from triage.report import builder
-from triage.report.builder import render_simulation_html, render_simulation_markdown
+from triage.report import simulate as sim_report
+from triage.report._jinja import environment
+from triage.report.format import ci, pct, usd
+from triage.report.json_out import load_simulation
 from triage.simulate.stats import wilson_interval
 from triage.simulate.summarize import summarize_simulation
 
@@ -222,40 +224,45 @@ def test_no_outcomes_still_summarises_targets():
 def test_ci_shows_the_point_estimate_and_bounds():
     interval = wilson_interval(3, 4)
 
-    text = builder.ci(interval)
+    text = ci(interval)
 
     for value in (interval.p_hat, interval.low, interval.high):
-        assert builder.pct(value) in text
+        assert pct(value) in text
 
 
 @pytest.mark.parametrize("interval", [wilson_interval(0, 0), None])
 def test_ci_renders_missing_evidence_as_na(interval):
-    assert "n/a" in builder.ci(interval)
+    assert "n/a" in ci(interval)
 
 
 @pytest.mark.parametrize("html", [True, False])
 def test_ci_is_registered_as_a_template_filter(html):
-    assert builder._environment(html=html).filters["ci"] is builder.ci
+    assert environment(html=html).filters["ci"] is ci
 
 
 # --------------------------------------------------------------------------- reports
 
 
+def _visible(html: str) -> str:
+    """Text as the reader sees it: tags dropped (amounts sit in <span class="money">)."""
+    return re.sub(r"<[^>]+>", "", html)
+
+
 def _render_both(result, outcomes=()):
     return (
-        render_simulation_html(result, outcomes),
-        render_simulation_markdown(result, outcomes),
+        sim_report.render_html(result, outcomes),
+        sim_report.render_markdown(result, outcomes),
     )
 
 
-def test_reports_name_models_pass_rates_and_spend():
+def test_reports_name_models_pass_counts_and_spend():
     outcomes = _graded(HAIKU, 3, 4)
     result = summarize_simulation(outcomes, targets=[HAIKU], judge_cost=Decimal("1.25"))
 
     for report in _render_both(result, outcomes):
-        assert HAIKU in report
-        assert builder.pct(0.75) in report
-        assert builder.usd(result.total_sim_cost) in report
+        assert "Haiku 5.5" in report  # readable names, not raw ids
+        assert "3/4" in report and "75%" in report
+        assert usd(result.total_sim_cost) in report
 
 
 @pytest.mark.parametrize(
@@ -267,8 +274,7 @@ def test_reports_render_rows_with_no_graded_tasks(outcomes):
     result = summarize_simulation(outcomes, targets=[SONNET])
 
     for report in _render_both(result, outcomes):
-        assert "n/a" in report
-        assert "None" not in report
+        assert not re.search(r"\bNone\b(?! yet)", report)  # no Python None leaks
 
 
 def test_html_autoescapes_model_text():
@@ -282,11 +288,11 @@ def test_html_autoescapes_model_text():
     outcomes = [graded.model_copy(update={"judge": verdict})]
     result = summarize_simulation(outcomes, targets=[SONNET], source="<u>file</u>.jsonl")
 
-    html = render_simulation_html(result, outcomes)
+    html = sim_report.render_html(result, outcomes)
 
     for raw in ("<script>alert", "<img src=x", "<b>feat", "<i>task", "<u>file"):
         assert raw not in html
-    # Escaped, not dropped: failing responses and judge rationales are shown.
+    # Escaped, not dropped: failing answers and grader reasons are shown.
     for escaped in ("&lt;script&gt;", "&lt;img src=x", "&lt;b&gt;feat", "&lt;i&gt;task"):
         assert escaped in html
 
@@ -295,7 +301,7 @@ def test_markdown_cells_survive_pipes_and_newlines():
     outcomes = [make_outcome(det=True, feature="a|b\nc")]
     result = summarize_simulation(outcomes, targets=[SONNET])
 
-    markdown = render_simulation_markdown(result, outcomes)
+    markdown = sim_report.render_markdown(result, outcomes)
 
     assert "a&#124;b c" in markdown
     assert "a|b" not in markdown
@@ -304,26 +310,112 @@ def test_markdown_cells_survive_pipes_and_newlines():
 def test_html_is_self_contained():
     result = summarize_simulation(_graded(SONNET, 1, 2), targets=[SONNET])
 
-    html = render_simulation_html(result)
+    html = sim_report.render_html(result)
 
-    assert "<script" not in html
+    # Inline script only (collapsing, sorting, help): nothing is ever loaded.
+    assert not re.search(r"<script[^>]*\bsrc\s*=", html)
     assert not re.search(r"""(src|href)\s*=\s*["']https?:""", html)
+
+
+# --------------------------------------------------------------------------- savings + verdicts
+
+
+def _feature(passes, total, *, model=HAIKU, projected="0.001", baseline="0.010"):
+    outcomes = _graded(model, passes, total, projected=projected)
+    result = summarize_simulation(
+        outcomes,
+        targets=[model],
+        logged_models={("summarise", "v1"): OPUS},
+        baseline_costs={("summarise", "v1"): Decimal(baseline)},
+    )
+    return result, outcomes
+
+
+def test_savings_compare_with_the_logged_model_per_1000_requests():
+    result, outcomes = _feature(60, 60)
+
+    html, markdown = _render_both(result, outcomes)
+
+    for report in (_visible(html), markdown):
+        assert "Opus 5.5" in report and "Haiku 5.5" in report
+        assert "$10.00 → $1.00" in report  # per 1,000 requests
+        assert "90%" in report  # cheaper
+    assert "Biggest safe saving · summarise" in html
+    assert "Opus 5.5 → Haiku 5.5" in html
+    assert "Biggest safe saving, quality held" in html
+    assert "$9.00 per 1,000 requests" in _visible(html)
+
+
+@pytest.mark.parametrize(
+    ("passes", "bar", "verdict"),
+    [(60, None, "Safe"), (55, None, "Not safe"), (55, 0.8, "Safe")],
+)
+def test_safe_means_the_low_end_reaches_the_bar(passes, bar, verdict):
+    result, outcomes = _feature(passes, 60)
+
+    html = sim_report.render_html(result, outcomes, min_pass_rate=bar)
+    markdown = sim_report.render_markdown(result, outcomes, min_pass_rate=bar)
+
+    assert f">{verdict}</span>" in html  # short badge text so it never wraps
+    assert f"| {verdict} |" in markdown
+
+
+def test_no_safe_switch_says_so():
+    result, outcomes = _feature(3, 10)
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert "None yet" in html
+    assert "Biggest safe saving:" not in html
+
+
+def test_likely_range_and_agreement_are_hidden_until_asked_for():
+    outcomes = [
+        make_outcome(f"t{i}", HAIKU, det=True, judge=True, projected="0.001") for i in range(4)
+    ]
+    result = summarize_simulation(outcomes, targets=[HAIKU], judge_model=SONNET)
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert 'id="show-stats"' in html
+    assert '<th class="stat">Likely range</th>' in html
+    assert '<th class="stat">Grader agreement</th>' in html
+    assert "<math>" in html  # agreement typeset with MathML, nothing loaded
+
+
+def test_errored_column_only_when_something_errored():
+    clean = summarize_simulation(_graded(HAIKU, 1, 2), targets=[HAIKU])
+    assert ">Errored<" not in sim_report.render_html(clean)
+    outcomes = [*_graded(HAIKU, 1, 2), make_outcome("e", HAIKU, status="errored")]
+    broken = summarize_simulation(outcomes, targets=[HAIKU])
+    assert ">Errored<" in sim_report.render_html(broken, outcomes)
+
+
+def test_identical_failures_collapse_into_one_row():
+    outcomes = [make_outcome(f"t{i}", HAIKU, judge=False, text="meh") for i in range(5)]
+    result = summarize_simulation(outcomes, targets=[HAIKU])
+
+    html, markdown = _render_both(result, outcomes)
+
+    assert html.count("Grader scored it 1/5: because") == 1
+    assert "t0, t1, t2, t3, t4" in html
+    assert "| Haiku 5.5 | summarise | 5 |" in markdown
 
 
 # --------------------------------------------------------------------------- inline SVG
 
 
 def _points(html: str) -> dict[str, tuple[float, float]]:
-    """`data-model` -> (cx, cy) for the plotted circles of the overall chart."""
-    (svg,) = re.findall(r'<svg class="overall".*?</svg>', html, re.DOTALL)
+    """`data-model` -> (cx, cy) for the plotted dots of every chart."""
     found = {}
-    for element in ElementTree.fromstring(svg).iter():
-        if element.tag.rsplit("}", 1)[-1] == "circle" and "data-model" in element.attrib:
-            found[element.attrib["data-model"]] = (
-                float(element.get("cx")),
-                float(element.get("cy")),
-            )
-    assert not re.search(r"\b(nan|inf)\b", svg, re.IGNORECASE)
+    for svg in re.findall(r'<svg viewBox="0 0 560 300".*?</svg>', html, re.DOTALL):
+        assert not re.search(r"\b(nan|inf)\b", svg, re.IGNORECASE)
+        for element in ElementTree.fromstring(svg).iter():
+            if element.tag.rsplit("}", 1)[-1] == "circle" and "data-model" in element.attrib:
+                found[element.attrib["data-model"]] = (
+                    float(element.get("cx")),
+                    float(element.get("cy")),
+                )
     return found
 
 
@@ -346,7 +438,7 @@ def test_svg_plots_each_model_without_dividing_by_zero(targets, costs):
     ]
     result = summarize_simulation(outcomes, targets=targets)
 
-    points = _points(render_simulation_html(result, outcomes))
+    points = _points(sim_report.render_html(result, outcomes))
 
     assert set(points) == set(targets)
     assert all(math.isfinite(v) and v >= 0 for xy in points.values() for v in xy)
@@ -359,7 +451,7 @@ def test_svg_places_costlier_models_further_right_and_better_models_higher():
     ]
     result = summarize_simulation(outcomes, targets=[HAIKU, OPUS])
 
-    points = _points(render_simulation_html(result, outcomes))
+    points = _points(sim_report.render_html(result, outcomes))
 
     assert points[HAIKU][0] < points[OPUS][0]
     assert points[HAIKU][1] > points[OPUS][1]  # SVG y grows downward
@@ -369,12 +461,153 @@ def test_svg_omits_models_without_evidence():
     outcomes = _graded(SONNET, 1, 1)
     result = summarize_simulation(outcomes, targets=[SONNET, HAIKU])
 
-    assert set(_points(render_simulation_html(result, outcomes))) == {SONNET}
+    assert set(_points(sim_report.render_html(result, outcomes))) == {SONNET}
 
 
 def test_chart_is_safe_when_no_model_has_evidence():
     result = summarize_simulation([], targets=[SONNET])
 
-    html = render_simulation_html(result)
+    html = sim_report.render_html(result)
 
-    assert "<circle" not in html
+    assert "data-model=" not in html  # no chart dots (the explainer's example has none)
+
+
+def test_charts_label_both_axes_with_arrows():
+    result, outcomes = _feature(10, 10)
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert "Higher-quality answers" in html
+    assert "More expensive (per 1,000 requests)" in html
+    assert html.count('marker-end="url(#arrow)"') == 2
+    assert "Now: Opus 5.5" in html  # the current model's cost line
+
+
+# --------------------------------------------------------------------------- writing
+
+
+def test_write_simulation_reports_writes_markdown_html_and_json(tmp_path):
+    outcomes = [make_outcome("t1", det=True)]
+    result = summarize_simulation(outcomes, targets=[SONNET], source="replay.jsonl")
+
+    written = sim_report.write_simulation_reports(result, outcomes, tmp_path)
+
+    assert written.md == tmp_path / "triage-simulate.md"
+    assert written.html == tmp_path / "triage-simulate.html"
+    assert written.json == tmp_path / "triage-simulate.json"
+    markdown, html = (path.read_text(encoding="utf-8") for path in (written.md, written.html))
+    assert markdown == sim_report.render_markdown(result, outcomes)
+    assert "<h1>Can a cheaper model do the job?</h1>" in html
+    assert load_simulation(written.json) == result
+
+
+def test_write_simulation_reports_can_skip_json(tmp_path):
+    outcomes = [make_outcome("t1", det=True)]
+    result = summarize_simulation(outcomes, targets=[SONNET])
+
+    *_, json_path = sim_report.write_simulation_reports(
+        result, outcomes, tmp_path, json_output=False
+    )
+
+    assert json_path is None
+    assert not (tmp_path / "triage-simulate.json").exists()
+
+
+# --------------------------------------------------------------------------- best value
+
+
+def test_biggest_unproven_saving_gets_its_own_tile():
+    outcomes = [
+        *_graded(HAIKU, 30, 60, projected="0.001"),  # cheapest, not safe
+        *_graded(SONNET, 60, 60, projected="0.004"),  # safe, saves less
+    ]
+    result = summarize_simulation(
+        outcomes,
+        targets=[HAIKU, SONNET],
+        logged_models={("summarise", "v1"): OPUS},
+        baseline_costs={("summarise", "v1"): Decimal("0.010")},
+    )
+
+    html, markdown = _render_both(result, outcomes)
+
+    assert "Biggest saving, quality not held" in html
+    assert "summarise · 30/60 passed" in html
+    assert "Your call" not in html
+    safe = "$6.00 per 1,000 requests: summarise: Opus 5.5 → Sonnet 5.5"
+    assert f"| Biggest safe saving, quality held | {safe} |" in markdown
+    assert "| Biggest saving, quality not held | $9.00 per 1,000 requests" in markdown
+
+
+def test_no_unproven_tile_when_the_biggest_saving_is_safe():
+    result, outcomes = _feature(60, 60)
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert "Biggest saving, quality not held</div>" not in html
+
+
+def test_rows_are_sorted_by_dollar_saving_and_carry_sort_keys():
+    outcomes = [
+        *_graded(HAIKU, 60, 60, projected="0.001"),
+        *_graded(SONNET, 60, 60, projected="0.004"),
+    ]
+    result = summarize_simulation(
+        outcomes,
+        targets=[SONNET, HAIKU],
+        logged_models={("summarise", "v1"): OPUS},
+        baseline_costs={("summarise", "v1"): Decimal("0.010")},
+    )
+
+    html = sim_report.render_html(result, outcomes)
+
+    table = html[html.index('id="results-table"') :]
+    assert table.index("Haiku 5.5") < table.index("Sonnet 5.5")  # $9.00 before $6.00
+    assert 'data-saving="9.000' in table and 'data-share="0.9"' in table
+    assert 'data-sort="share"' in html
+
+
+def test_how_to_read_is_hidden_help_under_each_section():
+    result, outcomes = _feature(60, 60)
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert 'class="help-toggle"' in html
+    assert html.count('<div class="help">') == 5  # summary, savings, results, insights, failures
+    assert html.count('<details class="part"') == 5
+    assert '<p class="intro">' in html
+
+
+def test_failures_show_the_request_and_both_answers():
+    from tests.simulate_fakes import make_task
+    from triage.simulate.models import ResponseContent
+
+    task = make_task("t0", baseline_response=ResponseContent(text="the right answer"))
+    outcomes = [make_outcome("t0", HAIKU, judge=False, text="a wrong answer")]
+    result = summarize_simulation(outcomes, targets=[HAIKU])
+
+    html = sim_report.render_html(result, outcomes, tasks=[task])
+
+    assert "the right answer" in html
+    assert "a wrong answer" in html
+    assert "Your original answer" in html
+
+
+def test_all_results_can_show_only_safe_switches():
+    result, outcomes = _feature(60, 60)
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert 'id="only-safe"' in html
+    assert '<tr class="v-row-holds"' in html
+    assert "#only-safe:checked) #results-table tbody tr:not(.v-row-holds)" in html
+
+
+def test_intro_is_plain_language():
+    outcomes = [make_outcome(f"t{i}", HAIKU, det=True, judge=True) for i in range(3)]
+    result = summarize_simulation(outcomes, targets=[HAIKU], judge_model=SONNET)
+
+    for report in _render_both(result, outcomes):
+        assert "compared with the one your current model gave" in report
+        assert "An independent AI judge reviews every answer blind" in report
+        assert "Sonnet 5.5" not in report.split("##")[0].split("<details")[0]  # no model named
+        assert "valid JSON" not in report.split("##")[0]

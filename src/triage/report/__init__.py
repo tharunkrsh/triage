@@ -1,1 +1,1 @@
-"""Audit report rendering (Jinja2 Markdown + HTML)."""
+"""Report rendering: Markdown, self-contained HTML (Jinja2) and versioned JSON."""

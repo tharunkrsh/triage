@@ -1,49 +1,103 @@
-# triage simulation report
+{% set h = v.headline %}
+{% macro passed(s) %}{% if s.n %}{{ s.passes | tokens }}/{{ s.n | tokens }}{% else %}–{% endif %}{% endmacro %}
+{% macro rate(s) %}{% if s.pass_rate.p_hat is not none %}{{ "%.0f%%" | format(s.pass_rate.p_hat * 100) }}{% else %}–{% endif %}{% endmacro %}
+{% macro saving(t) %}{% if t.saving_share is not none %}{{ "%.0f%%" | format(t.saving_share * 100) }}{% else %}–{% endif %}{% endmacro %}
+{% macro verdict(t) %}{{ {"holds": "Safe", "below": "Not safe", "unrated": "Not graded", "current": "Current"}[t] }}{% endmacro %}
+{% macro switch(p) %}{{ p.feature.feature | md }}: {{ p.feature.current | model_name }} → {{ p.tested.summary.model | model_name }}{% endmacro %}
+# Can a cheaper model do the job?
 
-{% if r.source %}Source: `{{ r.source | md }}` · {% endif %}Generated {{ generated }}
+{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (`{{ r.source | md }}`){% endif %}. Each answer was compared with the one your current model gave. {% if r.judge_model %}An independent AI judge reviews every answer blind, never knowing which model wrote it. {% endif %}"Passed" counts the answers judged as good as your original.
 
 ## Summary
 
-| Metric | Value |
+| | |
 |---|---:|
-| Simulation spend (Batch API, including judge) | {{ r.total_sim_cost | usd }} |
-| Judge model | {{ r.judge_model or "not used" }} |
-| Judge vs deterministic agreement | {{ r.agreement | ci }} |
+{% if h.biggest_safe %}
+| Biggest safe saving, quality held | {% if h.raw %}{{ h.biggest_safe.tested.traffic_saving | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.biggest_safe.tested.traffic_saving * h.monthly_factor) | usd }} a month){% endif %}{% else %}{{ h.biggest_safe.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_safe) }} |
+{% else %}
+| Biggest safe saving, quality held | None yet |
+{% endif %}
+{% if h.biggest_any %}
+| Biggest saving, quality not held | {% if h.raw %}{{ h.biggest_any.tested.traffic_saving | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.biggest_any.tested.traffic_saving * h.monthly_factor) | usd }} a month){% endif %}{% else %}{{ h.biggest_any.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_any) }} ({{ passed(h.biggest_any.tested.summary) }} passed) |
+{% endif %}
+{% if h.raw %}
+| With all safe downgrades | {{ h.total_safe | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.total_safe * h.monthly_factor) | usd }} a month){% endif %} |
+{% endif %}
+| Features with a safe switch | {{ h.safe_features }} of {{ h.features }} |
+| Typical safe saving | {% if h.typical_safe_share is not none %}{{ "%.0f%%" | format(h.typical_safe_share * 100) }}{% else %}–{% endif %} |
+| Requests tested | {{ h.requests | tokens }} |
 
-## Models overall
+## Savings by feature
 
-Pass rates show 95% Wilson intervals over graded tasks. Errored, expired and canceled replays are counted separately. Costs are projected at standard (non-batch) rates.
+Biggest dollar saving first.
 
-| Model | Pass rate | Passes | Errored | Cost per task | Cost per success | Pareto frontier |
-|---|---|---:|---:|---:|---:|---|
-{% for s in r.overall %}
-| {{ s.model | md }} | {{ s.pass_rate | ci }} | {{ s.passes | tokens }} | {{ s.errored | tokens }} | {{ s.projected_cost_per_task | usd_fine }} | {{ s.cost_per_success | usd_fine }} | {{ "yes" if s.on_frontier else "no" }} |
-{% endfor %}
+{% if v.rows %}
+| Feature | Now | Tested | Passed | Pass rate | Likely range | Cost per 1,000 | $ saved per 1,000 | % saved | Verdict |{% if v.any_errored %} Errored |{% endif %}
 
-## By feature and prompt version
+|---|---|---|---:|---:|---|---:|---:|---:|---|{% if v.any_errored %}---:|{% endif %}
 
-The frontier compares cost per task with the lower bound of the pass-rate interval; models with no passes are never on it. Logged model is what production used for that slice, or `mixed` if it used several.
+{% for row in v.rows %}
+{% set f, t = row.feature, row.tested %}
+| {{ f.feature | md }}{% if f.prompt_version %} ({{ f.prompt_version | md }}){% endif %} | {{ f.current | model_name }} | {{ t.summary.model | model_name }} | {{ passed(t.summary) }} | {{ rate(t.summary) }} | {% if t.summary.n %}{{ t.summary.pass_rate.low | pct }} to {{ t.summary.pass_rate.high | pct }}{% else %}–{% endif %} | {% if t.current_cost is not none and t.verdict != "current" %}{{ t.current_cost | usd }} → {% endif %}{{ t.cost | usd }} | {% if t.saving is not none %}{{ t.saving | usd }}{% else %}–{% endif %} | {{ saving(t) }} | {{ verdict(t.verdict) }} |{% if v.any_errored %} {{ t.summary.errored | tokens }} |{% endif %}
 
-{% if r.summaries %}
-| Feature / version | Model | Pass rate | Errored | Cost per task | Cost per success | Agreement | Frontier | Logged model |
-|---|---|---|---:|---:|---:|---|---|---|
-{% for s in r.summaries %}
-| {{ group_label(s.feature, s.prompt_version) | md }} | {{ s.model | md }} | {{ s.pass_rate | ci }} | {{ s.errored | tokens }} | {{ s.projected_cost_per_task | usd_fine }} | {{ s.cost_per_success | usd_fine }} | {{ s.agreement | ci }} | {{ "yes" if s.on_frontier else "no" }} | {{ (s.logged_model or "n/a") | md_text }} |
 {% endfor %}
 {% else %}
 No replay outcomes.
 {% endif %}
 
-## Failed replays
+## All features combined
 
-{% if failures %}
-Showing {{ failures | length }} of {{ failure_count | tokens }}.
+| Tested | Passed | Pass rate | Likely range | Cost per 1,000 |
+|---|---:|---:|---|---:|
+{% for t in v.overall %}
+| {{ t.summary.model | model_name }} | {{ passed(t.summary) }} | {{ rate(t.summary) }} | {% if t.summary.n %}{{ t.summary.pass_rate.low | pct }} to {{ t.summary.pass_rate.high | pct }}{% else %}–{% endif %} | {{ t.cost | usd }} |
+{% endfor %}
 
-| Task | Model | Reason | Response excerpt |
-|---|---|---|---|
-{% for f in failures %}
-| {{ f.outcome.task_id | md_text }} | {{ f.outcome.model | md }} | {{ f.reason | md_text }} | {{ f.excerpt | md_text }} |
+## Insights
+
+{% if r.insights %}
+| Feature | Avg prompt | Fixed instructions (≈) | Answer now | Answer on tested models | Refusals (now / tested) | max_tokens → suggested |
+|---|---:|---:|---:|---|---:|---:|
+{% for f in r.insights %}
+| {{ (f.feature or v.untagged) | md }}{% if f.prompt_version %} ({{ f.prompt_version | md }}){% endif %} | {{ f.avg_input_tokens | tokens if f.avg_input_tokens is not none else "–" }} | {{ f.system_prompt_tokens | tokens if f.system_prompt_tokens else "–" }} | {{ f.avg_output_tokens | tokens if f.avg_output_tokens is not none else "–" }} | {% for m in f.models %}{{ m.model | model_name }} {{ m.avg_output_tokens | tokens if m.avg_output_tokens is not none else "–" }}{% if not loop.last %}; {% endif %}{% endfor %} | {{ f.baseline_refusals }} / {{ f.models | sum(attribute="refusals") }} | {{ f.max_tokens | tokens if f.max_tokens else "–" }}{% if f.suggested_max_tokens %} → {{ f.suggested_max_tokens | tokens }}{% endif %} |
+{% endfor %}
+
+### Most expensive requests
+
+| Feature | Request | Prompt | Answer | Cost now |
+|---|---|---:|---:|---:|
+{% for f in r.insights %}
+{% for c in f.priciest %}
+| {{ (f.feature or v.untagged) | md }} | `{{ c.task_id | md }}` {{ c.request | md_text }} | {{ c.input_tokens | tokens }} | {{ c.output_tokens | tokens }} | {{ c.cost | usd }} |
+{% endfor %}
 {% endfor %}
 {% else %}
-No failed replays.
+No insights: the replay file has no logged usage.
 {% endif %}
+
+## Failures
+
+{% if v.failures %}
+| Tested | Feature | Requests | Why it failed | Example: request | Example: your original answer | Example: cheaper model's answer |
+|---|---|---:|---|---|---|---|
+{% for g in v.failures %}
+{% set ex = g.examples[0] if g.examples else none %}
+| {{ g.model | model_name }} | {{ g.feature | md }} | {{ g.task_ids | length }} | {{ g.reason | md_text }} | {{ (ex.request if ex else "") | truncate(160) | md_text }} | {{ (ex.original if ex else "") | truncate(160) | md_text }} | {{ (ex.answer if ex else "") | truncate(160) | md_text }} |
+{% endfor %}
+{% else %}
+No failed requests.
+{% endif %}
+
+## How to read this report
+
+- **Likely range:** a handful of answers can pass by luck, so the true pass rate is very likely (95%) inside this range. Testing more requests narrows it.
+- **Safe:** even the low end of the likely range is at least {{ v.bar | pct }}. Set your own bar with `--min-pass-rate`.
+- **Feature / version:** the tag in your logs for the part of your product that sent the request, and the prompt version it used.
+- **Costs:** per 1,000 requests at standard API prices, from the tokens each model used; your current model's cost comes from your logs. This test ran on the Batch API (half price) and cost {{ r.total_sim_cost | usd }}.
+- **Failure:** the answer was not as good as your original{% if r.judge_model %} (the grader marked it down){% endif %}, or it broke the format your app relies on.
+{% if r.judge_model %}
+- **Grader agreement:** the grader and triage's own format checks gave the same verdict {{ r.agreement | ci }}.
+{% endif %}
+- **Errors:** requests that errored, expired or were canceled have no answer to grade; they are counted separately, never as failures.
+
+{% if r.source %}Source: `{{ r.source | md }}` · {% endif %}Generated {{ generated }}

@@ -1,0 +1,24 @@
+"""Typer entrypoint.
+
+`ingest` previews a usage file, `audit` writes a bleed report and `simulate` replays logged
+requests against other models through the Batch API. One module per command.
+"""
+
+from triage.cli._app import app
+
+# Imported for their side effect: each registers its command on `app`. This order is the
+# order `triage --help` lists them in, so keep it out of the import sorter's reach.
+# isort: off
+from triage.cli import ingest  # noqa: F401
+from triage.cli import audit  # noqa: F401
+from triage.cli import simulate  # noqa: F401
+# isort: on
+
+__all__ = ["app", "run"]
+
+
+def run() -> None:
+    """Console-script entry point."""
+    # Click would otherwise expand globs and `~` itself on Windows, turning one quoted
+    # pattern into many arguments before the ingest path resolver could see it.
+    app(windows_expand_args=False)

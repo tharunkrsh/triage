@@ -11,7 +11,8 @@ from tests.conftest import AUDIT_FIXTURES
 from triage.audit import run_audit
 from triage.ingest import load
 from triage.models import UsageRecord
-from triage.report.builder import render_html, render_markdown
+from triage.report.audit import render_html, render_markdown, write_audit_reports
+from triage.report.json_out import load_audit
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "src" / "triage" / "report" / "templates"
 _VOID = {
@@ -127,7 +128,7 @@ def test_markdown_contents(bleed_result):
     assert "req_bloated" in md
     assert "$0.96" in md  # total estimated savings
     # Concentration + offenders.
-    assert "Top" in md and "offenders" in md.lower()
+    assert "## Top actions" in md
     assert "key_a" in md and "ws_2" in md and "summarise" in md
     assert assert_valid_markdown_tables(md) >= 2
 
@@ -184,3 +185,32 @@ def test_html_autoescapes_user_values(m3_table):
     assert "<script>alert(1)</script>" not in html
     assert "&lt;script&gt;" in html
     assert_valid_html(html)
+
+
+def test_write_audit_reports_writes_markdown_html_and_json(bleed_result, tmp_path):
+    written = write_audit_reports(bleed_result, "bleed.jsonl", tmp_path)
+
+    assert written == (
+        tmp_path / "triage-audit.md",
+        tmp_path / "triage-audit.html",
+        tmp_path / "triage-audit.json",
+    )
+    markdown = written.md.read_text(encoding="utf-8")
+    assert markdown.splitlines()[0] == render_markdown(bleed_result).splitlines()[0]
+    assert_self_contained(written.html.read_text(encoding="utf-8"))
+    assert load_audit(written.json) == bleed_result
+
+
+def test_write_audit_reports_can_skip_json(bleed_result, tmp_path):
+    written = write_audit_reports(bleed_result, "bleed.jsonl", tmp_path, json_output=False)
+
+    assert written.json is None
+    assert not (tmp_path / "triage-audit.json").exists()
+
+
+def test_html_sections_collapse_and_script_stays_inline(bleed_result):
+    html = render_html(bleed_result)
+    parts = html.count('<details class="part"')
+    assert parts >= 4  # the cheaper-model section only appears with candidates
+    assert html.count("<summary><h2>") == parts
+    assert "<script>" in html and not re.search(r"<script[^>]*\bsrc\s*=", html)

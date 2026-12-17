@@ -1,0 +1,93 @@
+"""The two Jinja environments (Markdown, autoescaped HTML) every report template renders in."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from pathlib import Path
+
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from markupsafe import Markup
+
+from triage.aliases import short_id
+from triage.models import CurrencyRates
+from triage.pricing import PricingTable, model_family
+from triage.report import audit_charts
+from triage.report.format import (
+    ci,
+    md_cell,
+    md_text,
+    model_name,
+    pct,
+    quality,
+    ratio,
+    short_list,
+    span,
+    tokens,
+    usd,
+    usd_fine,
+    when,
+    window_text,
+)
+
+TEMPLATES = Path(__file__).parent / "templates"
+MAX_DETAIL_ROWS = 100  # per-request rows listed under each grouped finding
+
+DETECTOR_LABELS = {
+    "uncached_repeat": "Prompt caching",
+    "haiku_cliff": "Price cliff",
+    "bloated_max_tokens": "max_tokens",
+    "model_switch": "Cheaper model · untested",
+}
+
+# Switch evidence from `audit --with-simulation`; replaces the "untested" wording.
+VERDICT_LABELS = {
+    "holds": "quality holds",
+    "below": "below threshold",
+    "unrated": "simulated, unrated",
+}
+
+
+def _money(tag: str):
+    """A dollar amount the page's $/£ switch can convert: the USD value rides along."""
+
+    def render(value: Decimal | float | int) -> Markup:
+        return Markup(f'<{tag} class="money" data-usd="{Decimal(str(value))}">{usd(value)}</{tag}>')
+
+    return render
+
+
+def currency() -> CurrencyRates | None:
+    """The display exchange rate from pricing.yaml, or None to hide the switch."""
+    try:
+        return PricingTable.load().config.currency
+    except (OSError, ValueError):
+        return None
+
+
+def environment(*, html: bool) -> Environment:
+    env = Environment(
+        loader=FileSystemLoader(TEMPLATES),
+        autoescape=html,
+        undefined=StrictUndefined,
+        trim_blocks=True,
+        lstrip_blocks=True,
+        keep_trailing_newline=True,
+    )
+    env.filters.update(usd=usd, tokens=tokens, pct=pct, ratio=ratio, md=md_cell)
+    env.filters.update(ci=ci, usd_fine=usd_fine, md_text=md_text, quality=quality)
+    env.filters.update(short=short_id, short_list=short_list, span=span, when=when)
+    env.filters.update(window=window_text, model_name=model_name)
+    env.filters.update(family=audit_charts.family_name, model_family=model_family)
+    env.globals["detector_label"] = DETECTOR_LABELS.get
+    env.globals["verdict_label"] = VERDICT_LABELS.get
+    env.globals["max_detail_rows"] = MAX_DETAIL_ROWS
+    env.globals["currency"] = currency
+    if html:  # HTML amounts carry their USD value; <tspan> inside SVG, where <span> breaks out
+        env.filters.update(usd=_money("span"), usd_svg=_money("tspan"))
+    else:
+        env.filters["usd_svg"] = usd
+    return env
+
+
+MD = environment(html=False)
+HTML = environment(html=True)

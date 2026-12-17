@@ -1,7 +1,7 @@
-"""`triage.simulate.cli_helpers`, plus the spend confirmation that sits between its tables.
+"""`triage.cli.tables` and `announce`, plus the spend confirmation between the tables.
 
-The prompt itself lives in `triage.cli`: it runs after `estimate_table` is printed and before
-anything is submitted, so it is exercised here through the `simulate` command.
+The prompt itself lives in `triage.cli.simulate`: it runs after `estimate_table` is printed
+and before anything is submitted, so it is exercised here through the `simulate` command.
 """
 
 from decimal import Decimal
@@ -20,9 +20,9 @@ from tests.simulate_fakes import (
     make_task,
 )
 from triage import cli
-from triage.pricing import PricingTable
-from triage.report.builder import ci, usd, usd_fine
-from triage.simulate import cli_helpers
+from triage.cli import simulate as simulate_cmd
+from triage.cli import tables
+from triage.report.format import ci, usd, usd_fine
 from triage.simulate.models import CostEstimate, CostLine, SimulationResult
 from triage.simulate.summarize import summarize_simulation
 
@@ -64,82 +64,11 @@ def _result(*outcomes, targets=(SONNET,)) -> SimulationResult:
     return summarize_simulation(list(outcomes), targets=list(targets), source=SOURCE.name)
 
 
-# --------------------------------------------------------------------------- select_tasks
-
-
-def test_select_tasks_rejects_an_empty_file():
-    with pytest.raises(ValueError, match="no replayable tasks in replay.jsonl"):
-        cli_helpers.select_tasks([], SOURCE, sample=None, seed=0)
-
-
-def test_select_tasks_rejects_duplicate_ids():
-    tasks = [make_task("same"), make_task("same")]
-
-    with pytest.raises(ValueError, match="duplicate task_id"):
-        cli_helpers.select_tasks(tasks, SOURCE, sample=None, seed=0)
-
-
-@pytest.mark.parametrize("sample", [None, 5, 50])
-def test_select_tasks_keeps_everything_unless_sample_is_smaller(sample):
-    tasks = _tasks(5)
-
-    assert cli_helpers.select_tasks(tasks, SOURCE, sample=sample, seed=0) == tasks
-
-
-def test_select_tasks_sample_is_seeded_and_keeps_file_order():
-    tasks = _tasks(20)
-
-    first = cli_helpers.select_tasks(tasks, SOURCE, sample=6, seed=7)
-    again = cli_helpers.select_tasks(tasks, SOURCE, sample=6, seed=7)
-
-    assert first == again
-    assert len(first) == 6
-    positions = [tasks.index(task) for task in first]
-    assert positions == sorted(set(positions))
-
-
-def test_select_tasks_seed_changes_the_subset():
-    tasks = _tasks(20)
-
-    subsets = {
-        tuple(t.task_id for t in cli_helpers.select_tasks(tasks, SOURCE, sample=6, seed=seed))
-        for seed in range(5)
-    }
-
-    assert len(subsets) > 1
-
-
-# --------------------------------------------------------------------------- baseline + announce
-
-
-def test_logged_models_names_one_model_per_slice_and_resolves_aliases():
-    tasks = [
-        make_task("a", baseline_model="opus-5-5"),
-        make_task("b", baseline_model="claude-opus-5-5"),
-        make_task("c", baseline_model="claude-haiku-5-5", prompt_version="v2"),
-        make_task("d", baseline_model="some-unpriced-model", feature=None),
-    ]
-
-    logged = cli_helpers.logged_models(tasks, PricingTable.load())
-
-    assert logged == {
-        ("summarise", "v1"): "claude-opus-5-5",
-        ("summarise", "v2"): "claude-haiku-5-5",
-        (None, "v1"): "some-unpriced-model",
-    }
-
-
-@pytest.mark.parametrize("other", ["claude-haiku-5-5", "some-unpriced-model"])
-def test_logged_models_reports_a_slice_with_several_models_as_mixed(other):
-    tasks = [make_task("a"), make_task("b", baseline_model=other)]
-
-    logged = cli_helpers.logged_models(tasks, PricingTable.load())
-
-    assert logged == {("summarise", "v1"): "mixed"}
+# --------------------------------------------------------------------------- announce
 
 
 def test_announce_prints_the_batch_id(capsys):
-    cli_helpers.announce("judge")("msgbatch_123")
+    simulate_cmd.announce("judge", "msgbatch_123")
 
     assert capsys.readouterr().out == "Submitted judge batch msgbatch_123; waiting for results.\n"
 
@@ -150,7 +79,7 @@ def test_announce_prints_the_batch_id(capsys):
 def test_estimate_table_lists_each_line_and_totals():
     cost = CostEstimate(lines=[_line(), _line(HAIKU, "judge")])
 
-    text = _render(cli_helpers.estimate_table(cost))
+    text = _render(tables.estimate_table(cost))
 
     for expected in (SONNET, HAIKU, "candidate", "judge", "1,200", "2,400", "Total"):
         assert expected in text
@@ -162,7 +91,7 @@ def test_estimate_table_lists_each_line_and_totals():
 def test_estimate_table_marks_approximated_token_counts():
     cost = CostEstimate(lines=[_line(estimated=True), _line(HAIKU)])
 
-    text = _render(cli_helpers.estimate_table(cost))
+    text = _render(tables.estimate_table(cost))
 
     assert f"{SONNET} *" in text
     assert f"{HAIKU} *" not in text
@@ -175,7 +104,7 @@ def test_simulation_table_shows_interval_errors_and_cost():
         make_outcome("t2", status="errored"),
     )
 
-    text = _render(cli_helpers.simulation_table(result))
+    text = _render(tables.simulation_table(result))
 
     (row,) = result.overall
     assert row.errored == 1
@@ -185,39 +114,12 @@ def test_simulation_table_shows_interval_errors_and_cost():
 
 
 def test_simulation_table_without_graded_tasks_says_not_applicable():
-    text = _render(cli_helpers.simulation_table(_result()))
+    text = _render(tables.simulation_table(_result()))
 
     assert "n/a (n=0)" in text
 
 
-# --------------------------------------------------------------------------- reports + gate
-
-
-def test_write_reports_writes_markdown_and_html(tmp_path):
-    outcomes = [make_outcome("t1", det=True)]
-
-    paths = cli_helpers.write_reports(_result(*outcomes), outcomes, tmp_path)
-
-    assert paths == tuple(tmp_path / name for name in REPORTS)
-    markdown, html = (path.read_text(encoding="utf-8") for path in paths)
-    assert markdown.startswith("# triage simulation report")
-    assert "<h1>triage simulation report</h1>" in html
-
-
-def test_below_pass_rate_compares_the_lower_bound_strictly():
-    result = _result(
-        make_outcome("t1", SONNET, det=True),
-        make_outcome("t1", HAIKU, det=False),
-        targets=(SONNET, HAIKU),
-    )
-    sonnet, haiku = result.overall
-
-    assert cli_helpers.below_pass_rate(result, haiku.pass_rate.low) == []
-    assert cli_helpers.below_pass_rate(result, sonnet.pass_rate.low) == [haiku]
-    assert cli_helpers.below_pass_rate(result, 1.0) == [sonnet, haiku]
-
-
-# --------------------------------------------------------------------------- confirmation prompt
+# --------------------------------------------------------------------------- spend confirmation
 
 
 @pytest.fixture
@@ -230,9 +132,9 @@ def workdir(monkeypatch, tmp_path):
 
 
 def _terminal(monkeypatch, *, interactive: bool) -> None:
-    # CliRunner swaps sys.stdin during invoke, so replace the `sys` that cli.py looks at.
+    # CliRunner swaps sys.stdin during invoke, so replace the `sys` the command looks at.
     stdin = SimpleNamespace(isatty=lambda: interactive)
-    monkeypatch.setattr(cli, "sys", SimpleNamespace(stdin=stdin))
+    monkeypatch.setattr(simulate_cmd, "sys", SimpleNamespace(stdin=stdin))
 
 
 def _simulate(*args, answer: str | None = None):

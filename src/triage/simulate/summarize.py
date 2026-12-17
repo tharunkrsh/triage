@@ -10,8 +10,7 @@ from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import Any
 
-import duckdb
-
+from triage.db import UsageDb, usd
 from triage.simulate.models import (
     CandidateOutcome,
     CandidateSummary,
@@ -19,8 +18,6 @@ from triage.simulate.models import (
     WilsonInterval,
 )
 from triage.simulate.stats import mark_frontier, wilson_interval
-
-_USD_QUANTUM = Decimal("1e-12")
 
 _CREATE = """
 CREATE TABLE outcomes (
@@ -50,10 +47,6 @@ _BY_MODEL = f"SELECT model, {_AGGREGATES} FROM outcomes GROUP BY model"
 _AGREEMENT = f"SELECT {_AGGREGATES} FROM outcomes"
 
 
-def _usd(value: Decimal) -> Decimal:
-    return value.quantize(_USD_QUANTUM)
-
-
 def _row(outcome: CandidateOutcome) -> tuple[Any, ...]:
     return (
         outcome.feature,
@@ -63,15 +56,9 @@ def _row(outcome: CandidateOutcome) -> tuple[Any, ...]:
         outcome.passed,
         outcome.det.passed if outcome.det is not None else None,
         outcome.judge.passed if outcome.judge is not None else None,
-        _usd(outcome.sim_cost),
-        _usd(outcome.projected_cost),
+        usd(outcome.sim_cost),
+        usd(outcome.projected_cost),
     )
-
-
-def _query(con: duckdb.DuckDBPyConnection, sql: str) -> list[dict[str, Any]]:
-    cursor = con.execute(sql)
-    names = [column[0] for column in cursor.description]
-    return [dict(zip(names, values, strict=True)) for values in cursor.fetchall()]
 
 
 def _agreement(row: dict[str, Any]) -> WilsonInterval | None:
@@ -79,7 +66,12 @@ def _agreement(row: dict[str, Any]) -> WilsonInterval | None:
     return wilson_interval(row["agreed"], both) if both else None
 
 
-def _summary(row: dict[str, Any], *, logged_model: str | None = None) -> CandidateSummary:
+def _summary(
+    row: dict[str, Any],
+    *,
+    logged_model: str | None = None,
+    baseline_cost: Decimal | None = None,
+) -> CandidateSummary:
     n, passes, successes = row["n"], row["passes"], row["successes"]
     return CandidateSummary(
         feature=row.get("feature"),
@@ -90,10 +82,11 @@ def _summary(row: dict[str, Any], *, logged_model: str | None = None) -> Candida
         errored=row["errored"],
         pass_rate=wilson_interval(passes, n),
         sim_cost=row["sim_cost"],
-        projected_cost_per_task=_usd(row["projected"] / successes) if successes else Decimal(0),
-        cost_per_success=_usd(row["graded_projected"] / passes) if passes else None,
+        projected_cost_per_task=usd(row["projected"] / successes) if successes else Decimal(0),
+        cost_per_success=usd(row["graded_projected"] / passes) if passes else None,
         agreement=_agreement(row),
         logged_model=logged_model,
+        baseline_cost_per_task=None if baseline_cost is None else usd(baseline_cost),
     )
 
 
@@ -116,24 +109,28 @@ def summarize_simulation(
     *,
     targets: Sequence[str],
     logged_models: Mapping[tuple[str | None, str | None], str] | None = None,
+    baseline_costs: Mapping[tuple[str | None, str | None], Decimal] | None = None,
+    baseline_overall: Decimal | None = None,
     judge_model: str | None = None,
     judge_cost: Decimal = Decimal(0),
     source: str | None = None,
 ) -> SimulationResult:
     """Pass rates count graded tasks only; every target gets an `overall` row, even if empty.
 
-    `logged_models` names the production model of each (feature, prompt_version) slice.
+    `logged_models` names the production model of each (feature, prompt_version) slice and
+    `baseline_costs` what its logged calls cost per task; `baseline_overall` is that cost
+    over every task, for the pooled per-model rows.
     """
-    with duckdb.connect(":memory:") as con:
-        con.execute(_CREATE)
+    with UsageDb() as db:
+        db.execute(_CREATE)
         if outcomes:
-            con.executemany(
+            db.executemany(
                 "INSERT INTO outcomes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [_row(o) for o in outcomes],
             )
-        groups = _query(con, _BY_GROUP)
-        models = {row["model"]: row for row in _query(con, _BY_MODEL)}
-        (totals,) = _query(con, _AGREEMENT)
+        groups = db.rows(_BY_GROUP)
+        models = {row["model"]: row for row in db.rows(_BY_MODEL)}
+        (totals,) = db.rows(_AGREEMENT)
 
     order = {model: index for index, model in enumerate(targets)}
     groups.sort(
@@ -144,12 +141,19 @@ def summarize_simulation(
             r["model"],
         )
     )
-    logged = logged_models or {}
+    logged, baselines = logged_models or {}, baseline_costs or {}
     summaries = [
-        _summary(row, logged_model=logged.get((row["feature"], row["prompt_version"])))
+        _summary(
+            row,
+            logged_model=logged.get(key := (row["feature"], row["prompt_version"])),
+            baseline_cost=baselines.get(key),
+        )
         for row in groups
     ]
-    overall = [_summary(models[m]) if m in models else _empty_summary(m) for m in targets]
+    overall = [
+        _summary(models[m], baseline_cost=baseline_overall) if m in models else _empty_summary(m)
+        for m in targets
+    ]
     spend = sum((row["sim_cost"] for row in models.values()), Decimal(0))
     return SimulationResult(
         source=source,

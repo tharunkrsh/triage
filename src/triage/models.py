@@ -60,6 +60,24 @@ class CacheMultipliers(_Strict):
     read: Multiplier
 
 
+class CurrencyRates(_Strict):
+    """Display conversion for the HTML reports' $/£ switch (`currency:` in pricing.yaml).
+
+    Costs are always computed in USD; this only changes what the reader sees.
+    """
+
+    gbp_per_usd: Multiplier
+    as_of: str
+
+    @model_validator(mode="before")
+    @classmethod
+    def _date_as_text(cls, data: Any) -> Any:
+        # YAML parses an unquoted 2026-11-16 as a date; keep it as an ISO string.
+        if isinstance(data, dict) and data.get("as_of") is not None:
+            data = {**data, "as_of": str(data["as_of"])}
+        return data
+
+
 class AuditThresholds(_Strict):
     """Bleed-detector thresholds (`audit:` in pricing.yaml)."""
 
@@ -68,6 +86,10 @@ class AuditThresholds(_Strict):
     cache_5m_ttl_seconds: Annotated[int, Field(gt=0)]
     bloated_max_tokens_ratio: Multiplier
     top_n: Annotated[int, Field(ge=1)]
+    # Suggested max_tokens = largest observed output * headroom; None: no suggestion.
+    max_tokens_headroom: Multiplier | None = None
+    # Model family ("opus", "sonnet", ...) -> cheaper model id to price the same tokens on.
+    downgrade_targets: dict[str, str] = Field(default_factory=dict)
 
 
 class PricingConfig(_Strict):
@@ -79,6 +101,7 @@ class PricingConfig(_Strict):
     inference_geo_multipliers: dict[str, Multiplier]
     service_tier_multipliers: dict[str, Factor] = Field(default_factory=dict)
     audit: AuditThresholds | None = None
+    currency: CurrencyRates | None = None
     models: dict[str, ModelPricing]
 
     @model_validator(mode="before")
@@ -88,6 +111,16 @@ class PricingConfig(_Strict):
         if isinstance(data, dict) and data.get("retrieved") is not None:
             data = {**data, "retrieved": str(data["retrieved"])}
         return data
+
+    @model_validator(mode="after")
+    def _downgrade_targets_known(self) -> PricingConfig:
+        targets = self.audit.downgrade_targets if self.audit else {}
+        for family, target in targets.items():
+            if target not in self.models:
+                raise ValueError(
+                    f"audit.downgrade_targets.{family}: {target!r} is not a model id in models"
+                )
+        return self
 
     @model_validator(mode="after")
     def _names_unique(self) -> PricingConfig:
@@ -143,15 +176,18 @@ class UsageRecord(_Strict):
     def _normalise_inputs(cls, data: Any) -> Any:
         if not isinstance(data, dict):
             return data
-        data = dict(data)
         # Console/API report "not_available" (or null) for models without geo routing.
-        if "inference_geo" in data and data["inference_geo"] in _NO_GEO:
+        fix_geo = "inference_geo" in data and data["inference_geo"] in _NO_GEO
+        speed = data.get("speed")
+        new_speed = speed.strip().lower() if isinstance(speed, str) and speed else "standard"
+        fix_speed = "speed" in data and new_speed != speed
+        if not (fix_geo or fix_speed or "cache_creation_input_tokens" in data):
+            return data  # nothing to rewrite: skip the per-row copy
+        data = dict(data)  # never mutate the caller's dict
+        if fix_geo:
             data["inference_geo"] = "global"
-        if "speed" in data:
-            speed = data["speed"]
-            data["speed"] = (
-                speed.strip().lower() if isinstance(speed, str) and speed else "standard"
-            )
+        if fix_speed:
+            data["speed"] = new_speed
         if "cache_creation_input_tokens" not in data:
             return data
         flat = data.pop("cache_creation_input_tokens")
@@ -183,6 +219,14 @@ class UsageRecord(_Strict):
         if self.request_count is None:
             return 0
         return self.prompt_tokens // self.request_count
+
+
+class Seen(_Strict):
+    """When a pattern occurred (UTC); all None when the rows carry no timestamps."""
+
+    first: datetime | None = None
+    last: datetime | None = None
+    peak_hour: int | None = None  # most common hour of day, 0-23
 
 
 class CostBreakdown(_Strict):

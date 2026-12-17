@@ -1,0 +1,21 @@
+# Readable names for examples/sample-usage.jsonl (synthetic data):
+#   uv run triage audit examples/sample-usage.jsonl --aliases examples/sample-names.yaml
+api_keys:
+  apikey_01DZAPTYzGnjPaKPpQGhdPD8: Dev tools
+  apikey_01atuKbzTvwX5s3HzN5nT7dg: Legal product
+  apikey_01t7PXEC2BQaWhxdwLPv9AQk: Data platform
+  apikey_01fM6mSrK7b9a3yYDEyUXqvq: Support
+  apikey_01sKmKEzqRafckBT8bFiN9DY: Batch jobs
+workspaces:
+  wrkspc_01DLKMejKXzbVw6wTMYw6cyp: Engineering
+  wrkspc_01c6rsgA7KZm69wLcTSzrNa4: Legal
+  wrkspc_01CGgSskbazwzNG57eLB5mCg: Data
+  wrkspc_01B9XpunfNxYKQJKcTxr7vjs: Customer support
+system_prompts:
+  "sha256:cf1c8807198c7d0945fce87f9d170efcaa245d0716aded744085ac7f88a5f43b": code-review prompt
+  "sha256:053c353d705cf686428fb46b692a7b7a172f367be62f9de6f22e6ffd2f8b4980": sql-agent prompt
+  "sha256:b66834d2764192a6e3aa48fdbacb91b83fa296dbb1f0af3c2d178ffeaebf2c5c": contract-review prompt
+  "sha256:5d32ecaf21e05bb37898e8a562a06b666d46a6b016bd447b934446304533d16d": support-triage prompt
+  "sha256:70d5911b001029cd9b1d9432877834a409d58757022c03696439cc6df49d4b12": doc-summarise prompt
+  "sha256:2fdd89691f79a4e60b4f915e4833e30da76f043adc197b3ecce159286e7c7bdd": ticket-tagging prompt
+  "sha256:aae532487f7d6730e71f115d794028d499a63b9227dc6f9590e8770b39011d5a": support-reply prompt

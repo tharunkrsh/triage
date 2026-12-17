@@ -12,6 +12,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue, field_validator
 
 from triage.models import UsageRecord
+from triage.simulate.insight_models import FeatureInsights
 
 
 def _reject_float(value: Any) -> Any:
@@ -189,6 +190,9 @@ class CandidateSummary(_Strict):
     agreement: WilsonInterval | None = None
     on_frontier: bool = False
     logged_model: str | None = None  # production model for the slice, or MIXED_MODELS
+    # What the logged production calls cost per task at standard rates (from baseline_usage);
+    # None when no task in the group logged its usage or the logged model is unpriced.
+    baseline_cost_per_task: USD | None = None
 
 
 # --------------------------------------------------------------------------- cost + result
@@ -225,3 +229,4 @@ class SimulationResult(_Strict):
     overall: list[CandidateSummary] = Field(default_factory=list)  # per model, groups pooled
     agreement: WilsonInterval | None = None
     total_sim_cost: USD = Decimal(0)
+    insights: list[FeatureInsights] = Field(default_factory=list)  # per feature, from run

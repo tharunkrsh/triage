@@ -1,22 +1,34 @@
-# triage audit report
+# Where does your Claude API spend go?
 
-{% if source %}Source: `{{ source | md }}` · {% endif %}Generated {{ generated }}
+{% if r.window %}
+Window: {{ r.window | window | md }}
+{% if r.excluded_untimed %}
+_{{ r.excluded_untimed | tokens }} row{{ "s" if r.excluded_untimed != 1 }} without a timestamp {{ "were" if r.excluded_untimed != 1 else "was" }} excluded._
+{% endif %}
 
+{% endif %}
 ## Summary
 
 | Metric | Value |
 |---|---:|
 | Total spend | {{ r.total_spend | usd }} |
 | Estimated savings | {{ r.total_estimated_savings | usd }} |
+{% if r.switch_candidates %}
+| Switch to cheaper models | up to {{ r.total_switch_savings | usd }} |
+{% endif %}
 | Usage rows | {{ r.rows | tokens }} |
 | Bleed findings | {{ r.finding_count | tokens }} |
 
-## Priority Tier
+## Top actions
 
-{% if r.priority.rows %}
-> **{{ r.priority.total_tokens | tokens }} tokens** ran on Priority Tier across {{ r.priority.rows | tokens }} rows ({{ r.priority.input_tokens | tokens }} input, {{ r.priority.output_tokens | tokens }} output, {{ r.priority.cache_tokens | tokens }} cache). They carry $0 marginal cost (covered by the capacity commitment) and are excluded from total spend.
+{% if r.top_actions %}
+| # | What to do | Model | Requests | Est. savings |
+|---:|---|---|---:|---:|
+{% for a in r.top_actions %}
+| {{ loop.index }} | **{{ a.subject | short | md }}**: {{ a.detail | md }}{% if a.evidence %} _({{ verdict_label(a.evidence.verdict) }}: {{ a.evidence | quality | md }})_{% elif a.untested %} _(untested)_{% endif %} | {{ a.model | md }} | {{ a.requests | tokens }} | {% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }} |
+{% endfor %}
 {% else %}
-No Priority Tier usage.
+No fixes with estimated savings.
 {% endif %}
 
 ## Bleed findings
@@ -27,64 +39,133 @@ No bleed findings.
 {% if r.uncached_repeats %}
 ### Uncached repeated prompts
 
-Identical system prompts sent without prompt caching. Savings assume a 5-minute cache write on the first request (and after each TTL lapse) and cache reads for the rest.
 
-| System prompt hash | Model | Requests | Cacheable tokens | Current | With caching | Est. savings |
-|---|---|---:|---:|---:|---:|---:|
+| System prompt | Used by | API keys | Model | Requests | When | Current | With caching | Est. savings |
+|---|---|---|---|---:|---|---:|---:|---:|
 {% for f in r.uncached_repeats %}
-| `{{ f.system_prompt_hash | md }}` | {{ f.model | md }} | {{ f.requests | tokens }} | {{ f.cacheable_tokens | tokens }} | {{ f.current_cost | usd }} | {{ f.cached_cost | usd }} | {{ f.estimated_savings | usd }} |
+| {{ f.label | short | md }} | {{ f.features | join(", ") | md }} | {{ f.api_keys | short_list | md }} | {{ f.model | md }} | {{ f.requests | tokens }} | {{ f.seen | span }} | {{ f.current_cost | usd }} | {{ f.cached_cost | usd }} | {{ f.estimated_savings | usd }} |
 {% endfor %}
 
 {% endif %}
-{% if r.haiku_cliff %}
-### 100k-token cliff
+{% if r.cliff_groups %}
+### Long-context price cliff
 
-Requests just over a long-context pricing threshold pay the higher tier on every token. Savings price the same tokens at base rates.
 
-| Request | Model | Prompt tokens | Over by | Rate jump | Actual | At base rates | Est. savings |
-|---|---|---:|---:|---:|---:|---:|---:|
-{% for f in r.haiku_cliff %}
-| `{{ f.request_id | md }}` | {{ f.model | md }} | {{ f.prompt_tokens | tokens }} | {{ f.excess_tokens | tokens }} | {{ f.rate_multiplier | float | ratio }} | {{ f.actual_cost | usd }} | {{ f.base_cost | usd }} | {{ f.estimated_savings | usd }} |
+| Feature | Model | API keys | Requests | Avg prompt | Threshold | When | Actual | Est. savings |
+|---|---|---|---:|---:|---:|---|---:|---:|
+{% for g in r.cliff_groups %}
+| {{ g.feature | md }} | {{ g.model | md }} | {{ g.api_keys | short_list | md }} | {{ g.requests | tokens }} | {{ g.avg_prompt_tokens | tokens }} | {{ g.threshold | tokens }} | {{ g.seen | span }} | {{ g.actual_cost | usd }} | {{ g.estimated_savings | usd }} |
 {% endfor %}
+
+<details>
+<summary>Show {{ r.haiku_cliff | length }} request{{ "s" if r.haiku_cliff | length != 1 }}</summary>
+
+| Time | Request | Feature | Model | Prompt tokens | Over by | Actual | Est. savings |
+|---|---|---|---|---:|---:|---:|---:|
+{% for f in r.haiku_cliff[:max_detail_rows] %}
+| {{ f.timestamp | when }} | `{{ f.request_id | md }}` | {{ f.feature | md }} | {{ f.model | md }} | {{ f.prompt_tokens | tokens }} | {{ f.excess_tokens | tokens }} | {{ f.actual_cost | usd }} | {{ f.estimated_savings | usd }} |
+{% endfor %}
+{% if r.haiku_cliff | length > max_detail_rows %}
+
+Showing the first {{ max_detail_rows }} of {{ r.haiku_cliff | length | tokens }}.
+{% endif %}
+
+</details>
 
 {% endif %}
-{% if r.bloated_max_tokens %}
-### Bloated max_tokens
+{% if r.max_tokens_groups %}
+### Oversized max_tokens
 
-`max_tokens` far above actual output reserves rate-limit capacity without being billed, so the USD saving is $0.00.
 
-| Request | Model | max_tokens | Output tokens | Ratio | Unused tokens | Est. savings |
-|---|---|---:|---:|---:|---:|---:|
-{% for f in r.bloated_max_tokens %}
-| `{{ f.request_id | md }}` | {{ f.model | md }} | {{ f.max_tokens | tokens }} | {{ f.output_tokens | tokens }} | {{ f.ratio | ratio }} | {{ f.unused_tokens | tokens }} | {{ f.estimated_savings | usd }} |
+| Feature | Model | max_tokens | Flagged | Largest output | Suggested | Unused tokens | When |
+|---|---|---:|---:|---:|---:|---:|---|
+{% for g in r.max_tokens_groups %}
+| {{ g.feature | md }} | {{ g.model | md }} | {{ g.max_tokens | tokens }} | {{ g.requests | tokens }} of {{ g.total_requests | tokens }} | {{ g.max_output_tokens | tokens }} | {{ g.suggested_max_tokens | tokens if g.suggested_max_tokens else "–" }} | {{ g.unused_tokens | tokens }} | {{ g.seen | span }} |
 {% endfor %}
+
+<details>
+<summary>Show {{ r.bloated_max_tokens | length }} request{{ "s" if r.bloated_max_tokens | length != 1 }}</summary>
+
+| Time | Request | Feature | Model | max_tokens | Output tokens | Ratio |
+|---|---|---|---|---:|---:|---:|
+{% for f in r.bloated_max_tokens[:max_detail_rows] %}
+| {{ f.timestamp | when }} | `{{ f.request_id | md }}` | {{ f.feature | md }} | {{ f.model | md }} | {{ f.max_tokens | tokens }} | {{ f.output_tokens | tokens }} | {{ f.ratio | ratio }} |
+{% endfor %}
+{% if r.bloated_max_tokens | length > max_detail_rows %}
+
+Showing the first {{ max_detail_rows }} of {{ r.bloated_max_tokens | length | tokens }}.
+{% endif %}
+
+</details>
 
 {% endif %}
-## Top {{ r.top_n }} offenders
+{% if r.switch_candidates %}
+{% if r.simulation_source %}
+## Cheaper model candidates
 
-{% if r.top_offenders %}
-| # | Detector | Offender | Model | Est. savings |
-|---:|---|---|---|---:|
-{% for o in r.top_offenders %}
-| {{ loop.index }} | {{ detector_label(o.detector) }} | `{{ o.label | md }}` | {{ o.model | md }} | {{ o.estimated_savings | usd }} |
-{% endfor %}
+Quality evidence: `{{ r.simulation_source | md }}`
+
+| Feature | Model | Try | Requests | Avg output | When | Current | On cheaper model | Up to | Quality |
+|---|---|---|---:|---:|---|---:|---:|---:|---|
 {% else %}
-No offenders with estimated savings.
-{% endif %}
+## Cheaper model candidates _(untested)_
 
+
+| Feature | Model | Try | Requests | Avg output | When | Current | On cheaper model | Up to |
+|---|---|---|---:|---:|---|---:|---:|---:|
+{% endif %}
+{% for s in r.switch_candidates %}
+| {{ s.feature | md }} | {{ s.model | md }} | {{ s.target | md }}{% if s.fast_dropped %} (without fast mode){% endif %} | {{ s.requests | tokens }} | {{ s.avg_output_tokens | tokens }} | {{ s.seen | span }} | {{ s.current_cost | usd }} | {{ s.target_cost | usd }} | {{ s.estimated_savings | usd }} ({{ s.saving_share | pct }} less) |{% if r.simulation_source %} {{ s.evidence | quality | md }}{% if s.evidence %} · {{ verdict_label(s.evidence.verdict) }}{% endif %} |{% endif %}
+
+{% endfor %}
+
+{% endif %}
 ## Spend concentration
 
-{% for title, rows in concentration %}
-### By {{ title | lower }}
+{% if pie %}
+```mermaid
+pie showData
+    title Spend by model family (USD)
+{% for s in pie.slices %}
+    "{{ s.name | replace('"', "'") }}" : {{ '%.2f' | format(s.spend | float) }}
+{% endfor %}
+```
+
+{% endif %}
+### By model
+
+{% if r.concentration.by_model %}
+| Model | Family | Spend | Share |
+|---|---|---:|---:|
+{% for row in r.concentration.by_model %}
+| {{ row.key | md }} | {{ row.key | model_family | family | md }} | {{ row.spend | usd }} | {{ row.share | pct }} |
+{% endfor %}
+{% else %}
+No spend recorded.
+{% endif %}
+
+{% for title, heading, rows in concentration %}
+### {{ heading }}
 
 {% if rows %}
 | {{ title }} | Spend | Share |
 |---|---:|---:|
 {% for row in rows %}
-| {{ row.key | md }} | {{ row.spend | usd }} | {{ row.share | pct }} |
+| {{ row.key | short | md }} | {{ row.spend | usd }} | {{ row.share | pct }} |
 {% endfor %}
 {% else %}
 No spend recorded.
 {% endif %}
 
 {% endfor %}
+{% if alias_tip %}
+Tip: give API keys and workspaces readable names with `--aliases names.yaml` or `--alias ID=NAME`.
+{% endif %}
+
+---
+
+{% if r.priority.rows %}
+{{ r.priority.total_tokens | tokens }} tokens ran on Priority Tier ({{ r.priority.rows | tokens }} row{{ "s" if r.priority.rows != 1 }}). Your capacity commitment already covers them, so they cost nothing extra and aren't counted in total spend.
+
+{% endif %}
+{% if source %}Source: `{{ source | md }}` · {% endif %}{{ generated }}

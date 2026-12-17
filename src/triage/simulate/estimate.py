@@ -1,9 +1,10 @@
 """Pre-flight Batch API spend estimate. Offline: no client, no key, no network.
 
-Every request is priced on its own (so tier cliffs apply per request) through
-`PricingTable.cost(is_batch=True)`. Prompt tokens come from the logged baseline usage and are
-all priced as uncached input; without usage they are approximated from character counts. The
-upper bound assumes each response runs to max_tokens; its input counts are still estimates.
+Every request is priced on its own (so tier cliffs apply per request) from cached Batch API
+rates, summed exactly as `PricingTable.cost(is_batch=True)` does. Prompt tokens come from the
+logged baseline usage and are all priced as uncached input; without usage they are
+approximated from character counts. The upper bound assumes each response runs to max_tokens;
+its input counts are still estimates.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any, Literal, NamedTuple
 
-from triage.models import UsageRecord
 from triage.pricing import PricingTable
 from triage.simulate.batch import DEFAULT_MAX_TOKENS, resolve_targets
 from triage.simulate.eval_judge import JUDGE_MAX_TOKENS, build_judge_request
@@ -72,10 +72,8 @@ def _line(
     model: str, role: Literal["candidate", "judge"], sizes: list[_Size], pricing: PricingTable
 ) -> CostLine:
     def price(tokens_in: int, tokens_out: int) -> Decimal:
-        record = UsageRecord(
-            model=model, input_tokens=tokens_in, output_tokens=tokens_out, is_batch=True
-        )
-        return pricing.cost(record).total
+        # Cached per-key Batch rates; equals pricing.cost(UsageRecord(..., is_batch=True)).
+        return pricing.rate_cache.batch_cost(model, tokens_in, tokens_out)
 
     return CostLine(
         model=model,

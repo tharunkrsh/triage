@@ -21,13 +21,27 @@ service_tier_multipliers:
 # Fast mode (`speed: fast`) multiplies a model's input/output rates by its fast_multiplier and
 # is never Batch-discounted. Models without fast_multiplier don't offer fast mode.
 
+# Display-only conversion for the HTML reports' $/£ switch; costs are always computed in USD.
+# Mid-market reference rate; update it when you regenerate client reports.
+currency:
+  gbp_per_usd: 0.7566
+  as_of: 2026-11-16
+
 # Bleed-detector thresholds for `triage audit`.
 audit:
   uncached_min_input_tokens: 1024   # minimum cacheable prompt length
   uncached_min_repeats: 2           # identical system prompts before caching is suggested
   cache_5m_ttl_seconds: 300         # 5-minute cache TTL (refreshed on each hit)
   bloated_max_tokens_ratio: 4       # flag max_tokens > ratio * output_tokens
-  top_n: 10                         # rows in the Top-N offenders table
+  top_n: 10                         # rows in the Top actions table
+  max_tokens_headroom: 2            # suggested max_tokens = largest observed output * headroom
+  # "Cheaper model candidates": price the same tokens on this model, per model family.
+  # An upper bound on savings; whether quality holds is what `triage simulate` tests.
+  downgrade_targets:
+    fable: claude-opus-5-5
+    mythos: claude-opus-5-5
+    opus: claude-sonnet-5-5
+    sonnet: claude-haiku-5-5
 
 models:
   # --- Fable / Mythos ---
