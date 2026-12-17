@@ -49,6 +49,13 @@ class SimulationView(_View):
     raw: bool = False  # real-dollar savings available (`--usage`)
     next: list[NextStep] = []  # plain-English steps for the top of the report
 
+    def step(self, kind: str, feature: str | None = None) -> NextStep | None:
+        """The first next step of `kind` (for `feature`, when given), for the summary tiles."""
+        for s in self.next:
+            if s.kind == kind and (feature is None or f" {feature} " in f" {s.title} "):
+                return s
+        return None
+
     @property
     def cards(self) -> list[FeatureView]:
         return self.features[:FEATURE_CARDS]
@@ -137,7 +144,7 @@ def build_view(
     requests = max((s.n + s.errored for s in result.overall), default=0)
     return SimulationView(
         bar=level,
-        headline=(top := headline(features, rows, requests, volume)),
+        headline=(top := headline(features, rows, requests, volume, level)),
         features=features,
         rows=rows,
         overall=[make_tested(row, None, level) for row in result.overall],

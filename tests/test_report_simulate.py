@@ -365,8 +365,9 @@ def test_no_safe_switch_says_so():
 
     html = sim_report.render_html(result, outcomes)
 
-    assert "None yet" in html
+    assert "Keep the current model" in html  # 3/10 isn't even borderline
     assert "Biggest safe saving:" not in html
+    assert "Typical saving if you switch" in html  # a number, labelled not proven safe
 
 
 def test_likely_range_and_agreement_are_hidden_until_asked_for():

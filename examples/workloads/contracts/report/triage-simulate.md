@@ -12,10 +12,10 @@
 
 | | |
 |---|---:|
-| Biggest safe saving, quality held | None yet |
+| Biggest safe model switch | Keep the current model |
 | Biggest saving, quality not held | $97.48 per 1,000 requests: contract-review: Opus 5.5 → Haiku 5.5 (10/50 passed) |
 | Features with a safe switch | 0 of 1 |
-| Typical safe saving | – |
+| Typical saving if you switch (not proven safe) | 97% |
 | Requests tested | 50 |
 
 ## Savings by feature
@@ -113,4 +113,4 @@ Biggest dollar saving first.
 - **Grader agreement:** the grader and triage's own format checks gave the same verdict 52.0% [42.3%–61.5%], n=100.
 - **Errors:** requests that errored, expired or were canceled have no answer to grade; they are counted separately, never as failures.
 
-Source: `replay.jsonl` · Generated 2026-12-17 14:15 UTC
+Source: `replay.jsonl` · Generated 2026-12-17 19:15 UTC

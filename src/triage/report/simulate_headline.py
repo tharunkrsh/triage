@@ -28,6 +28,11 @@ class Headline(_View):
     safe_features: int
     biggest_safe: Pick | None  # largest dollar saving that passed the bar
     biggest_any: Pick | None  # largest dollar saving overall, when it isn't proven safe
+    # Largest saving whose answers mostly held (pass rate at or above the bar) but whose
+    # likely range dips under it: shown when nothing is proven safe.
+    biggest_borderline: Pick | None = None
+    # Median of each feature's best saving among all tested switches, proven safe or not.
+    typical_any_share: float | None = None
     typical_safe_share: float | None  # median of each feature's best safe saving
     requests: int  # distinct replayed requests
     raw: bool = False  # True with --usage: picks and totals are real dollars
@@ -49,17 +54,36 @@ def _pick(rows: Sequence[ResultRow], raw: bool) -> Pick | None:
     return Pick(feature=best.feature, tested=best.tested)
 
 
+def _borderline(rows: Sequence[ResultRow], bar: float, raw: bool) -> Pick | None:
+    close = [
+        r
+        for r in rows
+        if r.tested.verdict == "below" and (r.tested.summary.pass_rate.p_hat or 0) >= bar
+    ]
+    return _pick(close, raw)
+
+
 def headline(
     features: Sequence[FeatureView],
     rows: Sequence[ResultRow],
     requests: int,
     volume: UsageVolume | None,
+    bar: float = 0.9,
 ) -> Headline:
     raw = volume is not None and any(r.tested.traffic_saving is not None for r in rows)
     safe_rows = [r for r in rows if r.tested.verdict == "holds"]
     biggest_safe, biggest_any = _pick(safe_rows, raw), _pick(rows, raw)
+    biggest_borderline = None if biggest_safe else _borderline(rows, bar, raw)
     if biggest_any is not None and biggest_any.tested.verdict == "holds":
         biggest_any = None  # the safe tile already shows it
+    if biggest_any is not None and biggest_borderline is not None:
+        if biggest_any.tested == biggest_borderline.tested:
+            biggest_any = None  # the borderline tile already shows it
+    any_shares = [
+        max(t.saving_share for t in f.tested if t.saving_share is not None)
+        for f in features
+        if any(t.saving_share is not None for t in f.tested)
+    ]
     best_safe_shares = [
         max(t.saving_share for t in f.tested if t.verdict == "holds" and t.saving_share is not None)
         for f in features
@@ -70,6 +94,8 @@ def headline(
         safe_features=len({(r.feature.feature, r.feature.prompt_version) for r in safe_rows}),
         biggest_safe=biggest_safe,
         biggest_any=biggest_any,
+        biggest_borderline=biggest_borderline,
+        typical_any_share=median(any_shares) if any_shares else None,
         typical_safe_share=median(best_safe_shares) if best_safe_shares else None,
         requests=requests,
         raw=raw,

@@ -28,8 +28,11 @@
 |---|---:|
 {% if h.biggest_safe %}
 | Biggest safe saving, quality held | {% if h.raw %}{{ h.biggest_safe.tested.traffic_saving | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.biggest_safe.tested.traffic_saving * h.monthly_factor) | usd }} a month){% endif %}{% else %}{{ h.biggest_safe.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_safe) }} |
+{% elif h.biggest_borderline %}
+{% set step = v.step("borderline", h.biggest_borderline.feature.feature) %}
+| Biggest borderline saving, your call | {% if step and step.monthly is not none %}{{ step.monthly | usd }} a month at {{ step.volume_note | md }}{% else %}{{ h.biggest_borderline.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_borderline) }} ({{ passed(h.biggest_borderline.tested.summary) }} passed) |
 {% else %}
-| Biggest safe saving, quality held | None yet |
+| Biggest safe model switch | Keep the current model |
 {% endif %}
 {% if h.biggest_any %}
 | Biggest saving, quality not held | {% if h.raw %}{{ h.biggest_any.tested.traffic_saving | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.biggest_any.tested.traffic_saving * h.monthly_factor) | usd }} a month){% endif %}{% else %}{{ h.biggest_any.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_any) }} ({{ passed(h.biggest_any.tested.summary) }} passed) |
@@ -38,7 +41,17 @@
 | With all safe downgrades | {{ h.total_safe | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.total_safe * h.monthly_factor) | usd }} a month){% endif %} |
 {% endif %}
 | Features with a safe switch | {{ h.safe_features }} of {{ h.features }} |
-| Typical safe saving | {% if h.typical_safe_share is not none %}{{ "%.0f%%" | format(h.typical_safe_share * 100) }}{% else %}–{% endif %} |
+{% set cache = v.step("cache") %}
+{% if cache and cache.monthly is not none %}
+| Prompt caching, quality unchanged | {{ cache.monthly | usd }} a month at {{ cache.volume_note | md }} |
+{% endif %}
+{% if h.typical_safe_share is not none %}
+| Typical safe saving | {{ "%.0f%%" | format(h.typical_safe_share * 100) }} |
+{% elif h.typical_any_share is not none %}
+| Typical saving if you switch (not proven safe) | {{ "%.0f%%" | format(h.typical_any_share * 100) }} |
+{% else %}
+| Typical saving | – |
+{% endif %}
 | Requests tested | {{ h.requests | tokens }} |
 
 ## Savings by feature

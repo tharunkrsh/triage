@@ -14,10 +14,9 @@
 
 | | |
 |---|---:|
-| Biggest safe saving, quality held | None yet |
-| Biggest saving, quality not held | $9.23 per 1,000 requests: invoice-extraction: Sonnet 5.5 → Haiku 5.5 (47/50 passed) |
+| Biggest borderline saving, your call | $73.83 a month at 8,000 requests a month (your --volume): invoice-extraction: Sonnet 5.5 → Haiku 5.5 (47/50 passed) |
 | Features with a safe switch | 0 of 1 |
-| Typical safe saving | – |
+| Typical saving if you switch (not proven safe) | 94% |
 | Requests tested | 50 |
 
 ## Savings by feature
@@ -68,4 +67,4 @@ Biggest dollar saving first.
 - **Grader agreement:** the grader and triage's own format checks gave the same verdict 94.0% [83.8%–97.9%], n=50.
 - **Errors:** requests that errored, expired or were canceled have no answer to grade; they are counted separately, never as failures.
 
-Source: `replay.jsonl` · Generated 2026-12-17 14:12 UTC
+Source: `replay.jsonl` · Generated 2026-12-17 19:15 UTC

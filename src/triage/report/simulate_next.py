@@ -38,6 +38,8 @@ class NextStep(_View):
     kind: StepKind
     title: str
     body: str
+    monthly: Decimal | None = None  # the step's saving a month, at the stated volume
+    volume_note: str | None = None  # "8,000 requests a month (your --volume)" etc.
     commands: list[str] = []
 
 
@@ -123,6 +125,8 @@ def _feature_step(
         )
         return NextStep(
             kind="switch",
+            monthly=_monthly(best.saving, requests),
+            volume_note=note,
             title=f"Switch {feature.feature}: {current} → {new}",
             body=(
                 f"{new} passed {_passed(best)} tests, and even the low end of its likely range "
@@ -143,6 +147,8 @@ def _feature_step(
         new = model_name(best.summary.model)
         return NextStep(
             kind="borderline",
+            monthly=_monthly(best.saving, requests),
+            volume_note=note,
             title=f"Borderline: {feature.feature} on {new}",
             body=(
                 f"{new} passed {_passed(best)} tests ({_pct(best.summary.pass_rate.p_hat or 0)}),"
@@ -207,6 +213,8 @@ def _cache_step(
         saving = tokens * rates.input * (1 - rates.cache_read_multiplier) * requests
         step = NextStep(
             kind="cache",
+            monthly=saving,
+            volume_note=note,
             title=f"Cache the repeated instructions in {feature}",
             body=(
                 f"Every {feature} request resends the same instructions (about {tokens:,} "
@@ -243,6 +251,8 @@ def _batch_step(
     saving = monthly * (1 - Decimal(str(pricing.config.batch_discount)))
     return NextStep(
         kind="batch",
+        monthly=saving,
+        volume_note=note,
         title=f"If {feature.feature} can wait, use the Batch API",
         body=(
             f"If nobody waits on {feature.feature}'s answers within seconds (back-office or "

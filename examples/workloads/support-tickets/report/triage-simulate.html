@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en" data-gbp-per-usd="0.7566">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>triage simulation report</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d1d9e0;
+  --panel: #f6f8fa; --accent: #0969da; --good: #1a7f37; --warn: #9a6700;
+  --series-0: #8c8c8c; --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
+  --series-8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+    --panel: #151b23; --accent: #4493f8; --good: #3fb950; --warn: #d29922;
+    --series-0: #6e6e6e; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
+    --series-8: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; padding: 0 16px 56px; background: var(--bg); color: var(--fg);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1080px; margin: 0 auto; }
+header.top {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 24px 0 16px; border-bottom: 1px solid var(--border);
+}
+header.top .logo { flex: none; width: 128px; height: auto; }
+.logo .lg-line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.logo .lg-bar1 { fill: var(--border); }
+.logo .lg-bar2 { fill: var(--accent); }
+.logo .lg-bar3 { fill: var(--fg); }
+svg.logo text.lg-text { fill: var(--fg); font-size: 38px; font-weight: 600; letter-spacing: -0.5px; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+nav.toc {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border);
+}
+nav.toc a {
+  color: var(--muted); text-decoration: none; font-size: 0.85rem; padding: 3px 10px;
+  border: 1px solid var(--border); border-radius: 999px;
+}
+nav.toc a:hover { color: var(--accent); border-color: var(--accent); }
+section.part { scroll-margin-top: 56px; }
+h1 { font-size: 1.9rem; font-weight: 700; line-height: 1.2; margin: 0; letter-spacing: -0.02em; }
+footer.foot { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; }
+footer.foot p { margin: 0 0 6px; }
+h2 { font-size: 1.2rem; margin: 36px 0 10px; letter-spacing: -0.01em; }
+h3 { font-size: 1rem; margin: 22px 0 6px; }
+.meta, .note, .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
+.sub { display: block; font-size: 0.8rem; margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.tile .label { color: var(--muted); font-size: 0.85rem; }
+.tile .value { font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.tile .value small { font-size: 0.55em; font-weight: 500; color: var(--muted); margin-right: 4px; }
+.tile.savings { border-left: 4px solid var(--good); }
+.tile.savings .value { color: var(--good); }
+.tile.switch { border-left: 4px solid var(--accent); }
+.tile.switch .value { color: var(--accent); }
+.callout { border-left: 4px solid var(--accent); background: var(--panel); padding: 10px 14px; border-radius: 4px; }
+.clean { color: var(--good); font-weight: 600; }
+.scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin: 6px 0 12px; }
+.scroll table { margin: 0; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 0.9rem; }
+th, td { border-bottom: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; font-size: 0.8rem; color: var(--muted); }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: var(--panel); }
+td.save { color: var(--good); font-weight: 600; }
+td.save.maybe { color: var(--accent); }
+.badge {
+  vertical-align: middle;
+  display: inline-block; margin-top: 3px; padding: 0 8px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 500; border: 1px solid currentColor;
+}
+.b-uncached_repeat { color: var(--accent); }
+.b-haiku_cliff { color: var(--warn); }
+.b-bloated_max_tokens { color: var(--muted); }
+.b-model_switch { color: var(--series-7); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.model { white-space: nowrap; }
+td.when { min-width: 150px; }
+code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.85em; word-break: break-all; }
+details { margin: 0 0 16px; }
+summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
+.charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 16px 24px; align-items: start; }
+@media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.card h3 { margin: 0 0 8px; font-size: 0.95rem; }
+svg { display: block; width: 100%; height: auto; }
+svg.pie { max-width: 220px; margin: 0 auto 8px; }
+svg text { fill: var(--fg); font-size: 12px; }
+svg text.tick { fill: var(--muted); font-size: 11px; }
+svg text.slice-label { font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid { stroke: var(--border); stroke-opacity: 0.7; }
+svg .axis { stroke: var(--muted); stroke-opacity: 0.6; }
+svg .hit { fill: transparent; }
+svg .hit:hover { fill: var(--border); fill-opacity: 0.35; }
+svg .mark:hover { opacity: 0.8; }
+.slice { stroke: var(--panel); stroke-width: 2; }
+.s0 { fill: var(--series-0); background: var(--series-0); }
+.s1 { fill: var(--series-1); background: var(--series-1); }
+.s2 { fill: var(--series-2); background: var(--series-2); }
+.s3 { fill: var(--series-3); background: var(--series-3); }
+.s4 { fill: var(--series-4); background: var(--series-4); }
+.s5 { fill: var(--series-5); background: var(--series-5); }
+.s6 { fill: var(--series-6); background: var(--series-6); }
+.s7 { fill: var(--series-7); background: var(--series-7); }
+.s8 { fill: var(--series-8); background: var(--series-8); }
+.legend { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend .chip { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.legend .val { color: var(--muted); font-variant-numeric: tabular-nums; }
+.legend.stacked { flex-direction: column; }
+details.part { scroll-margin-top: 56px; margin: 0; }
+details.part > summary { list-style: none; color: inherit; font-size: inherit; }
+details.part > summary::-webkit-details-marker { display: none; }
+details.part > summary h2 { display: inline-block; }
+details.part > summary h2::after { content: "▾"; color: var(--muted); font-size: 0.8em; margin-left: 8px; }
+details.part:not([open]) > summary h2::after { content: "▸"; }
+.intro { margin: 18px 0 0; }
+.intro code { word-break: normal; white-space: nowrap; }
+.help { display: none; border-left: 4px solid var(--accent); background: var(--panel); border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+body.show-help .help { display: block; }
+.help h3 { margin: 4px 0 6px; font-size: 0.95rem; }
+.help p { margin: 0 0 8px; }
+.help strong { color: var(--accent); }
+button.help-toggle { font: inherit; font-size: 0.85rem; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: transparent; cursor: pointer; }
+button.help-toggle[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.nav-right { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.currency { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.currency button { font: inherit; font-size: 0.85rem; padding: 3px 10px; border: none; background: transparent; color: var(--muted); cursor: pointer; }
+.currency button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.steps { display: grid; gap: 10px; margin: 8px 0 4px; }
+.step { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
+.step h3 { margin: 0 0 4px; font-size: 1rem; }
+.step p { margin: 0; }
+.step pre { margin: 8px 0 0; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+.step.switch { border-left-color: var(--good); }
+.step.borderline { border-left-color: var(--warn); }
+.step.keep { border-left-color: var(--series-8); }
+.step.cache, .step.batch { border-left-color: var(--accent); }
+.tile .value.muted { color: var(--muted); }
+.tile .value small.period { display: block; margin: 2px 0 0; font-size: 0.5em; }
+.tile .value.name { font-size: 1.25rem; line-height: 1.35; padding-top: 4px; }
+.tiles.hero { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin-bottom: 12px; }
+.tile.double { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.tile.double > div + div { border-left: 1px solid var(--border); padding-left: 16px; }
+.tile.risky { border-left: 4px solid var(--warn); }
+.tile.risky .value { color: var(--warn); }
+.tile.savings .value.name, .tile.risky .value.name { color: var(--fg); }
+.badge { white-space: nowrap; }
+.b-holds { color: var(--good); }
+.b-below { color: var(--warn); }
+.b-unrated, .b-current { color: var(--muted); }
+.card > svg { max-width: 600px; margin: 0 auto; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
+details.more > summary { margin: 14px 0 10px; }
+.card h3 .ver { color: var(--muted); font-weight: 500; }
+.swap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.card h3 + .swap { border-top: none; padding-top: 0; }
+.swap .from, .swap .arrow { color: var(--muted); }
+.swap .to { font-weight: 650; }
+.swap .badge { margin: 0 0 0 auto; }
+.nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.nums .label { color: var(--muted); font-size: 0.78rem; }
+.nums .value { font-size: 1.05rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.nums .value small { font-weight: 500; color: var(--muted); }
+.nums .value.save { color: var(--good); }
+.nums .value.warn { color: var(--warn); }
+.warn-text { color: var(--warn); }
+.save-text { color: var(--good); font-weight: 600; }
+.sub-inline { color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
+.controls button { font: inherit; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
+.controls button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.controls label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.stat { display: none; }
+body:has(#show-stats:checked) .stat { display: table-cell; }
+body:has(#only-safe:checked) #results-table tbody tr:not(.v-row-holds) { display: none; }
+td.to { font-weight: 600; white-space: nowrap; }
+td.from { color: var(--muted); white-space: nowrap; }
+math { font-size: 1.05em; }
+.fail { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin: 0 0 12px; }
+.fail-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.fail-head .count { color: var(--warn); font-weight: 650; }
+.fail-head .why { flex-basis: 100%; }
+.fail details { margin: 8px 0 0; }
+.example { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; margin: 10px 0; padding-top: 10px; border-top: 1px dashed var(--border); }
+.example .label { color: var(--muted); font-size: 0.78rem; margin-bottom: 2px; }
+.example pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 0.82rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--panel); border-radius: 6px; padding: 8px 10px; max-height: 220px; overflow: auto; }
+.example .bad pre { border-left: 3px solid var(--warn); }
+.help svg { max-width: 420px; margin: 8px 0; }
+svg .safe { fill: var(--good); fill-opacity: 0.09; }
+svg text.safe-text { fill: var(--good); font-size: 11px; }
+svg .axis { stroke: var(--muted); stroke-opacity: 0.9; stroke-width: 1.5; }
+svg .arrowhead { fill: var(--muted); }
+svg text.axis-title { fill: var(--muted); font-size: 12px; font-weight: 600; }
+svg .current { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg text.current-text { fill: var(--muted); font-size: 11px; }
+svg .whisker line { stroke-width: 1.5; }
+svg .whisker.low-n .stem { stroke-dasharray: 4 3; }
+svg text.label { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+svg circle.dot { stroke-width: 2; }
+svg .v-holds line { stroke: var(--good); }
+svg circle.v-holds { fill: var(--good); stroke: var(--good); }
+svg .v-below line { stroke: var(--warn); }
+svg circle.v-below { fill: var(--warn); stroke: var(--warn); }
+svg .v-unrated line { stroke: var(--muted); }
+svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
+@media (max-width: 520px) { .tile.double { grid-template-columns: 1fr; } .tile.double > div + div { border-left: none; padding-left: 0; border-top: 1px solid var(--border); padding-top: 10px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 z"/></marker></defs></svg>
+<main>
+<header class="top">
+<div>
+<h1>Can a cheaper model do the job?</h1>
+</div>
+<svg class="logo" viewBox="4 2 186 58" role="img" aria-label="triage">
+  <path class="lg-line" d="M8 6 H23 V22 H41 V38 H56"/>
+  <rect class="lg-bar1" x="8" y="13" width="12" height="43" rx="2"/>
+  <rect class="lg-bar2" x="26" y="29" width="12" height="27" rx="2"/>
+  <rect class="lg-bar3" x="44" y="45" width="12" height="11" rx="2"/>
+  <text class="lg-text" x="70" y="50" font-size="38" font-weight="600" letter-spacing="-0.5">triage</text>
+</svg>
+</header>
+<nav class="toc" aria-label="Sections">
+<a href="#next">What to do next</a><a href="#summary">Summary</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right"><span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span><button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
+</nav>
+<p class="intro">2 models answered 60 real requests from your logs (<code>tickets.jsonl</code>). Each answer was compared with the one your current model gave. An independent AI judge reviews every answer blind, never knowing which model wrote it. "Passed" counts the answers judged as good as your original.</p>
+
+<details class="part" id="next" open>
+<summary><h2>What to do next</h2></summary>
+<div class="steps">
+<div class="step keep"><h3>Keep ticket-routing on Opus 5.5</h3><p>The cheaper models didn&#39;t hold up: Haiku 5.5 passed 42 of 60, Sonnet 5.5 passed 36 of 60. Switching would save money but hurt the answers. Most failures were about quality: the grader found answers that missed things the original caught. Adding two or three worked examples to the prompt often closes that gap; test again after.</p></div>
+<div class="step cache"><h3>Cache the repeated instructions in ticket-routing</h3><p>Every ticket-routing request resends the same instructions (about 1,574 tokens) without prompt caching. Mark them cacheable and repeat reads cost a fraction of the normal input price: roughly $239.25 a month at 40,000 requests a month (your --volume), on top of any model switch. Add cache_control to the end of the system prompt:</p><pre><code>system=[{&#34;type&#34;: &#34;text&#34;, &#34;text&#34;: INSTRUCTIONS, &#34;cache_control&#34;: {&#34;type&#34;: &#34;ephemeral&#34;}}]</code></pre></div>
+<div class="step batch"><h3>If ticket-routing can wait, use the Batch API</h3><p>If nobody waits on ticket-routing&#39;s answers within seconds (back-office or overnight work, say), the Batch API answers within 24 hours, usually within an hour, at half price: about $330.77 a month at 40,000 requests a month (your --volume).</p></div>
+</div>
+</details>
+
+<details class="part" id="summary" open>
+<summary><h2>Summary</h2></summary>
+<div class="tiles hero">
+  <div class="tile"><div class="label">Biggest safe model switch</div><div class="value muted">Keep the current model</div></div>
+  <div class="tile risky double">
+    <div><div class="label">Biggest saving, quality not held</div><div class="value"><span class="money" data-usd="16.089716667000">$16.09</span> <small>per 1,000 requests</small></div></div>
+    <div><div class="label">ticket-routing · 42/60 passed</div><div class="value name">Opus 5.5 → Haiku 5.5</div></div>
+  </div>
+</div>
+<div class="tiles">
+  <div class="tile savings"><div class="label">Prompt caching, quality unchanged</div><div class="value"><span class="money" data-usd="239.248000000">$239.25</span> <small>a month at 40,000 requests a month (your --volume)</small></div></div>
+  <div class="tile savings"><div class="label">Features with a safe switch</div><div class="value">0 <small>of 1</small></div></div>
+  <div class="tile risky"><div class="label">Typical saving if you switch</div><div class="value">97% <small>not proven safe</small></div></div>
+  <div class="tile"><div class="label">Requests tested</div><div class="value">60</div></div>
+</div>
+<div class="help">
+<h3>Safe to switch</h3>
+<p>A handful of answers can pass by luck, so every pass rate has a <strong>likely range</strong>: the true rate is very likely (95%) inside it. A switch is <strong>safe</strong> when even the low end of that range is at least 90.0%. Testing more requests narrows the range. Set your own bar with <code>--min-pass-rate</code>.</p>
+<svg viewBox="0 0 420 110" role="img" aria-label="Example: 23 of 30 passed, likely range 59% to 88%">
+  <rect class="safe" x="362" y="30" width="38" height="28"/>
+  <line class="grid" x1="20" y1="44" x2="400" y2="44"/>
+  <g class="whisker v-below"><line x1="244" y1="44" x2="355" y2="44"/><line x1="244" y1="37" x2="244" y2="51"/><line x1="355" y1="37" x2="355" y2="51"/></g>
+  <circle class="dot v-below" cx="312" cy="44" r="6"/>
+  <text class="tick" x="312" y="20" text-anchor="middle">passed 23/30 (77%)</text>
+  <text class="tick" x="20" y="74">0%</text>
+  <text class="tick" x="244" y="74" text-anchor="middle">59%</text>
+  <text class="tick" x="312" y="74" text-anchor="middle">77%</text>
+  <text class="tick" x="355" y="74" text-anchor="middle">88%</text>
+  <text class="tick" x="400" y="74" text-anchor="end">100%</text>
+  <text class="tick" x="244" y="100">likely range</text>
+  <text class="safe-text" x="400" y="100" text-anchor="end">safe: 90%+</text>
+</svg>
+<p>Example: 23 of 30 passed (77%). The true rate is likely between 59% and 88%, so it is <strong>not safe</strong> yet at a 90% bar. The <strong>biggest saving, quality not held</strong> tile shows where the most money is if you accept that risk, or want to test it on more requests.</p>
+</div>
+</details>
+
+<details class="part" id="savings" open>
+<summary><h2>Savings by feature</h2></summary>
+<div class="features">
+<section class="card">
+<h3>ticket-routing <span class="ver">· v3</span></h3>
+<div class="swap"><span class="from">Opus 5.5</span><span class="arrow">→</span><span class="to">Haiku 5.5</span><span class="badge b-below">Not safe</span></div>
+<div class="nums">
+<div><div class="label">Cost per 1,000 requests</div><div class="value"><span class="money" data-usd="16.538666667000">$16.54</span> → <span class="money" data-usd="0.448950000000">$0.45</span></div></div>
+<div><div class="label">Saving</div><div class="value save">97%</div></div>
+<div><div class="label">Passed</div><div class="value warn">42/60 <small>(70%)</small></div></div>
+</div>
+<div class="swap"><span class="from">Opus 5.5</span><span class="arrow">→</span><span class="to">Sonnet 5.5</span><span class="badge b-below">Not safe</span></div>
+<div class="nums">
+<div><div class="label">Cost per 1,000 requests</div><div class="value"><span class="money" data-usd="16.538666667000">$16.54</span> → <span class="money" data-usd="7.252333333000">$7.25</span></div></div>
+<div><div class="label">Saving</div><div class="value save">56%</div></div>
+<div><div class="label">Passed</div><div class="value warn">36/60 <small>(60%)</small></div></div>
+</div>
+<svg viewBox="0 0 560 300" role="img" aria-label="Pass rate against cost per 1,000 requests">
+  <rect class="safe" x="56" y="28" width="480" height="21.6"/>
+  <text class="safe-text" x="536" y="18" text-anchor="end">Safe zone: 90%+</text>
+  <line class="grid" x1="56" y1="244.0" x2="536" y2="244.0"/>
+  <text class="tick" x="48" y="248.0" text-anchor="end">0%</text>
+  <line class="grid" x1="56" y1="190.0" x2="536" y2="190.0"/>
+  <text class="tick" x="48" y="194.0" text-anchor="end">25%</text>
+  <line class="grid" x1="56" y1="136.0" x2="536" y2="136.0"/>
+  <text class="tick" x="48" y="140.0" text-anchor="end">50%</text>
+  <line class="grid" x1="56" y1="82.0" x2="536" y2="82.0"/>
+  <text class="tick" x="48" y="86.0" text-anchor="end">75%</text>
+  <line class="grid" x1="56" y1="28.0" x2="536" y2="28.0"/>
+  <text class="tick" x="48" y="32.0" text-anchor="end">100%</text>
+  <line class="axis" x1="56" y1="244" x2="56" y2="12" marker-end="url(#arrow)"/>
+  <line class="axis" x1="56" y1="244" x2="552" y2="244" marker-end="url(#arrow)"/>
+  <text class="axis-title" x="66" y="18">Higher-quality answers</text>
+  <text class="axis-title" x="550" y="282" text-anchor="end">More expensive (per 1,000 requests)</text>
+  <text class="tick" x="70.0" y="261" text-anchor="middle"><tspan class="money" data-usd="0.0" data-fmt="tick">$0</tspan></text>
+  <text class="tick" x="296.0" y="261" text-anchor="middle"><tspan class="money" data-usd="10.0" data-fmt="tick">$10</tspan></text>
+  <text class="tick" x="522.0" y="261" text-anchor="middle"><tspan class="money" data-usd="20.0" data-fmt="tick">$20</tspan></text>
+  <line class="current" x1="443.77" y1="28" x2="443.77" y2="244"/>
+  <text class="current-text" x="437.77" y="236" text-anchor="end">Now: Opus 5.5</text>
+  <g class="whisker v-below">
+    <line class="stem" x1="80.15" y1="70.98" x2="80.15" y2="119.82"/>
+    <line x1="75.15" y1="70.98" x2="85.15" y2="70.98"/>
+    <line x1="75.15" y1="119.82" x2="85.15" y2="119.82"/>
+  </g>
+  <g class="whisker v-below">
+    <line class="stem" x1="233.9" y1="89.71" x2="233.9" y2="141.69"/>
+    <line x1="228.9" y1="89.71" x2="238.9" y2="89.71"/>
+    <line x1="228.9" y1="141.69" x2="238.9" y2="141.69"/>
+  </g>
+  <circle class="dot v-below" data-model="claude-haiku-5-5" cx="80.15" cy="92.8" r="6"><title>Haiku 5.5</title></circle>
+  <text class="label" x="90.15" y="96.8" text-anchor="start">Haiku 5.5</text>
+  <circle class="dot v-below" data-model="claude-sonnet-5-5" cx="233.9" cy="114.4" r="6"><title>Sonnet 5.5</title></circle>
+  <text class="label" x="243.9" y="118.4" text-anchor="start">Sonnet 5.5</text>
+</svg>
+</section>
+</div>
+<div class="help">
+<h3>Reading the charts</h3>
+<p>Each dot is a cheaper model you could switch to. <strong>Up</strong> means more of its answers passed; <strong>right</strong> means it costs more. The bar through the dot is its <strong>likely range</strong>, and the shaded band is the <strong>safe zone</strong>. The dashed line is what your <strong>current model</strong> costs. Green is safe to switch; amber needs more evidence or a better prompt.</p>
+<h3>Features and versions</h3>
+<p>A <strong>feature</strong> is the tag in your logs for the part of your product that sent the request, such as a ticket classifier or a code-review bot. The <strong>version</strong> (v3, v5) is the prompt version you logged, so a new prompt is judged on its own. Features are sorted by saving; past the first six, the rest fold away.</p>
+<h3>Costs</h3>
+<p>Costs are <strong>per 1,000 requests</strong> at standard API prices, from the tokens each model actually used. Your current model's cost comes from the token counts in your logs. Running this test used the Messages API in realtime (standard price) and cost <span class="money" data-usd="2.655449000000">$2.66</span>.</p>
+</div>
+</details>
+
+<details class="part" id="results" open>
+<summary><h2>All results</h2></summary>
+<div class="controls">
+<span>Sort by</span><button type="button" data-sort="saving" data-table="#results-table" aria-pressed="true">$ saved</button><button type="button" data-sort="share" data-table="#results-table" aria-pressed="false">% saved</button>
+<label><input type="checkbox" id="only-safe"> Only safe switches</label>
+<label><input type="checkbox" id="show-stats"> Show likely ranges and grader agreement</label>
+</div>
+<div class="scroll"><table id="results-table">
+<thead><tr><th>Feature</th><th>Now</th><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th><th class="stat">Grader agreement</th><th class="num">Cost per 1,000</th><th class="num">$ saved per 1,000</th><th class="num">% saved</th><th>Verdict</th></tr></thead>
+<tbody>
+<tr class="v-row-below" data-saving="16.089716667000" data-share="0.9728545227351488"><td>ticket-routing <span class="sub">v3</span></td><td class="from">Opus 5.5</td><td class="to">Haiku 5.5</td><td class="num">42/60</td><td class="num">70%</td><td class="stat">57.5% to 80.1%</td><td class="stat"><math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>70.0%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>57.5%</mn><mo>,</mo><mn>80.1%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>60</mn></math></td><td class="num"><span class="money" data-usd="0.448950000000">$0.45</span></td><td class="num save"><span class="money" data-usd="16.089716667000">$16.09</span></td><td class="num save">97%</td><td><span class="badge b-below">Not safe</span></td></tr>
+<tr class="v-row-below" data-saving="9.286333334000" data-share="0.5614922605901022"><td>ticket-routing <span class="sub">v3</span></td><td class="from">Opus 5.5</td><td class="to">Sonnet 5.5</td><td class="num">36/60</td><td class="num">60%</td><td class="stat">47.4% to 71.4%</td><td class="stat"><math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>60.0%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>47.4%</mn><mo>,</mo><mn>71.4%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>60</mn></math></td><td class="num"><span class="money" data-usd="7.252333333000">$7.25</span></td><td class="num save"><span class="money" data-usd="9.286333334000">$9.29</span></td><td class="num save">56%</td><td><span class="badge b-below">Not safe</span></td></tr>
+</tbody>
+</table></div>
+<h3>All features combined</h3>
+<div class="scroll"><table>
+<thead><tr><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th><th class="num">Cost per 1,000</th></tr></thead>
+<tbody>
+<tr><td class="to">Haiku 5.5</td><td class="num">42/60</td><td class="num">70%</td><td class="stat">57.5% to 80.1%</td><td class="num"><span class="money" data-usd="0.448950000000">$0.45</span></td></tr>
+<tr><td class="to">Sonnet 5.5</td><td class="num">36/60</td><td class="num">60%</td><td class="stat">47.4% to 71.4%</td><td class="num"><span class="money" data-usd="7.252333333000">$7.25</span></td></tr>
+</tbody>
+</table></div>
+<div class="help">
+<h3>Likely range</h3>
+<p>With a limited number of requests, the pass rate you measured could be off by luck. The <strong>likely range</strong> is where the true rate very likely (95%) sits. Tick <strong>Show likely ranges</strong> to see it.</p>
+<h3>Grader agreement</h3>
+<p>How often the grader and triage's own format checks gave the <strong>same verdict</strong> on the same answer: <math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>65.0%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>56.1%</mn><mo>,</mo><mn>72.9%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>120</mn></math>. High agreement means the grader's scores can be trusted.</p>
+</div>
+</details>
+
+<details class="part" id="insights" open>
+<summary><h2>Insights</h2></summary>
+<h3>Prompt and answer size</h3>
+<div class="scroll"><table>
+<thead><tr><th>Feature</th><th class="num">Avg prompt</th><th class="num">Fixed instructions</th><th class="num">Answer now</th><th>Answer on tested models</th><th class="num">Refusals</th><th class="num">max_tokens</th></tr></thead>
+<tbody>
+<tr><td>ticket-routing <span class="sub">v3</span></td><td class="num">2,877</td><td class="num">≈1,574 <span class="sub">55% of prompt</span></td><td class="num">252</td><td><div><strong>Haiku 5.5</strong> 323 <span class="warn-text">(+28%)</span></div><div><strong>Sonnet 5.5</strong> 150 <span class="sub-inline">(-40%)</span></div></td><td class="num">0</td><td class="num">1,024</td></tr>
+</tbody>
+</table></div>
+<h3>Most expensive requests</h3>
+<details class="more">
+<summary>ticket-routing · v3: top 5, up to <span class="money" data-usd="0.026464000000">$0.03</span> each</summary>
+<div class="scroll"><table>
+<thead><tr><th>Request</th><th class="num">Prompt</th><th class="num">Answer</th><th class="num">Cost now</th></tr></thead>
+<tbody>
+<tr><td><code>ticket-019</code><span class="sub">Subject: Legal hold / retention on Enterprise Our counsel has asked us to put a legal hold on all documents belonging to three former employees, so nothing can …</span></td><td class="num">2,906</td><td class="num">742</td><td class="num"><span class="money" data-usd="0.026464000000">$0.03</span></td></tr>
+<tr><td><code>ticket-015</code><span class="sub">Subject: WebDAV mount fails with &#39;bad credentials&#39; Trying to mount our Acme storage as a network drive via WebDAV from a Linux server for a nightly script. I ge…</span></td><td class="num">2,897</td><td class="num">496</td><td class="num"><span class="money" data-usd="0.021508000000">$0.02</span></td></tr>
+<tr><td><code>ticket-029</code><span class="sub">Subject: Subject access request Hello, I would like a copy of all the personal data Acme Cloud holds about me, as per my right of access. This includes account …</span></td><td class="num">2,867</td><td class="num">481</td><td class="num"><span class="money" data-usd="0.021088000000">$0.02</span></td></tr>
+<tr><td><code>ticket-033</code><span class="sub">Subject: Update company name and contact on account Hi, we&#39;ve rebranded. Could you update the company name on our account and change the main contact from Tom t…</span></td><td class="num">2,857</td><td class="num">478</td><td class="num"><span class="money" data-usd="0.020988000000">$0.02</span></td></tr>
+<tr><td><code>ticket-036</code><span class="sub">Subject: SCIM provisioning with Azure AD not creating users I set up SCIM provisioning from Azure AD (Enterprise plan) but nothing is created in Acme. The Azure…</span></td><td class="num">2,907</td><td class="num">423</td><td class="num"><span class="money" data-usd="0.020088000000">$0.02</span></td></tr>
+</tbody>
+</table></div>
+</details>
+<div class="help">
+<h3>Reading the insights</h3>
+<p><strong>Avg prompt</strong> is what each request sent, in tokens, and <strong>Fixed instructions</strong> is how much of that is the same instruction text (the system prompt) sent with every request of that feature (estimated). A large share is a candidate for prompt caching or trimming. <strong>Answer now</strong> is your current model's average answer length; a tested model that writes much more (amber) gives back some of its saving. <strong>Refusals</strong> are answers a model declined to give. <strong>max_tokens</strong> shows the limit you set and, in green, a safer, tighter limit: twice the longest answer seen. <strong>Most expensive requests</strong> lists each feature's priciest calls, the first place to look for oversized prompts.</p>
+</div>
+</details>
+
+<details class="part" id="failures" open>
+<summary><h2>Failures</h2></summary>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, priority, sentiment, tags and needs_human match the baseline. However, the candidate labels the type Incident rather than Problem, which is a questionable fit since this is a newly configured setup with an underlying pattern. Its summary is also 26 words, breaking the under-25-word rule.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-011</code></div><pre>Subject: SAML login loop for some users (Enterprise)
+
+We configured SAML SSO with our identity provider last week. About a third of users get redirected back to the Acme login page in an endless loop after authenticating. The rest are fine. We compared accounts and can&#39;t see any difference, other than the failing users were invited before SSO was enabled. Could the old local passwords be interfering? Happy to jump on a call. Our rollout deadline is next Monday.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;critical&#34;,&#34;type&#34;:&#34;Problem&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;SSO&#34;,&#34;Login&#34;,&#34;Account&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Enterprise customer&#39;s users invited before SAML SSO was enabled are stuck in a login redirect loop; rollout deadline is next Monday.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;IT Support&#34;, &#34;priority&#34;: &#34;critical&#34;, &#34;type&#34;: &#34;Incident&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;SSO&#34;, &#34;Login&#34;, &#34;Account&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Enterprise customer&#39;s SAML SSO sends about a third of users into a login redirect loop, possibly caused by pre-SSO local passwords; rollout is due next Monday.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, priority, type, sentiment and summary match the baseline. However, the candidate sets needs_human to true even though none of the defined triggers apply (no legal action, data-protection request, suspected breach, cancellation or repeat contact), so it diverges on a substantive routing field.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-013</code></div><pre>Subject: 2FA codes not accepted
+
+My authenticator codes are being rejected when I log in. The phone time is set to automatic. It worked until yesterday. I have no backup codes saved, unfortunately. Can you help me get back in? I&#39;m an admin on our account so the team is waiting on me for some changes.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Login&#34;,&#34;Security&#34;,&#34;Account&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Account admin is locked out because authenticator 2FA codes are rejected since yesterday; no backup codes, needs access restored.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Technical Support&#34;, &#34;priority&#34;: &#34;medium&#34;, &#34;type&#34;: &#34;Incident&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Login&#34;, &#34;Security&#34;], &#34;needs_human&#34;: true, &#34;summary&#34;: &#34;Admin&#39;s authenticator 2FA codes are rejected since yesterday, with no backup codes, so they need help regaining account access.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, type, sentiment, needs_human and summary match the baseline, but the candidate sets priority to high instead of medium. A how-to/config request (low) raised one level for the audit deadline gives medium, and the two-week deadline doesn&#39;t meet the 48-hour criterion, so this is a substantive routing difference.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-024</code></div><pre>Subject: Please enable audit log export for our workspace
+
+Our auditors need a CSV export of file access and sharing events for the last 12 months. I see the activity feed in the admin console but no export button. Could you enable it for our workspace or tell me which setting I&#39;m missing? Audit starts in two weeks.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Compliance&#34;,&#34;Security&#34;,&#34;Web App&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Admin needs a 12-month CSV export of file access and sharing audit logs, or the missing setting, before an audit in two weeks.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;IT Support&#34;, &#34;priority&#34;: &#34;high&#34;, &#34;type&#34;: &#34;Request&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Compliance&#34;, &#34;Security&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Admin needs audit log CSV export of file access and sharing events for 12 months before an audit in two weeks.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline on queue, type, sentiment, tags, needs_human and summary content. However, it sets priority to medium instead of low, and a service complaint with no one blocked fits low better, so a key routing decision differs.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-028</code></div><pre>Subject: Complaint about support agent
+
+I want to make a complaint. When I called yesterday the agent was dismissive and told me that it was my fault that I&#39;d lost a file, without even looking at my account. I&#39;ve been a customer for six years. I expect a better standard. Please pass this to a manager.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Customer Service&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;frustrated&#34;,&#34;tags&#34;:[&#34;Feedback&#34;,&#34;Account&#34;,&#34;Data Loss&#34;],&#34;needs_human&#34;:true,&#34;summary&#34;:&#34;Long-time customer complains a phone agent dismissively blamed them for a lost file and asks for manager escalation.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Customer Service&#34;, &#34;priority&#34;: &#34;medium&#34;, &#34;type&#34;: &#34;Request&#34;, &#34;sentiment&#34;: &#34;frustrated&#34;, &#34;tags&#34;: [&#34;Feedback&#34;, &#34;Data Loss&#34;, &#34;Account&#34;], &#34;needs_human&#34;: true, &#34;summary&#34;: &#34;Six-year customer complains that a support agent dismissed them over a lost file without reviewing the account, and requests a manager.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The queue, tags, sentiment and needs_human match the baseline, but the candidate raises priority to medium and sets type to Change. This ticket is a how-to ownership-transfer question with no one blocked and no planned time, so the baseline&#39;s low/Request better fits the rules.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-030</code></div><pre>Subject: Change account owner
+
+Our IT manager, who is the primary owner on our account, left the company and we no longer have access to her mailbox. I am the new operations director. How do we change the account owner to me? I can provide a letter on company letterhead or whatever verification you need.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Customer Service&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Account&#34;,&#34;Permissions&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Former account owner has left the company; new operations director requests ownership transfer and offers verification documents.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Customer Service&#34;, &#34;priority&#34;: &#34;medium&#34;, &#34;type&#34;: &#34;Change&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Account&#34;, &#34;Permissions&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Former primary owner left and is inaccessible; new operations director wants to transfer account ownership and will supply verification.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, needs_human and the summary&#39;s substance match, but the candidate differs on two core routing fields. It sets priority to medium instead of low, which is harder to justify because nothing is blocked, and type to Request instead of Change, even though the customer asks for a plan change at a planned time.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-032</code></div><pre>Subject: Cancel our subscription
+
+Please cancel our subscription at the end of the current term. We&#39;ve decided to consolidate tools. Can you confirm the date it ends and how we can download all our data before then? I&#39;d rather not do this through the cancel button, I didn&#39;t see a confirmation when I tried and I&#39;m not sure it went through.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Billing and Payments&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Change&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Plan Change&#34;,&#34;Account&#34;,&#34;Download&#34;],&#34;needs_human&#34;:true,&#34;summary&#34;:&#34;Customer wants to cancel at the end of the current term, confirm the end date and learn how to export all data.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Billing and Payments&#34;, &#34;priority&#34;: &#34;medium&#34;, &#34;type&#34;: &#34;Request&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Plan Change&#34;, &#34;Account&#34;], &#34;needs_human&#34;: true, &#34;summary&#34;: &#34;Customer wants subscription cancelled at term end, needs the end date, a data download method, and confirmation that their earlier cancel attempt registered.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, priority, sentiment and needs_human match the baseline, but the type is &#34;Change&#34; where &#34;Request&#34; fits better, since the type rules list account changes under Request and no planned time is given. It also adds an incorrect &#34;Plan Change&#34; tag, and its summary includes personal names that the baseline avoided.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-033</code></div><pre>Subject: Update company name and contact on account
+
+Hi, we&#39;ve rebranded. Could you update the company name on our account and change the main contact from Tom to me (Elena)? The new name appears on the attached registration certificate. Tom will keep admin access for now. Cheers</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Customer Service&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Account&#34;,&#34;Permissions&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer rebranded and asks to update the account&#39;s company name and change the main contact; the current admin keeps access.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Customer Service&#34;, &#34;priority&#34;: &#34;low&#34;, &#34;type&#34;: &#34;Change&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Account&#34;, &#34;Plan Change&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Customer requests updating the company name after rebranding and changing the main account contact from Tom to Elena.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The queue, priority, sentiment, needs_human and summary all match the baseline. However, the candidate labels the ticket an Incident, which the rules define as something that worked before and stopped. This is a first-time setup question and is better typed as a Request, so a routing field diverges from the baseline.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-036</code></div><pre>Subject: SCIM provisioning with Azure AD not creating users
+
+I set up SCIM provisioning from Azure AD (Enterprise plan) but nothing is created in Acme. The Azure log says 401 Unauthorized on the test connection. I generated the token in the admin console as described in the docs and pasted it in the secret token field. Did I miss a scope or is the tenant URL different for EU workspaces?</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;high&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;SSO&#34;,&#34;Error Code&#34;,&#34;Onboarding&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Enterprise admin&#39;s Azure AD SCIM provisioning test fails with 401 Unauthorized; asks about token scope or a different EU tenant URL.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;IT Support&#34;, &#34;priority&#34;: &#34;high&#34;, &#34;type&#34;: &#34;Incident&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;SSO&#34;, &#34;Error Code&#34;, &#34;Integration&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Enterprise customer&#39;s Azure AD SCIM provisioning fails with 401 Unauthorized on test connection and asks about token scope or EU tenant URL.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate sends this how-to question to Technical Support at medium priority, but nothing is broken, so the baseline&#39;s Product Support at low priority is correct. Its summary is also about 30 words, over the 25-word limit.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-038</code></div><pre>Subject: Reinstall client on new laptop keeps old device
+
+I got a new laptop and installed the client. The old laptop still appears in my devices list and when I log in it asks if I want to merge or start fresh. I&#39;m worried it will sync the old (wiped) folder state and delete things. What should I choose? Can you also remotely unlink the old device?</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Product Support&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Desktop App&#34;,&#34;Sync&#34;,&#34;Account&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer on a new laptop asks whether to choose merge or start fresh without losing files, and wants the old device unlinked.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Technical Support&#34;, &#34;priority&#34;: &#34;medium&#34;, &#34;type&#34;: &#34;Request&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Sync&#34;, &#34;Desktop App&#34;, &#34;Account&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;User set up the client on a new laptop, fears the old wiped device will sync and delete files, and asks which login option to choose and for remote unlinking.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline on queue, type, sentiment, tags, needs_human and summary substance, but it assigns medium priority instead of low. Nothing is broken and no deadline is stated, so this is a routine request that the rubric rates low, and the mismatch is a substantive routing difference.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-041</code></div><pre>Subject: Need VAT number added to invoices
+
+Hello, our invoices from the last 3 months don&#39;t show our VAT number and our accountant says we can&#39;t reclaim VAT without it. Please reissue invoices from January to March with VAT ID on them. I&#39;ve entered the number in billing settings today. Thanks. Accounts payable, Northway Studio</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Billing and Payments&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Tax&#34;,&#34;Invoice&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer added VAT number to billing settings and requests reissued January–March invoices showing their VAT ID.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Billing and Payments&#34;, &#34;priority&#34;: &#34;medium&#34;, &#34;type&#34;: &#34;Request&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Tax&#34;, &#34;Invoice&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Customer asks for January to March invoices to be reissued showing their VAT ID, which they have now added to billing settings.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The queue, tags, sentiment and needs_human match the baseline, but the candidate sets priority to medium where it should be low: nobody is blocked and no deadline is stated. It also types the ticket as Change rather than Request, a debatable reading that further departs from the baseline.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-045</code></div><pre>Subject: PO number on invoice
+
+Our purchasing department requires a PO number on every invoice, otherwise it is rejected. The PO for this year is 77-2210-B. Can you add it to the existing invoices and put it on all future ones? Also can we pay by bank transfer instead of card? Thanks.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Billing and Payments&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Invoice&#34;,&#34;Payment&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer wants PO 77-2210-B added to existing and future invoices and asks about switching from card to bank transfer.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Billing and Payments&#34;, &#34;priority&#34;: &#34;medium&#34;, &#34;type&#34;: &#34;Change&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Invoice&#34;, &#34;Payment&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Customer asks to add their purchasing PO number to existing and future invoices and to switch payment from card to bank transfer.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline on queue, sentiment, tags, needs_human and summary, but sets priority to high instead of medium. The box is still running degraded (a workaround) and no several-person outage or deadline is mentioned, so high over-prioritises; its type of Incident instead of Request is defensible.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-048</code></div><pre>Subject: Drive failure - warranty replacement
+
+One of the disks in our Cloud Box is showing a red light and the console reports drive 2 failed (SMART error). The unit is 14 months old, so within warranty I believe. The box is still running degraded. Please send an RMA and a replacement drive as soon as possible, I don&#39;t want a second failure while we wait.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Returns and Exchanges&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Hardware&#34;,&#34;Return&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer&#39;s 14-month-old Cloud Box has a failed drive 2 and is running degraded; they request an urgent warranty RMA and replacement drive.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Returns and Exchanges&#34;, &#34;priority&#34;: &#34;high&#34;, &#34;type&#34;: &#34;Incident&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Hardware&#34;, &#34;Return&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Customer&#39;s Cloud Box has a failed drive 2 (SMART error), is running degraded, and requests a warranty RMA and replacement drive urgently.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, priority, type, tags and needs_human match the baseline, but the summary breaks the spec: it is two sentences and about 27 words, over the 25-word limit. Sentiment is also marked frustrated, whereas the civil, factual tone fits neutral, as the baseline has it.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-050</code></div><pre>Subject: Slow performance for EU users all morning
+
+Everyone in our Frankfurt office has had very slow downloads since about 8am. File lists take 30+ seconds to load and uploads time out. Our colleagues in the US have no issues. Our connection is fine, other cloud tools work normally. Is something going on with the EU region?</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Service Outages and Maintenance&#34;,&#34;priority&#34;:&#34;high&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Performance&#34;,&#34;Outage&#34;,&#34;Download&#34;,&#34;Upload&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Frankfurt office has had very slow downloads, slow file lists and upload timeouts since 8am; customer asks whether the EU region is degraded.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Service Outages and Maintenance&#34;, &#34;priority&#34;: &#34;high&#34;, &#34;type&#34;: &#34;Incident&#34;, &#34;sentiment&#34;: &#34;frustrated&#34;, &#34;tags&#34;: [&#34;Performance&#34;, &#34;Upload&#34;, &#34;Download&#34;, &#34;Outage&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Frankfurt office staff see slow downloads, 30+ second file list loads and upload timeouts since 8am; US users are unaffected. Asks if the EU region is degraded.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate uses the tag &#34;Access&#34;, which is not on the allowed list, and &#34;Feature Request&#34; is a poor fit, so it breaks an explicit constraint. Its priority of medium also departs from the baseline&#39;s low without justification, since nothing is broken and the request is a question.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-051</code></div><pre>Subject: Maintenance window clashes with our month-end
+
+I saw the notice about scheduled maintenance on Saturday night. We close our books that weekend and the finance team will need file access. Is it possible to move the window, or at least tell us how long the read-only period will last? A rough time estimate would help us plan.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Service Outages and Maintenance&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Maintenance&#34;,&#34;Outage&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer asks whether Saturday&#39;s maintenance can be moved or how long read-only access will last, as it clashes with month-end close.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Service Outages and Maintenance&#34;, &#34;priority&#34;: &#34;medium&#34;, &#34;type&#34;: &#34;Request&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Maintenance&#34;, &#34;Access&#34;, &#34;Feature Request&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Customer asks whether Saturday&#39;s scheduled maintenance window can move and how long read-only access will last for month-end close.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, type, tags and summary match the baseline, but the candidate sets priority to high instead of medium even though retries work as a workaround, which changes the SLA. It also labels a civil, factual tone as frustrated rather than neutral.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-052</code></div><pre>Subject: Intermittent failures after yesterday&#39;s maintenance
+
+Since the maintenance yesterday evening, some of our uploads fail randomly with a 502 error and then succeed on the retry. It happens perhaps 1 in 5 times. The maintenance email said no customer impact expected. Is this a known issue? Our automated backups to Acme are impacted and generating alert emails every hour.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Service Outages and Maintenance&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Upload&#34;,&#34;Error Code&#34;,&#34;Maintenance&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Since yesterday&#39;s maintenance, about one in five uploads fail with a 502 error, disrupting automated backups; customer asks if this is known.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Service Outages and Maintenance&#34;, &#34;priority&#34;: &#34;high&#34;, &#34;type&#34;: &#34;Incident&#34;, &#34;sentiment&#34;: &#34;frustrated&#34;, &#34;tags&#34;: [&#34;Upload&#34;, &#34;Maintenance&#34;, &#34;Error Code&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Since yesterday&#39;s maintenance, uploads intermittently fail with 502 errors, breaking automated backups that alert hourly; customer asks if it is known.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The queue, type, sentiment and summary match, but the candidate gives only one tag, breaking the two-to-five tag rule, and picks the poorly fitting &#39;Account&#39;. It also sets priority to very_low, which is reserved for messages needing no action, although this request needs a verification letter (low).</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-056</code></div><pre>Subject: Employment verification request
+
+Hello HR, I worked at Acme Cloud in the support team from 2021 to 2023. My new employer asks for written verification of my dates of employment and job title. Could you send a letter or tell me who to contact? My employee ID was 30417. Thank you.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Human Resources&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Recruiting&#34;,&#34;Documentation&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;A former support team employee (2021–2023) requests a written verification letter of employment dates and job title for a new employer.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Human Resources&#34;, &#34;priority&#34;: &#34;very_low&#34;, &#34;type&#34;: &#34;Request&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Account&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Former employee requests written verification of their 2021 to 2023 employment dates and job title.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, priority, type, sentiment, needs_human and summary all match the baseline. However, the candidate gives only one tag, breaking the required minimum of two to five. That tag, &#39;Account&#39;, also doesn&#39;t fit a press inquiry about security, whereas the baseline used Security and Compliance.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-058</code></div><pre>Subject: Press inquiry
+
+Hi, I&#39;m a freelance journalist writing a piece on small business cloud storage. Who is the right person to talk to about customer numbers and your security approach? I&#39;m on deadline for next Tuesday.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;General Inquiry&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Security&#34;,&#34;Compliance&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Freelance journalist wants a press contact on customer numbers and security approach for an article due next Tuesday.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;General Inquiry&#34;, &#34;priority&#34;: &#34;low&#34;, &#34;type&#34;: &#34;Request&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Account&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Freelance journalist on a deadline asks who to contact about customer numbers and security approach for a press piece.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate routes the ticket to Sales and Pre-Sales, but the system prompt explicitly sends partnership requests to General Inquiry, which is where the baseline routes it. The other fields broadly match, but the wrong queue makes it unsuitable as a replacement.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-059</code></div><pre>Subject: Partner / reseller program
+
+We are an IT managed services provider with about 40 SMB clients. Do you have a reseller or partner program with margins and a partner portal? If so, please send me details or point me to the right team.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;General Inquiry&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Pricing&#34;,&#34;Onboarding&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Managed services provider with about 40 SMB clients asks about a reseller or partner program, margins and partner portal.&#34;}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Sales and Pre-Sales&#34;, &#34;priority&#34;: &#34;low&#34;, &#34;type&#34;: &#34;Request&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Pricing&#34;, &#34;Account&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;IT managed services provider asks about reseller or partner program details, margins and partner portal for about 40 clients.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, type, sentiment, tags, needs_human and the summary all match the baseline. The candidate sets priority to medium instead of high, even though the ticket was sent Wednesday (two days since Monday) and the Friday deadline is about 48 hours away. That meets the &#39;deadline within 48 hours&#39; rule for high, so the candidate gives a different SLA-relevant routing decision.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-001</code></div><pre>Subject: Sync stuck on &#39;Processing changes&#39; for two days
+
+Hi, the Acme desktop client on my MacBook has been stuck on Processing changes since Monday. Nothing uploads and nothing downloads. I already quit and reopened it and restarted the laptop. Version is 4.8.2, macOS Sonoma. I have a client deck due Friday and the latest version is only on my machine, so I&#39;m a bit worried. Thanks, Priya</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;high&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Sync&#34;,&#34;Desktop App&#34;,&#34;Upload&#34;,&#34;Download&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Mac desktop client 4.8.2 stuck on &#39;Processing changes&#39; for two days; files unsynced before a Friday client deadline.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Sync&#34;,&#34;Desktop App&#34;,&#34;Upload&#34;,&#34;Download&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Desktop client on macOS has been stuck on &#39;Processing changes&#39; for two days, blocking sync; restart attempts failed and a Friday deadline looms.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate matches the baseline on queue and needs_human, but it differs on priority (medium vs high), type (Problem vs Incident) and sentiment (frustrated vs neutral). Four nights without backups is arguably a &#39;data at risk&#39; situation that warrants high, and a single ongoing failure fits Incident better. Its &#39;Sync&#39; tag is also questionable, so the routing decision is materially different.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-006</code></div><pre>Subject: Cloud Box backup job failing BKP-212
+
+Our Acme Cloud Box has failed its nightly backup job for 4 nights now with error BKP-212 (destination unreachable). The unit is online, I can ping it and open the local UI. Network hasn&#39;t changed as far as I know. The last good backup was the 3rd. Please advise what BKP-212 means and how to fix it, we really can&#39;t go without backups for much longer.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;high&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Error Code&#34;,&#34;Hardware&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Cloud Box nightly backups have failed for four nights with BKP-212 (destination unreachable) despite the unit being online; customer needs a fix.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Problem&#34;,&#34;sentiment&#34;:&#34;frustrated&#34;,&#34;tags&#34;:[&#34;Hardware&#34;,&#34;Error Code&#34;,&#34;Sync&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer&#39;s Acme Cloud Box nightly backup has failed four nights with error BKP-212 (destination unreachable) despite being online; needs diagnosis and fix.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate matches the queue, type, tags and summary, but it sets priority to high instead of critical, even though the policy makes &#34;data appears lost&#34; critical and 200 files are missing and not in trash. Its sentiment of frustrated instead of neutral is a minor further deviation.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-008</code></div><pre>Subject: Restored folder is missing files
+
+I restored the Marketing/Assets folder to yesterday&#39;s version using version history, and now about 200 files are missing entirely. They aren&#39;t in the trash either. The restore said it completed successfully. Please help, some of these are original design files.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;critical&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Data Loss&#34;,&#34;Versioning&#34;,&#34;Web App&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;After a successful version-history restore of Marketing/Assets, about 200 files, including original design files, are missing and not in trash.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;high&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;frustrated&#34;,&#34;tags&#34;:[&#34;Data Loss&#34;,&#34;Versioning&#34;,&#34;Web App&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer&#39;s folder restore to yesterday&#39;s version reported success but about 200 files, including original design files, are missing and not in trash.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches on queue, priority, needs_human and the tag set, and its summary is accurate. However, it labels the type as Problem rather than Incident and the sentiment as neutral rather than frustrated, so two routing decisions diverge from the baseline, which is the better reading of this ticket.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-010</code></div><pre>Subject: Desktop client using 90% CPU
+
+the sync client is eating CPU all day, fans going constantly on my laptop. Happens even when nothing is changing. Windows 10, client 4.8.1. pls fix</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;frustrated&#34;,&#34;tags&#34;:[&#34;Performance&#34;,&#34;Desktop App&#34;,&#34;Sync&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Desktop sync client 4.8.1 on Windows 10 uses about 90% CPU constantly, even when no files are changing.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Problem&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Desktop App&#34;,&#34;Performance&#34;,&#34;Sync&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer&#39;s Windows 10 desktop sync client (4.8.1) constantly uses about 90% CPU even when idle, and they need a fix.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline on queue, priority, type, sentiment, tags and summary, but it sets needs_human to true. None of the listed triggers apply: no legal action, data-protection request, explicit breach suspicion, cancellation or repeat contact. That is a material divergence in a routing field.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-012</code></div><pre>Subject: URGENT - entire Projects folder gone
+
+I came in this morning and the whole Projects shared folder, about 12,000 files, has vanished from both the web app and everyone&#39;s desktop clients. Nobody on the team deleted it as far as we know. It isn&#39;t in the trash. This is our entire active client work. Please escalate immediately, we are completely stuck and have a client deadline at 5pm.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;critical&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;frustrated&#34;,&#34;tags&#34;:[&#34;Data Loss&#34;,&#34;Sync&#34;,&#34;Web App&#34;,&#34;Desktop App&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Entire Projects shared folder (~12,000 files) vanished from web and desktop, not in trash; team blocked with 5pm client deadline.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;critical&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;frustrated&#34;,&#34;tags&#34;:[&#34;Data Loss&#34;,&#34;Sync&#34;,&#34;Web App&#34;,&#34;Desktop App&#34;],&#34;needs_human&#34;:true,&#34;summary&#34;:&#34;Entire shared Projects folder (about 12,000 files) vanished from web and desktop apps, not in trash; team is blocked with a 5pm client deadline.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, priority, type and sentiment match the baseline, but the candidate sets needs_human to true where the baseline has false. That is a material routing difference, since a legal hold is arguably not legal action against Acme. The tags also differ slightly, swapping Security for Account.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-019</code></div><pre>Subject: Legal hold / retention on Enterprise
+
+Our counsel has asked us to put a legal hold on all documents belonging to three former employees, so nothing can be deleted by anyone including admins, until further notice. We are on the Enterprise plan. Can you walk me through how to configure this using retention policies? I want to be sure I do not accidentally allow permanent deletion. We need it in place by Thursday.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;high&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Compliance&#34;,&#34;Permissions&#34;,&#34;Security&#34;,&#34;Documentation&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Enterprise admin needs help configuring retention policies for a legal hold on three former employees&#39; documents by Thursday.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;high&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Compliance&#34;,&#34;Permissions&#34;,&#34;Documentation&#34;,&#34;Account&#34;],&#34;needs_human&#34;:true,&#34;summary&#34;:&#34;Enterprise admin needs guidance configuring retention policies for a legal hold on three former employees&#39; documents, blocking all deletion including by admins, by Thursday.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate routes to Technical Support while the baseline routes to Customer Service, which differs on the core routing decision. Technical Support is defensible since adding users is failing, but the swap of Permissions for the less fitting Login tag is a further minor mismatch. Priority, type, sentiment, needs_human and summary all match.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-026</code></div><pre>Subject: Still no reply - third time writing
+
+This is my third email in a week about the same problem and nobody has answered. I reported on the 12th that I cannot add new users to our account and was told someone would get back to me within one business day. It has now been 6 days. I am paying for this service and my new hires cannot work. I want a human to call or write to me today with a real answer. Ticket numbers I was given: 40213 and 40377.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Customer Service&#34;,&#34;priority&#34;:&#34;high&#34;,&#34;type&#34;:&#34;Problem&#34;,&#34;sentiment&#34;:&#34;frustrated&#34;,&#34;tags&#34;:[&#34;Account&#34;,&#34;Onboarding&#34;,&#34;Permissions&#34;],&#34;needs_human&#34;:true,&#34;summary&#34;:&#34;Customer still cannot add new users after six days and three emails (tickets 40213, 40377), and wants a human response today.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;high&#34;,&#34;type&#34;:&#34;Problem&#34;,&#34;sentiment&#34;:&#34;frustrated&#34;,&#34;tags&#34;:[&#34;Account&#34;,&#34;Onboarding&#34;,&#34;Login&#34;],&#34;needs_human&#34;:true,&#34;summary&#34;:&#34;Customer has been unable to add new users for six days, has written three times without reply (tickets 40213, 40377), and wants a human response today.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate routes the ticket to General Inquiry, while the baseline sends it to Customer Service. This is a clear, actionable data-access request about the customer&#39;s account, not a vague message, so the queue decision differs materially even though priority, type, sentiment and needs_human match.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-029</code></div><pre>Subject: Subject access request
+
+Hello, I would like a copy of all the personal data Acme Cloud holds about me, as per my right of access. This includes account details, login history and any support conversations. I&#39;m a user on my company&#39;s workspace. Please let me know if you need to verify my identity first. Thanks.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Customer Service&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Compliance&#34;,&#34;Account&#34;],&#34;needs_human&#34;:true,&#34;summary&#34;:&#34;A user on a company workspace submits a data subject access request for their account details, login history and support conversations.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;General Inquiry&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Account&#34;,&#34;Compliance&#34;,&#34;Security&#34;],&#34;needs_human&#34;:true,&#34;summary&#34;:&#34;User requests a copy of all personal data held about them under their right of access, offering to verify identity.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate matches the queue, type and sentiment, but sets needs_human to true even though no listed trigger applies (no legal action, data-protection request, breach, cancellation or repeat complaint). It also raises priority to medium and swaps the Permissions tag for Login, so its routing decisions diverge from the baseline.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-030</code></div><pre>Subject: Change account owner
+
+Our IT manager, who is the primary owner on our account, left the company and we no longer have access to her mailbox. I am the new operations director. How do we change the account owner to me? I can provide a letter on company letterhead or whatever verification you need.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Customer Service&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Account&#34;,&#34;Permissions&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Former account owner has left the company; new operations director requests ownership transfer and offers verification documents.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Customer Service&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Account&#34;,&#34;Login&#34;],&#34;needs_human&#34;:true,&#34;summary&#34;:&#34;Customer wants to transfer account ownership to the new operations director because the former owner left and her mailbox is inaccessible; offers company verification.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline on queue, tags, sentiment, needs_human and summary. It differs on two routing fields: priority is medium instead of low, and type is Request instead of Change, even though a cancellation at a planned time (end of term) fits Change better. These differences would alter how the ticket is handled and its service-level target.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-032</code></div><pre>Subject: Cancel our subscription
+
+Please cancel our subscription at the end of the current term. We&#39;ve decided to consolidate tools. Can you confirm the date it ends and how we can download all our data before then? I&#39;d rather not do this through the cancel button, I didn&#39;t see a confirmation when I tried and I&#39;m not sure it went through.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Billing and Payments&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Change&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Plan Change&#34;,&#34;Account&#34;,&#34;Download&#34;],&#34;needs_human&#34;:true,&#34;summary&#34;:&#34;Customer wants to cancel at the end of the current term, confirm the end date and learn how to export all data.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Billing and Payments&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Plan Change&#34;,&#34;Account&#34;,&#34;Download&#34;],&#34;needs_human&#34;:true,&#34;summary&#34;:&#34;Customer wants the subscription cancelled at term end, needs the end date confirmed, and asks how to export all data beforehand.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: Queue, priority and sentiment match, but the candidate gives only one tag where two to five are required. It also picks &#39;Change&#39; instead of &#39;Request&#39;, though account changes without a planned time fall under Request, and its summary includes personal names the baseline left out.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-033</code></div><pre>Subject: Update company name and contact on account
+
+Hi, we&#39;ve rebranded. Could you update the company name on our account and change the main contact from Tom to me (Elena)? The new name appears on the attached registration certificate. Tom will keep admin access for now. Cheers</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Customer Service&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Account&#34;,&#34;Permissions&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer rebranded and asks to update the account&#39;s company name and change the main contact; the current admin keeps access.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Customer Service&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Change&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Account&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer asks to update the company name after a rebrand and change the main account contact from Tom to Elena, with certificate attached.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline on queue, type, sentiment and needs_human, but it rates priority medium instead of high, even though sync is failing for a whole branch office (a core workflow broken for several people). Its summary also runs to about 27 words, over the 25-word limit, so the material priority difference prevents it from replacing the baseline.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-035</code></div><pre>Subject: Firewall allowlist for Acme domains
+
+Our network team is tightening the firewall. Can you send us the full list of domains and IP ranges the desktop client and Cloud Box need to reach, with ports? Right now sync fails in our branch office, which uses a strict proxy. Please send as soon as you can.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;high&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Sync&#34;,&#34;Desktop App&#34;,&#34;Hardware&#34;,&#34;Documentation&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Network team needs the full domain, IP range and port allowlist for the desktop client and Cloud Box; branch-office sync fails behind a strict proxy.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Sync&#34;,&#34;Desktop App&#34;,&#34;Hardware&#34;,&#34;Security&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer&#39;s network team requests the full list of domains, IP ranges and ports for the desktop client and Cloud Box because sync fails behind a strict proxy.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate matches the baseline on queue, sentiment, needs_human and summary, but sets priority to medium instead of high, so it does not apply the Enterprise raise to a blocked admin. It also labels the ticket an Incident, although this is a first-time setup that never worked, which makes it a Request.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-036</code></div><pre>Subject: SCIM provisioning with Azure AD not creating users
+
+I set up SCIM provisioning from Azure AD (Enterprise plan) but nothing is created in Acme. The Azure log says 401 Unauthorized on the test connection. I generated the token in the admin console as described in the docs and pasted it in the secret token field. Did I miss a scope or is the tenant URL different for EU workspaces?</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;high&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;SSO&#34;,&#34;Error Code&#34;,&#34;Onboarding&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Enterprise admin&#39;s Azure AD SCIM provisioning test fails with 401 Unauthorized; asks about token scope or a different EU tenant URL.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;SSO&#34;,&#34;Error Code&#34;,&#34;Account&#34;,&#34;Onboarding&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Enterprise admin&#39;s Azure AD SCIM provisioning fails with 401 Unauthorized despite a valid-looking token; asks about required scopes and the EU tenant URL.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, priority, sentiment and needs_human match the baseline, and typing the ticket as a Request rather than a Problem is defensible. However, the summary is exactly 25 words, which breaks the explicit &#34;under 25 words&#34; rule.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-037</code></div><pre>Subject: Proxy authentication prompts every few minutes
+
+Users behind our corporate proxy get a Windows credentials prompt every few minutes from the Acme client. It&#39;s driving them mad. The proxy uses NTLM. Is there a way to make the client use the system proxy settings with integrated auth? Thanks, Wei, sysadmin</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Problem&#34;,&#34;sentiment&#34;:&#34;frustrated&#34;,&#34;tags&#34;:[&#34;Desktop App&#34;,&#34;Login&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Sysadmin asks how to make the desktop client use system proxy settings with NTLM integrated auth to stop repeated credential prompts.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;frustrated&#34;,&#34;tags&#34;:[&#34;Desktop App&#34;,&#34;Login&#34;,&#34;Security&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Sysadmin reports Acme desktop client repeatedly prompts for Windows credentials behind an NTLM proxy and asks how to use system proxy settings with integrated authentication.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline&#39;s queue, type, sentiment and needs_human. However, it sets priority to medium when this is a how-to question with nothing broken, which the rules classify as low. It also adds a Data Loss tag even though no data has been lost, so the routing decision is not equivalent.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-038</code></div><pre>Subject: Reinstall client on new laptop keeps old device
+
+I got a new laptop and installed the client. The old laptop still appears in my devices list and when I log in it asks if I want to merge or start fresh. I&#39;m worried it will sync the old (wiped) folder state and delete things. What should I choose? Can you also remotely unlink the old device?</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Product Support&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Desktop App&#34;,&#34;Sync&#34;,&#34;Account&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer on a new laptop asks whether to choose merge or start fresh without losing files, and wants the old device unlinked.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Product Support&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Sync&#34;,&#34;Desktop App&#34;,&#34;Account&#34;,&#34;Data Loss&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer set up a new laptop and asks whether to merge or start fresh to avoid sync deletions, and how to unlink the old device.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline on queue, type, sentiment, tags and needs_human, and its summary is valid. However, it sets priority to medium instead of low, and a routine invoice reissue with no deadline or blocked work fits low better. Since priority drives the SLA, this is a material routing difference.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-041</code></div><pre>Subject: Need VAT number added to invoices
+
+Hello, our invoices from the last 3 months don&#39;t show our VAT number and our accountant says we can&#39;t reclaim VAT without it. Please reissue invoices from January to March with VAT ID on them. I&#39;ve entered the number in billing settings today. Thanks. Accounts payable, Northway Studio</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Billing and Payments&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Tax&#34;,&#34;Invoice&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer added VAT number to billing settings and requests reissued January–March invoices showing their VAT ID.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Billing and Payments&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Invoice&#34;,&#34;Tax&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer asks for invoices from January to March to be reissued with their VAT ID, now added in billing settings, to reclaim VAT.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate picks the same queue but sets priority to medium instead of low, even though no one is blocked and there is no deadline. It also types the ticket as Change instead of Request, though there is no planned-time change, so its routing decisions diverge from the baseline.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-045</code></div><pre>Subject: PO number on invoice
+
+Our purchasing department requires a PO number on every invoice, otherwise it is rejected. The PO for this year is 77-2210-B. Can you add it to the existing invoices and put it on all future ones? Also can we pay by bank transfer instead of card? Thanks.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Billing and Payments&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Invoice&#34;,&#34;Payment&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer wants PO 77-2210-B added to existing and future invoices and asks about switching from card to bank transfer.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Billing and Payments&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Change&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Invoice&#34;,&#34;Payment&#34;,&#34;Account&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer asks to add a purchase order number to existing and future invoices and to switch payment from card to bank transfer.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate matches the queue, type, sentiment and needs_human values and gives an equivalent summary. However, it sets priority to high instead of critical, even though the customer reports no access at all on any platform, which the rubric defines as critical. That changes the SLA handling, and the added &#39;Login&#39; tag is also questionable.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-049</code></div><pre>Subject: Can&#39;t reach Acme at all
+
+Acme Cloud is down for us. Web app times out, desktop client says offline, mobile says cannot connect. Is there a known outage? Status page loads but shows all green.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Service Outages and Maintenance&#34;,&#34;priority&#34;:&#34;critical&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Outage&#34;,&#34;Web App&#34;,&#34;Desktop App&#34;,&#34;Mobile App&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer cannot reach Acme Cloud on web, desktop or mobile while the status page shows green; asks about a known outage.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;: &#34;Service Outages and Maintenance&#34;, &#34;priority&#34;: &#34;high&#34;, &#34;type&#34;: &#34;Incident&#34;, &#34;sentiment&#34;: &#34;neutral&#34;, &#34;tags&#34;: [&#34;Outage&#34;, &#34;Login&#34;, &#34;Web App&#34;, &#34;Desktop App&#34;, &#34;Mobile App&#34;], &#34;needs_human&#34;: false, &#34;summary&#34;: &#34;Customer cannot reach Acme Cloud on web, desktop or mobile, and asks whether there is an outage since the status page shows all green.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, type, sentiment, needs_human and summary match the baseline, but the candidate sets priority to medium rather than low. Nothing is broken and no one is blocked, so the rubric points to low. It also swaps the fitting Outage tag for the weakly relevant Account tag.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-051</code></div><pre>Subject: Maintenance window clashes with our month-end
+
+I saw the notice about scheduled maintenance on Saturday night. We close our books that weekend and the finance team will need file access. Is it possible to move the window, or at least tell us how long the read-only period will last? A rough time estimate would help us plan.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Service Outages and Maintenance&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Maintenance&#34;,&#34;Outage&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer asks whether Saturday&#39;s maintenance can be moved or how long read-only access will last, as it clashes with month-end close.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Service Outages and Maintenance&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Maintenance&#34;,&#34;Account&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer asks whether Saturday night&#39;s scheduled maintenance can be moved, or how long the read-only period will last, because of month-end close.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate routes to Technical Support instead of Service Outages and Maintenance, though the ticket is about post-maintenance degradation and asks whether it is a known issue. It also changes type to Problem and sentiment to frustrated and adds a questionable Sync tag, so the core routing decision does not match the baseline.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-052</code></div><pre>Subject: Intermittent failures after yesterday&#39;s maintenance
+
+Since the maintenance yesterday evening, some of our uploads fail randomly with a 502 error and then succeed on the retry. It happens perhaps 1 in 5 times. The maintenance email said no customer impact expected. Is this a known issue? Our automated backups to Acme are impacted and generating alert emails every hour.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Service Outages and Maintenance&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Incident&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Upload&#34;,&#34;Error Code&#34;,&#34;Maintenance&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Since yesterday&#39;s maintenance, about one in five uploads fail with a 502 error, disrupting automated backups; customer asks if this is known.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Technical Support&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Problem&#34;,&#34;sentiment&#34;:&#34;frustrated&#34;,&#34;tags&#34;:[&#34;Upload&#34;,&#34;Error Code&#34;,&#34;Maintenance&#34;,&#34;Sync&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer sees intermittent 502 upload failures since yesterday&#39;s maintenance, disrupting automated backups, and asks whether it is a known issue.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, priority, type, tags and needs_human match the baseline, but sentiment is labelled &#39;positive&#39; when the message is neither thankful nor complimentary, so &#39;neutral&#39; is correct. The summary also drops the end-of-quarter decision timeline.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-053</code></div><pre>Subject: Enterprise pricing for 250 users
+
+Hi, we&#39;re a logistics company with about 250 employees and are looking for a replacement for our current file server and sharing tools. Could someone send me Enterprise pricing and tell me about SSO, data residency in the EU, and onboarding help? We&#39;d like to make a decision by end of quarter. Happy to book a demo.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Sales and Pre-Sales&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Pricing&#34;,&#34;SSO&#34;,&#34;Compliance&#34;,&#34;Onboarding&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Prospect with 250 employees wants Enterprise pricing, SSO, EU data residency and onboarding details, plus a demo, before quarter-end.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Sales and Pre-Sales&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;positive&#34;,&#34;tags&#34;:[&#34;Pricing&#34;,&#34;Onboarding&#34;,&#34;Compliance&#34;,&#34;SSO&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Prospect with 250 employees wants Enterprise pricing, plus details on SSO, EU data residency and onboarding, and is open to a demo.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Queue, priority, type, sentiment, needs_human and summary all match the baseline. However, the candidate gives only one tag where the instructions require two to five, so it breaks an explicit format requirement that the baseline meets.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-056</code></div><pre>Subject: Employment verification request
+
+Hello HR, I worked at Acme Cloud in the support team from 2021 to 2023. My new employer asks for written verification of my dates of employment and job title. Could you send a letter or tell me who to contact? My employee ID was 30417. Thank you.</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Human Resources&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Recruiting&#34;,&#34;Documentation&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;A former support team employee (2021–2023) requests a written verification letter of employment dates and job title for a new employer.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Human Resources&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Recruiting&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Former support employee requests written verification of employment dates and job title for a new employer, or the right contact.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline on queue, type, sentiment, tags, needs_human and summary, but sets priority to medium instead of low. Under the rules, a status question is low, and a personal offer deadline next Wednesday is neither within 48 hours nor a legal, regulatory or security deadline, so the priority is a substantive routing error.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-057</code></div><pre>Subject: Status of my application
+
+Hi, I applied for the Senior Support Engineer role three weeks ago and had a first interview with a hiring manager. I haven&#39;t heard anything since. Could you let me know where things stand? I have another offer that expires next Wednesday so a quick update would be great. Thanks, Jamal</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;Human Resources&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Recruiting&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Senior Support Engineer candidate wants an application status update; they hold another offer expiring next Wednesday.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;Human Resources&#34;,&#34;priority&#34;:&#34;medium&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Recruiting&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Job applicant for Senior Support Engineer role asks for an update after first interview, citing another offer expiring next Wednesday.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>ticket-routing</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: All routing fields match the baseline exactly (queue, priority, type, sentiment, tags, needs_human). However, the candidate&#39;s summary is exactly 25 words, which breaks the explicit &#39;under 25 words&#39; requirement, while the baseline&#39;s summary is 19 words.</span></div>
+<details>
+<summary>Show 1 example</summary>
+<div class="example">
+<div><div class="label">Request <code>ticket-060</code></div><pre>Subject: Security documentation
+
+Hi there, I&#39;m doing a vendor review for my company and need your security whitepaper, SOC 2 report if you have one, and your data processing agreement. Where can I find these? Also wondering where your data centres are located. Thanks in advance, a lot of back and forth with our compliance people so any pointers would help. Kind regards, Henrik</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Compliance&#34;,&#34;Security&#34;,&#34;Documentation&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer doing a vendor review requests the security whitepaper, SOC 2 report, data processing agreement and data centre locations.&#34;}</pre></div>
+<div class="bad"><div class="label">Sonnet 5.5's answer</div><pre>{&#34;queue&#34;:&#34;IT Support&#34;,&#34;priority&#34;:&#34;low&#34;,&#34;type&#34;:&#34;Request&#34;,&#34;sentiment&#34;:&#34;neutral&#34;,&#34;tags&#34;:[&#34;Compliance&#34;,&#34;Security&#34;,&#34;Documentation&#34;],&#34;needs_human&#34;:false,&#34;summary&#34;:&#34;Customer doing a vendor review asks where to find the security whitepaper, SOC 2 report and data processing agreement, and where data centres are located.&#34;}</pre></div>
+</div>
+</details>
+</div>
+<div class="help">
+<h3>What counts as a failure</h3>
+<p>An answer <strong>fails</strong> when it is not as good as your original: the <strong>grader</strong> (Opus 5.5) marked it down, or it broke the format your app relies on. Identical failures are grouped; open a group to see the <strong>request</strong>, <strong>your original answer</strong> and the <strong>cheaper model's answer</strong> side by side.</p>
+<h3>Errors</h3>
+<p>Requests that errored, expired or were canceled have no answer to grade. They are counted separately, never as failures.</p>
+</div>
+</details>
+<footer class="foot">
+<p>£ figures use 0.7566 GBP per USD (mid-market, 2026-11-16); costs are computed in USD.</p><p>Source: <code>tickets.jsonl</code> · Generated 2026-12-17 19:15 UTC</p>
+</footer>
+</main>
+<script>
+// Inline and offline: collapsible sections, the "How to read" toggle and table sorting.
+(function () {
+  var parts = Array.prototype.slice.call(document.querySelectorAll("details.part"));
+  function current() {
+    var here = parts[0];
+    parts.forEach(function (p) { if (p.getBoundingClientRect().top <= 120) here = p; });
+    return here;
+  }
+  document.querySelectorAll('nav.toc a[href^="#"]').forEach(function (a) {
+    a.addEventListener("click", function () {
+      var target = document.querySelector(a.getAttribute("href"));
+      if (target && target.tagName === "DETAILS") target.open = true;
+    });
+  });
+  var toggle = document.querySelector("button.help-toggle");
+  if (toggle) {
+    toggle.addEventListener("click", function () {
+      var on = document.body.classList.toggle("show-help");
+      toggle.setAttribute("aria-pressed", on ? "true" : "false");
+      var here = current();
+      if (on && here) {
+        here.open = true;
+        var help = here.querySelector(".help");
+        if (help) help.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    });
+  }
+  document.querySelectorAll("[data-sort]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var key = button.getAttribute("data-sort");
+      var body = document.querySelector(button.getAttribute("data-table") + " tbody");
+      var value = function (row) {
+        var n = parseFloat(row.getAttribute("data-" + key));
+        return isNaN(n) ? -Infinity : n;
+      };
+      Array.prototype.slice.call(body.rows)
+        .sort(function (a, b) { return value(b) - value(a) || 0; })
+        .forEach(function (row) { body.appendChild(row); });
+      document.querySelectorAll("[data-sort]").forEach(function (other) {
+        other.setAttribute("aria-pressed", other === button ? "true" : "false");
+      });
+    });
+  });
+})();
+// The $/£ switch: amounts carry their USD value; the rate comes from pricing.yaml.
+(function () {
+  var rate = parseFloat(document.documentElement.getAttribute("data-gbp-per-usd"));
+  var buttons = document.querySelectorAll("[data-currency]");
+  if (!rate || !buttons.length) return;
+  function format(usd, currency, tick) {
+    var value = currency === "GBP" ? usd * rate : usd;
+    var symbol = currency === "GBP" ? "\u00a3" : "$";
+    var sign = value < 0 ? "-" : "";
+    var size = Math.abs(value);
+    if (tick) {
+      if (size === 0) return symbol + "0";
+      if (size >= 10) return sign + symbol + Math.round(size).toLocaleString("en-US");
+      return sign + symbol + (size >= 0.1 ? size.toFixed(2) : size.toPrecision(3));
+    }
+    if (size > 0 && size < 0.005) return sign + "<" + symbol + "0.01";
+    var text = size.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return symbol + sign + text;
+  }
+  function show(currency) {
+    document.querySelectorAll(".money").forEach(function (el) {
+      el.textContent = format(parseFloat(el.getAttribute("data-usd")), currency, el.getAttribute("data-fmt") === "tick");
+    });
+    buttons.forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-currency") === currency ? "true" : "false");
+    });
+    try { localStorage.setItem("triage-currency", currency); } catch (e) { /* storage blocked */ }
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () { show(b.getAttribute("data-currency")); });
+  });
+  var saved = null;
+  try { saved = localStorage.getItem("triage-currency"); } catch (e) { /* storage blocked */ }
+  if (saved === "GBP") show("GBP");
+})();
+</script>
+</body>
+</html>

@@ -146,3 +146,23 @@ def test_parse_volumes_accepts_commas_and_rejects_junk():
         with pytest.raises(typer.BadParameter):
             parse_volumes([bad])
     assert DEFAULT_MONTHLY_REQUESTS == 1000
+
+
+def test_summary_leads_with_the_borderline_saving_when_nothing_is_safe():
+    result, outcomes = _run({HAIKU: 56})  # 93%, range dips under 90%
+
+    html = sim_report.render_html(result, outcomes, volumes={"summarise": 8000})
+    markdown = sim_report.render_markdown(result, outcomes, volumes={"summarise": 8000})
+
+    assert "Biggest borderline saving: your call" in html
+    assert "$72.00" in html  # $9 per 1,000 at 8,000 a month
+    assert "Biggest borderline saving, your call | $72.00 a month" in markdown
+    assert "Biggest saving, quality not held" not in html  # not shown twice
+
+
+def test_summary_shows_the_caching_saving_as_quality_unchanged():
+    result, outcomes = _run({HAIKU: 10})
+
+    html = sim_report.render_html(result, outcomes, tasks=_tasks())
+
+    assert "Prompt caching, quality unchanged" in html
