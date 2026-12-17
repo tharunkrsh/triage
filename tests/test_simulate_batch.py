@@ -285,6 +285,9 @@ def test_create_client_imports_the_sdk_lazily_and_hardcodes_no_key(monkeypatch):
     assert isinstance(batch.create_client(), Client)
     assert len(calls) == 1
     assert "api_key" not in calls[0]
+    # Without an explicit timeout the SDK refuses non-streaming requests with a large
+    # max_tokens, which would fail every --realtime request on such logs.
+    assert calls[0]["timeout"] >= 600 and calls[0]["max_retries"] > 0
 
 
 # --------------------------------------------------------------------------- estimate

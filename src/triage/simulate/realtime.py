@@ -16,6 +16,7 @@ from typing import Any, Literal, Protocol
 
 CONCURRENCY = 8
 MAX_RETRIES = 6  # SDK retries with exponential backoff, honouring retry-after
+REQUEST_TIMEOUT_SECONDS = 900.0  # one long answer; also lifts the SDK's streaming guard
 
 
 class _Request(Protocol):

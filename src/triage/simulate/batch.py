@@ -18,7 +18,7 @@ from triage.models import UsageRecord
 from triage.pricing import PricingTable
 from triage.simulate.eval_det import evaluate
 from triage.simulate.models import CandidateOutcome, JsonObject, ReplayTask, ResponseContent
-from triage.simulate.realtime import MAX_RETRIES, send_realtime
+from triage.simulate.realtime import MAX_RETRIES, REQUEST_TIMEOUT_SECONDS, send_realtime
 
 DEFAULT_MAX_TOKENS = 4096  # used when the logged request carries no max_tokens
 POLL_INTERVAL_SECONDS = 30.0
@@ -37,8 +37,10 @@ def create_client() -> Any:
     """The only place a client is constructed. Credentials come from the SDK's environment."""
     import anthropic  # lazy: dry runs never need the SDK or a key
 
-    # The SDK retries rate-limit, overload and connection errors with backoff.
-    return anthropic.Anthropic(max_retries=MAX_RETRIES)
+    # The SDK retries rate-limit, overload and connection errors with backoff. An explicit
+    # timeout also stops it refusing realtime requests whose max_tokens suggests a long
+    # answer (it would otherwise demand streaming).
+    return anthropic.Anthropic(max_retries=MAX_RETRIES, timeout=REQUEST_TIMEOUT_SECONDS)
 
 
 def resolve_targets(targets: Sequence[str], pricing: PricingTable) -> list[str]:
