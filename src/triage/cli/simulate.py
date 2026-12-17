@@ -23,8 +23,8 @@ from triage.cli.tables import estimate_table, simulation_table
 from triage.ingest import load
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import usd
-from triage.report.simulate import write_simulation_reports
-from triage.report.simulate_view import build_view
+from triage.report.simulate import SimulateReportInput, write_simulation_reports
+from triage.report.simulate_view import SimulationView
 
 # A module, so tests can swap `batch.create_client` for the offline fake.
 from triage.simulate import batch
@@ -41,9 +41,8 @@ def announce(kind: str, batch_id: str) -> None:
     typer.echo(f"Submitted {kind} batch {batch_id}; waiting for results.")
 
 
-def print_next_steps(result, outcomes, tasks, volumes, min_pass_rate) -> None:
+def print_next_steps(view: SimulationView) -> None:
     """The report's 'what to do next' titles, so the terminal says what to do too."""
-    view = build_view(result, outcomes, min_pass_rate, tasks, None, volumes)
     steps = [s for s in view.next if s.kind != "howto"]
     if not steps:
         return
@@ -208,22 +207,23 @@ def simulate(
         raise fail(f"replay failed: {exc}") from exc
 
     result = sim_run.result
-    written = write_simulation_reports(
-        result,
-        sim_run.outcomes,
-        out,
-        source=sim_plan.source,
-        json_output=not no_json,
-        min_pass_rate=min_pass_rate,
+    report = SimulateReportInput(
+        result=result,
+        outcomes=sim_run.outcomes,
         tasks=sim_plan.tasks,
         usage=usage_spend,
         volumes=volumes,
+        min_pass_rate=min_pass_rate,
+    )
+    view = report.view()
+    written = write_simulation_reports(
+        report, out, view=view, source=sim_plan.source, json_output=not no_json
     )
 
     console.print(simulation_table(result, console))
     api = "Realtime (standard price)" if realtime else "Batch API"
     console.print(f"{api} spend (from reported usage): {usd(result.total_sim_cost)}")
-    print_next_steps(result, sim_run.outcomes, sim_plan.tasks, volumes, min_pass_rate)
+    print_next_steps(view)
     echo_written(*written)
 
     if sim_run.judge_error is not None:

@@ -1,16 +1,20 @@
 """'What to do next' (`report/simulate_next.py`) and `--volume`."""
 
+import io
 from decimal import Decimal
 
 import pytest
 import typer
+from rich.console import Console
 
 from tests.simulate_fakes import make_outcome, make_task, make_usage
+from triage.cli import simulate as cli_simulate
 from triage.cli.simulate import parse_volumes
 from triage.report import simulate as sim_report
 from triage.report.simulate_next import DEFAULT_MONTHLY_REQUESTS
 from triage.report.simulate_view import build_view
 from triage.simulate.summarize import summarize_simulation
+from triage.simulate.volume import UsageVolume
 
 OPUS, SONNET, HAIKU = "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"
 KEY = ("summarise", "v1")
@@ -166,3 +170,32 @@ def test_summary_shows_the_caching_saving_as_quality_unchanged():
     html = sim_report.render_html(result, outcomes, tasks=_tasks())
 
     assert "Prompt caching, quality unchanged" in html
+
+
+def test_terminal_steps_follow_the_report_order_with_usage(monkeypatch):
+    """--usage re-sorts features by real dollars; the terminal must print that same order."""
+    outcomes = [
+        make_outcome(f"{feature}{i}", HAIKU, det=True, projected=projected, feature=feature)
+        for feature, projected in (("alpha", "0.001"), ("beta", "0.005"))
+        for i in range(60)
+    ]
+    result = summarize_simulation(
+        outcomes,
+        targets=[HAIKU],
+        logged_models={("alpha", "v1"): OPUS, ("beta", "v1"): OPUS},
+        baseline_costs={("alpha", "v1"): Decimal("0.010"), ("beta", "v1"): Decimal("0.010")},
+    )
+    usage = UsageVolume(spend={"alpha": {OPUS: Decimal(1)}, "beta": {OPUS: Decimal(1000)}})
+    report = sim_report.SimulateReportInput(result=result, outcomes=outcomes, usage=usage)
+    view = report.view()
+    out = io.StringIO()
+    monkeypatch.setattr(cli_simulate, "console", Console(file=out, width=200))
+
+    cli_simulate.print_next_steps(view)
+
+    switches = [s.title for s in view.next if s.kind == "switch"]
+    assert [t.split(":")[0] for t in switches] == ["Switch beta", "Switch alpha"]
+    printed = [line.removeprefix("  - ") for line in out.getvalue().splitlines()[1:]]
+    assert printed == [s.title for s in view.next if s.kind != "howto"]
+    markdown = sim_report.render_markdown(report, view=view)
+    assert markdown.index("Switch beta") < markdown.index("Switch alpha")

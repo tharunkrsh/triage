@@ -491,7 +491,8 @@ def test_write_simulation_reports_writes_markdown_html_and_json(tmp_path):
     outcomes = [make_outcome("t1", det=True)]
     result = summarize_simulation(outcomes, targets=[SONNET], source="replay.jsonl")
 
-    written = sim_report.write_simulation_reports(result, outcomes, tmp_path)
+    report = sim_report.SimulateReportInput(result=result, outcomes=outcomes)
+    written = sim_report.write_simulation_reports(report, tmp_path)
 
     assert written.md == tmp_path / "triage-simulate.md"
     assert written.html == tmp_path / "triage-simulate.html"
@@ -506,9 +507,8 @@ def test_write_simulation_reports_can_skip_json(tmp_path):
     outcomes = [make_outcome("t1", det=True)]
     result = summarize_simulation(outcomes, targets=[SONNET])
 
-    *_, json_path = sim_report.write_simulation_reports(
-        result, outcomes, tmp_path, json_output=False
-    )
+    report = sim_report.SimulateReportInput(result=result, outcomes=outcomes)
+    *_, json_path = sim_report.write_simulation_reports(report, tmp_path, json_output=False)
 
     assert json_path is None
     assert not (tmp_path / "triage-simulate.json").exists()
