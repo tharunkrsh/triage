@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "kind": "simulate",
+  "triage_version": "0.1.0",
+  "source": "replay.jsonl",
+  "generated_at": "2026-12-17T14:15:31.925372Z",
+  "result": {
+    "source": "replay.jsonl",
+    "targets": [
+      "claude-sonnet-5-5",
+      "claude-haiku-5-5"
+    ],
+    "judge_model": "claude-opus-5-5",
+    "summaries": [
+      {
+        "feature": "contract-review",
+        "prompt_version": "v1",
+        "model": "claude-sonnet-5-5",
+        "n": 50,
+        "passes": 42,
+        "errored": 0,
+        "pass_rate": {
+          "successes": 42,
+          "n": 50,
+          "p_hat": 0.84,
+          "low": 0.7148551903823401,
+          "high": 0.9166267863791231,
+          "z": 1.96
+        },
+        "sim_cost": "1.572907000000",
+        "projected_cost_per_task": "0.062916280000",
+        "cost_per_success": "0.074900333333",
+        "agreement": {
+          "successes": 42,
+          "n": 50,
+          "p_hat": 0.84,
+          "low": 0.7148551903823401,
+          "high": 0.9166267863791231,
+          "z": 1.96
+        },
+        "on_frontier": true,
+        "logged_model": "claude-opus-5-5",
+        "baseline_cost_per_task": "0.100758160000"
+      },
+      {
+        "feature": "contract-review",
+        "prompt_version": "v1",
+        "model": "claude-haiku-5-5",
+        "n": 50,
+        "passes": 10,
+        "errored": 0,
+        "pass_rate": {
+          "successes": 10,
+          "n": 50,
+          "p_hat": 0.2,
+          "low": 0.11243629945973886,
+          "high": 0.3303737210448524,
+          "z": 1.96
+        },
+        "sim_cost": "0.081992350000",
+        "projected_cost_per_task": "0.003279694000",
+        "cost_per_success": "0.016398470000",
+        "agreement": {
+          "successes": 10,
+          "n": 50,
+          "p_hat": 0.2,
+          "low": 0.11243629945973886,
+          "high": 0.3303737210448524,
+          "z": 1.96
+        },
+        "on_frontier": true,
+        "logged_model": "claude-opus-5-5",
+        "baseline_cost_per_task": "0.100758160000"
+      }
+    ],
+    "overall": [
+      {
+        "feature": null,
+        "prompt_version": null,
+        "model": "claude-sonnet-5-5",
+        "n": 50,
+        "passes": 42,
+        "errored": 0,
+        "pass_rate": {
+          "successes": 42,
+          "n": 50,
+          "p_hat": 0.84,
+          "low": 0.7148551903823401,
+          "high": 0.9166267863791231,
+          "z": 1.96
+        },
+        "sim_cost": "1.572907000000",
+        "projected_cost_per_task": "0.062916280000",
+        "cost_per_success": "0.074900333333",
+        "agreement": {
+          "successes": 42,
+          "n": 50,
+          "p_hat": 0.84,
+          "low": 0.7148551903823401,
+          "high": 0.9166267863791231,
+          "z": 1.96
+        },
+        "on_frontier": true,
+        "logged_model": null,
+        "baseline_cost_per_task": "0.100758160000"
+      },
+      {
+        "feature": null,
+        "prompt_version": null,
+        "model": "claude-haiku-5-5",
+        "n": 50,
+        "passes": 10,
+        "errored": 0,
+        "pass_rate": {
+          "successes": 10,
+          "n": 50,
+          "p_hat": 0.2,
+          "low": 0.11243629945973886,
+          "high": 0.3303737210448524,
+          "z": 1.96
+        },
+        "sim_cost": "0.081992350000",
+        "projected_cost_per_task": "0.003279694000",
+        "cost_per_success": "0.016398470000",
+        "agreement": {
+          "successes": 10,
+          "n": 50,
+          "p_hat": 0.2,
+          "low": 0.11243629945973886,
+          "high": 0.3303737210448524,
+          "z": 1.96
+        },
+        "on_frontier": true,
+        "logged_model": null,
+        "baseline_cost_per_task": "0.100758160000"
+      }
+    ],
+    "agreement": {
+      "successes": 52,
+      "n": 100,
+      "p_hat": 0.52,
+      "low": 0.4231640509017654,
+      "high": 0.6153561567991945,
+      "z": 1.96
+    },
+    "total_sim_cost": "4.756095350000",
+    "realtime": false,
+    "insights": [
+      {
+        "feature": "contract-review",
+        "prompt_version": "v1",
+        "requests": 50,
+        "avg_input_tokens": 7695,
+        "system_prompt_tokens": 337,
+        "avg_output_tokens": 3499,
+        "max_tokens": 8192,
+        "largest_output_tokens": 6813,
+        "suggested_max_tokens": null,
+        "baseline_refusals": 0,
+        "models": [
+          {
+            "model": "claude-haiku-5-5",
+            "answers": 50,
+            "avg_output_tokens": 5020,
+            "refusals": 0
+          },
+          {
+            "model": "claude-sonnet-5-5",
+            "answers": 50,
+            "avg_output_tokens": 4753,
+            "refusals": 0
+          }
+        ],
+        "priciest": [
+          {
+            "task_id": "CHERRYHILLMORTGAGEINVESTMENTCORP_09_26_2013-EX-10.1-Strategi",
+            "cost": "0.127604000000",
+            "input_tokens": 10241,
+            "output_tokens": 4332,
+            "request": "Exhibit 10.1 Strategic Alliance Agreement AGREEMENT made as of , 2013, between Freedom Mortgage Corporation, a New Jersey corporation (\"Freedom Mortgage\"), and …"
+          },
+          {
+            "task_id": "ADAMSGOLFINC_03_21_2005-EX-10.17-ENDORSEMENT AGREEMENT",
+            "cost": "0.125628000000",
+            "input_tokens": 10317,
+            "output_tokens": 4218,
+            "request": "REDACTED COPY CONFIDENTIAL TREATMENT REQUESTED CONFIDENTIAL PORTIONS OF THIS DOCUMENT HAVE BEEN REDACTED AND HAVE BEEN SEPARATELY FILED WITH THE COMMISSION 1 EN…"
+          },
+          {
+            "task_id": "ABILITYINC_06_15_2020-EX-4.25-SERVICES AGREEMENT",
+            "cost": "0.121448000000",
+            "input_tokens": 9477,
+            "output_tokens": 4177,
+            "request": "EXHIBIT 4.25 INFORMATION IN THIS EXHIBIT IDENTIFIED BY [ * * * ] IS CONFIDENTIAL AND HAS BEEN EXCLUDED BECAUSE IT IS BOTH (I) NOT MATERIAL AND (II) WOULD LIKELY…"
+          },
+          {
+            "task_id": "ReedsInc_20191113_10-Q_EX-10.4_11888303_EX-10.4_Development ",
+            "cost": "0.120392000000",
+            "input_tokens": 10203,
+            "output_tokens": 3979,
+            "request": "RECIPE DEVELOPMENT AGREEMENT This Recipe Development Agreement (this \"Agreement\") is made between Reed's, Inc., a Delaware corporation (\"Reed's\") and B C Market…"
+          },
+          {
+            "task_id": "HealthcareIntegratedTechnologiesInc_20190812_8-K_EX-10.1_117",
+            "cost": "0.119224000000",
+            "input_tokens": 8841,
+            "output_tokens": 4193,
+            "request": "WALABOT-HOME RESELLER AGREEMENT This Walabot-HOME Reseller Agreement (\"Agreement\") is made and entered into as of this 31 day of July 2019 (\"Effective Date\") by…"
+          }
+        ]
+      }
+    ]
+  }
+}
