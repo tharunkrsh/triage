@@ -18,6 +18,7 @@ from tests.simulate_fakes import (
     make_task,
 )
 from triage.pricing import PricingTable
+from triage.simulate import result as sim_result
 from triage.simulate import run
 from triage.simulate.summarize import summarize_simulation
 
@@ -229,7 +230,7 @@ def test_logged_models_names_one_model_per_slice_and_resolves_aliases(pricing):
         make_task("d", baseline_model="some-unpriced-model", feature=None),
     ]
 
-    assert run._logged_models(tasks, pricing) == {
+    assert sim_result.logged_models(tasks, pricing) == {
         ("summarise", "v1"): "claude-opus-5-5",
         ("summarise", "v2"): "claude-haiku-5-5",
         (None, "v1"): "some-unpriced-model",
@@ -240,7 +241,7 @@ def test_logged_models_names_one_model_per_slice_and_resolves_aliases(pricing):
 def test_logged_models_reports_a_slice_with_several_models_as_mixed(pricing, other):
     tasks = [make_task("a"), make_task("b", baseline_model=other)]
 
-    assert run._logged_models(tasks, pricing) == {("summarise", "v1"): "mixed"}
+    assert sim_result.logged_models(tasks, pricing) == {("summarise", "v1"): "mixed"}
 
 
 def test_below_pass_rate_compares_the_lower_bound_strictly():
@@ -290,3 +291,25 @@ def test_auto_grader_skips_tested_models(pricing, targets, expected):
 def test_explicit_grader_that_is_tested_is_refused(pricing):
     with pytest.raises(run.PlanError, match="would grade its own answers"):
         _plan(pricing, SONNET, judge_model="sonnet-5-5")
+
+
+def test_summarise_run_rebuilds_the_executed_result_without_a_client(pricing):
+    plan = _plan(pricing, SONNET, HAIKU)
+    sim = run.execute(plan, FakeAnthropic(fixture_perfect_responder), pricing)
+    judge_cost = sim.result.total_sim_cost - sum(
+        (s.sim_cost for s in sim.result.overall), Decimal(0)
+    )
+
+    rebuilt = sim_result.summarise_run(
+        plan.tasks,
+        sim.outcomes,
+        targets=plan.targets,
+        judge=plan.judge,
+        pricing=pricing,
+        judge_cost=judge_cost,
+        realtime=plan.realtime,
+        source=plan.source,
+    )
+
+    assert rebuilt == sim.result
+    assert rebuilt.insights

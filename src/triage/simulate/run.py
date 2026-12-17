@@ -19,16 +19,14 @@ from triage.pricing import PricingTable, UnknownModelError
 from triage.simulate.batch import check_unique_task_ids, resolve_targets, run_replay
 from triage.simulate.estimate import estimate_cost
 from triage.simulate.eval_judge import run_judge
-from triage.simulate.insights import feature_insights
 from triage.simulate.models import (
-    MIXED_MODELS,
     CandidateOutcome,
     CandidateSummary,
     CostEstimate,
     ReplayTask,
     SimulationResult,
 )
-from triage.simulate.summarize import summarize_simulation
+from triage.simulate.result import summarise_run
 
 # (kind, batch_id), with kind "replay" or "judge"; called as soon as a batch is submitted.
 OnSubmit = Callable[[str, str], None]
@@ -87,42 +85,6 @@ def _select_tasks(
     # Seeded, so a dry run prices exactly the tasks the paid run will submit.
     chosen = sorted(random.Random(seed).sample(range(len(tasks)), sample))
     return [tasks[i] for i in chosen]
-
-
-def _logged_models(
-    tasks: Sequence[ReplayTask], pricing: PricingTable
-) -> dict[tuple[str | None, str | None], str]:
-    """The production model of each (feature, prompt_version) slice, or "mixed"."""
-    seen: dict[tuple[str | None, str | None], set[str]] = {}
-    for task in tasks:
-        try:
-            model = pricing.resolve(task.baseline_model)  # aliases count as one model
-        except UnknownModelError:
-            model = task.baseline_model  # unpriced, but still what production ran
-        seen.setdefault((task.feature, task.prompt_version), set()).add(model)
-    return {key: min(names) if len(names) == 1 else MIXED_MODELS for key, names in seen.items()}
-
-
-def _baseline_costs(
-    tasks: Sequence[ReplayTask], pricing: PricingTable
-) -> tuple[dict[tuple[str | None, str | None], Decimal], Decimal | None]:
-    """Mean logged cost per task at standard rates: per slice, and over every task.
-
-    Tasks without `baseline_usage`, or on an unpriced model, are left out of the means.
-    """
-    costs: dict[tuple[str | None, str | None], list[Decimal]] = {}
-    for task in tasks:
-        if task.baseline_usage is None:
-            continue
-        try:
-            usage = task.baseline_usage.model_copy(update={"is_batch": False})
-            cost = pricing.cost(usage).total
-        except UnknownModelError:
-            continue
-        costs.setdefault((task.feature, task.prompt_version), []).append(cost)
-    every = [cost for group in costs.values() for cost in group]
-    overall = sum(every, Decimal(0)) / len(every) if every else None
-    return {key: sum(group, Decimal(0)) / len(group) for key, group in costs.items()}, overall
 
 
 def _judge(requested: str | None, targets: Sequence[str], pricing: PricingTable) -> str | None:
@@ -226,22 +188,15 @@ def execute(
         except Exception as exc:  # SDK, auth and network errors alike
             judge_error = f"judge failed, reports have no verdicts: {exc}"
 
-    baselines, baseline_overall = _baseline_costs(plan.tasks, pricing)
-    result = summarize_simulation(
+    result = summarise_run(
+        plan.tasks,
         outcomes,
         targets=plan.targets,
-        logged_models=_logged_models(plan.tasks, pricing),
-        baseline_costs=baselines,
-        baseline_overall=baseline_overall,
-        judge_model=plan.judge,
+        judge=plan.judge,
+        pricing=pricing,
         judge_cost=judge_cost,
+        realtime=plan.realtime,
         source=plan.source,
-    )
-    result = result.model_copy(
-        update={
-            "insights": feature_insights(plan.tasks, outcomes, pricing),
-            "realtime": plan.realtime,
-        }
     )
     return SimulationRun(outcomes=outcomes, result=result, judge_error=judge_error)
 

@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Any
 
 from triage.db import UsageDb, usd
+from triage.simulate.insight_models import FeatureInsights
 from triage.simulate.models import (
     CandidateOutcome,
     CandidateSummary,
@@ -114,6 +115,8 @@ def summarize_simulation(
     judge_model: str | None = None,
     judge_cost: Decimal = Decimal(0),
     source: str | None = None,
+    realtime: bool = False,
+    insights: Sequence[FeatureInsights] = (),
 ) -> SimulationResult:
     """Pass rates count graded tasks only; every target gets an `overall` row, even if empty.
 
@@ -163,4 +166,6 @@ def summarize_simulation(
         overall=mark_frontier(overall),
         agreement=_agreement(totals),
         total_sim_cost=spend + judge_cost,
+        realtime=realtime,
+        insights=list(insights),
     )
