@@ -193,3 +193,16 @@ def test_malformed_output_config_is_rejected(bad):
 def test_audit_ignores_output_config():
     _, unknown = map_line({"model": "m", "output_config": {"format": {"type": "json_schema"}}})
     assert unknown == set()
+
+
+def test_audit_reads_a_replay_row_as_usage_from_its_baseline_model():
+    row, unknown = map_line(
+        {
+            "baseline_model": "claude-opus-5-5",
+            "system": "Route tickets.",
+            "usage": {"input_tokens": 10, "output_tokens": 2},
+            "output_config": {"format": {"type": "json_schema"}},
+        }
+    )
+    assert row["model"] == "claude-opus-5-5" and row["input_tokens"] == 10
+    assert row["system_prompt_hash"] and unknown == set()

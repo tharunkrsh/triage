@@ -105,6 +105,8 @@ def map_line(obj: dict[str, Any]) -> tuple[dict[str, Any], set[str]]:
             unknown.add(key)
     if row.get("service_tier") == "batch" and "is_batch" not in row:
         row["is_batch"] = True
+    if "model" not in obj and isinstance(obj.get("baseline_model"), str):
+        row["model"] = obj["baseline_model"]  # a replay log is a usage log too
     return row, unknown
 
 
