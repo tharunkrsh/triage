@@ -11,11 +11,13 @@ from triage import __version__
 from triage.report.outcomes_out import (
     OUTCOMES_JSONL,
     OUTCOMES_SCHEMA_VERSION,
+    ReportSettings,
     load_outcomes,
     load_outcomes_file,
     write_outcomes,
 )
 from triage.simulate.models import JudgeVerdict, ResponseContent, ToolCall
+from triage.simulate.volume import UsageVolume
 
 SONNET = "claude-sonnet-5-5"
 HAIKU = "claude-haiku-5-5"
@@ -78,6 +80,36 @@ def test_header_carries_versions_judge_and_count(outcomes, tmp_path):
     assert header["outcomes"] == len(outcomes)
     assert saved.header.generated_at == when
     assert saved.header.source == "replay.jsonl"
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085", "\r", "\x0b\x0c\x1c"])
+def test_unicode_line_separators_in_answers_round_trip(tmp_path, separator):
+    """JSON leaves U+2028, U+2029 and U+0085 raw inside strings; they are not line breaks."""
+    outcomes = [
+        make_outcome("t1", HAIKU, judge=False, text=f"first{separator}second"),
+        make_outcome("t2", HAIKU, det=True, text="plain"),
+    ]
+    outcomes[0] = outcomes[0].model_copy(
+        update={"judge": JudgeVerdict(passed=False, score=2, rationale=f"a{separator}b")}
+    )
+
+    path = write_outcomes(outcomes, tmp_path, judge_model=OPUS)
+
+    assert load_outcomes(path) == outcomes
+
+
+def test_header_keeps_the_report_settings(outcomes, tmp_path):
+    usage = UsageVolume(spend={"summarise": {SONNET: Decimal("12.5")}})
+    settings = ReportSettings(
+        min_pass_rate=0.04, volumes={"summarise": 40_000}, usage=usage, replay="/x/replay.jsonl"
+    )
+
+    path = write_outcomes(outcomes, tmp_path, judge_model=OPUS, settings=settings)
+
+    assert load_outcomes_file(path).header.settings == settings
+    assert load_outcomes_file(write_outcomes([], tmp_path, judge_model=None)).header.settings == (
+        ReportSettings()
+    )
 
 
 def test_each_line_is_flat_readable_json(outcomes, tmp_path):

@@ -2,6 +2,7 @@
 
 import math
 import re
+from datetime import UTC, datetime
 from decimal import Decimal
 from xml.etree import ElementTree
 
@@ -246,6 +247,46 @@ def test_ci_is_registered_as_a_template_filter(html):
 def _visible(html: str) -> str:
     """Text as the reader sees it: tags dropped (amounts sit in <span class="money">)."""
     return re.sub(r"<[^>]+>", "", html)
+
+
+def test_write_reports_still_takes_the_v1_arguments(tmp_path):
+    """`(result, outcomes, out_dir, tasks=..., volumes=...)` worked in v1.2.0 and still does."""
+    outcomes = _graded(HAIKU, 3, 4)
+    result = summarize_simulation(outcomes, targets=[HAIKU])
+    v1, v2 = tmp_path / "v1", tmp_path / "v2"
+    v1.mkdir()
+    v2.mkdir()
+    when = datetime(2026, 12, 17, tzinfo=UTC)
+    bundle = sim_report.SimulateReportInput(
+        result=result, outcomes=outcomes, volumes={"summarise": 40_000}, min_pass_rate=0.5
+    )
+
+    old = sim_report.write_simulation_reports(
+        result,
+        outcomes,
+        v1,
+        source="replay.jsonl",
+        json_output=False,
+        tasks=[],
+        volumes={"summarise": 40_000},
+        min_pass_rate=0.5,
+        generated_at=when,
+    )
+    new = sim_report.write_simulation_reports(bundle, v2, json_output=False, generated_at=when)
+
+    assert old.json is None
+    assert old.md.read_text(encoding="utf-8") == new.md.read_text(encoding="utf-8")
+    assert old.html.read_text(encoding="utf-8") == new.html.read_text(encoding="utf-8")
+
+
+def test_write_reports_refuses_a_bundle_plus_loose_arguments(tmp_path):
+    result = summarize_simulation(_graded(HAIKU, 3, 4), targets=[HAIKU])
+    bundle = sim_report.SimulateReportInput(result=result)
+
+    with pytest.raises(TypeError, match="not both"):
+        sim_report.write_simulation_reports(bundle, tmp_path, min_pass_rate=0.5)
+    with pytest.raises(TypeError, match="out_dir"):
+        sim_report.write_simulation_reports(result, [])
 
 
 def _render_both(result, outcomes=()):

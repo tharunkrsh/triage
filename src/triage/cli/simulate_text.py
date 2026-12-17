@@ -1,10 +1,14 @@
 """What `triage simulate` and `triage report` print besides tables: batch ids, warnings, steps."""
 
+from pathlib import Path
+
 import typer
 from rich.markup import escape
 
 from triage.cli._common import console
 from triage.report.format import usd
+from triage.report.json_out import SIMULATE_JSON
+from triage.report.outcomes_out import OUTCOMES_JSONL
 from triage.report.simulate_view import SimulationView
 from triage.simulate.run import SimulationPlan
 
@@ -15,6 +19,20 @@ def announce(kind: str, batch_id: str) -> None:
         typer.echo(f"Sending {kind} requests over the Messages API (realtime)...")
         return
     typer.echo(f"Submitted {kind} batch {batch_id}; waiting for results.")
+
+
+def warn_stale_sibling(out: Path, *, no_json: bool, no_outcomes: bool) -> None:
+    """A skipped file left over from an earlier run no longer matches this run's other file."""
+    skipped = [
+        name
+        for name, skip in ((SIMULATE_JSON, no_json), (OUTCOMES_JSONL, no_outcomes))
+        if skip and (out / name).exists()
+    ]
+    for name in skipped:
+        console.print(
+            f"[yellow]warning:[/yellow] {escape(str(out / name))} is from an earlier run and "
+            "was not replaced; `triage report` will refuse this folder until it is."
+        )
 
 
 def print_next_steps(view: SimulationView) -> None:

@@ -5,6 +5,7 @@ cover the outcomes file the paid command writes.
 """
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -143,6 +144,40 @@ def test_report_without_replay_still_renders_in_place(monkeypatch, tmp_path):
     assert _read(tmp_path / SIMULATE_JSON) == before
 
 
+def test_report_in_place_with_no_flags_redraws_the_original(monkeypatch, tmp_path):
+    """The run's bar, volumes and replay file are saved, so nothing is silently lost."""
+    run_dir = tmp_path / "run"
+    _paid_run(monkeypatch, run_dir, "--min-pass-rate", "0.04", "--volume", "summarise=40,000")
+    md, html = _read(run_dir / MD), _read(run_dir / HTML)
+    assert "40,000" in md
+    forbid_client(monkeypatch)
+
+    result = _report(str(run_dir))
+
+    assert result.exit_code == 0, result.output
+    assert _read(run_dir / MD) == md
+    assert _read(run_dir / HTML) == html
+    said = " ".join(result.output.split())
+    assert "Quality bar 4.0%" in said
+    assert "summarise=40,000" in said
+
+
+def test_a_moved_replay_file_is_a_warning_not_an_error(monkeypatch, tmp_path):
+    replay = tmp_path / "replay.jsonl"
+    shutil.copy(REPLAY, replay)
+    install_client(monkeypatch, FakeAnthropic(_haiku_misses))
+    run = ["simulate", str(replay), "-m", SONNET, "-m", HAIKU, "-o", str(tmp_path / "run")]
+    assert runner.invoke(app, run).exit_code == 0
+    replay.unlink()
+    forbid_client(monkeypatch)
+
+    result = _report(str(tmp_path / "run"))
+
+    assert result.exit_code == 0, result.output
+    assert "cannot read the run's replay file" in result.output
+    assert "no replay file" in " ".join(result.output.split())
+
+
 def test_report_changes_the_bar(monkeypatch, tmp_path):
     run_dir = tmp_path / "run"
     _paid_run(monkeypatch, run_dir)
@@ -210,6 +245,24 @@ def test_outcomes_from_another_run_are_refused(monkeypatch, tmp_path):
     (first / OUTCOMES_JSONL).write_bytes((second / OUTCOMES_JSONL).read_bytes())
 
     result = _report(str(first))
+
+    assert result.exit_code == 1
+    assert "different runs" in result.output
+
+
+@pytest.mark.parametrize("skip", ["--no-outcomes", "--no-json"])
+def test_a_later_run_in_the_same_folder_is_refused(monkeypatch, tmp_path, skip):
+    """Run 2 skips one file, so the folder pairs run 2's file with run 1's other one."""
+    _paid_run(monkeypatch, tmp_path)
+    install_client(monkeypatch, FakeAnthropic(fixture_perfect_responder))
+    rerun = runner.invoke(
+        app, ["simulate", str(REPLAY), "-m", SONNET, "-m", HAIKU, "-o", str(tmp_path), skip]
+    )
+    assert rerun.exit_code == 0, rerun.output
+    assert "is from an earlier run" in rerun.output
+    forbid_client(monkeypatch)
+
+    result = _report(str(tmp_path))
 
     assert result.exit_code == 1
     assert "different runs" in result.output

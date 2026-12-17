@@ -6,9 +6,11 @@ model's answer. Noise-floor replays (`--noise-floor`) are marked `"noise_floor":
 `triage report` rebuilds the reports from it with no API key, and later
 features (noise floor, router) learn from it without paying for the run again.
 
-Line 1 is a header carrying the schema version, the triage version and the judge model; every
-following line is one outcome. The answers are model output for real requests, so the file is
-as sensitive as the logs it came from: keep it local.
+Line 1 is a header carrying the schema version, the triage version, the judge model and the
+report settings the run used (bar, volumes, usage, replay file), so `triage report` redraws the
+same report by default; every following line is one outcome. Lines end in `\n` only: answers
+may hold U+2028 and friends raw, which are not line breaks here. The answers are model output
+for real requests, so the file is as sensitive as the logs it came from: keep it local.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from triage.simulate.models import (
     OutcomeStatus,
     ResponseContent,
 )
+from triage.simulate.volume import UsageVolume
 
 OUTCOMES_SCHEMA_VERSION = 1
 OUTCOMES_JSONL = "triage-simulate-outcomes.jsonl"
@@ -43,6 +46,19 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+class ReportSettings(_Strict):
+    """The report flags a run used. `triage report` falls back to them when a flag is omitted.
+
+    `replay` is the replay file, folder or glob made absolute, so the rebuilt failure examples
+    can show the requests again (it is skipped with a warning if it has moved).
+    """
+
+    min_pass_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    volumes: dict[str, int] = Field(default_factory=dict)
+    usage: UsageVolume | None = None
+    replay: str | None = None
+
+
 class OutcomesHeader(_Strict):
     """Line 1: what produced the outcomes below it."""
 
@@ -53,6 +69,7 @@ class OutcomesHeader(_Strict):
     source: str | None = None
     generated_at: AwareDatetime = Field(default_factory=_now)
     outcomes: int = Field(ge=0)  # lines that follow; a shorter file was cut off
+    settings: ReportSettings = Field(default_factory=ReportSettings)
 
 
 class OutcomeLine(_Strict):
@@ -94,9 +111,19 @@ def write_outcomes(
     judge_model: str | None,
     source: str | None = None,
     generated_at: datetime | None = None,
+    settings: ReportSettings | None = None,
 ) -> Path:
-    """Write `out_dir/triage-simulate-outcomes.jsonl` and return its path."""
-    header = OutcomesHeader(judge_model=judge_model, source=source, outcomes=len(outcomes))
+    """Write `out_dir/triage-simulate-outcomes.jsonl` and return its path.
+
+    Pass the `generated_at` the run's `triage-simulate.json` carries: `triage report` refuses
+    a pair of files whose times differ, since they came from different runs.
+    """
+    header = OutcomesHeader(
+        judge_model=judge_model,
+        source=source,
+        outcomes=len(outcomes),
+        settings=settings or ReportSettings(),
+    )
     if generated_at is not None:
         header = header.model_copy(update={"generated_at": generated_at})
     lines = [header.model_dump_json()]
@@ -131,7 +158,9 @@ def load_outcomes_file(path: Path) -> OutcomesFile:
     if path.is_dir():
         path = path / OUTCOMES_JSONL
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        # Split on "\n" only: str.splitlines() would also break inside answers that hold a raw
+        # U+2028, U+2029 or U+0085, which JSON allows unescaped in strings.
+        lines = path.read_text(encoding="utf-8").split("\n")
     except FileNotFoundError as exc:
         raise ValueError(f"no triage outcomes file at {path}") from exc
     except (OSError, UnicodeError) as exc:

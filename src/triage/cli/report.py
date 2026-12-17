@@ -2,7 +2,9 @@
 
 Reads `triage-simulate.json` and `triage-simulate-outcomes.jsonl` from a folder that a paid
 `triage simulate` run wrote, and draws the Markdown and HTML reports again, for example with a
-different quality bar or monthly volumes. It never builds an API client.
+different quality bar or monthly volumes. Any flag left out falls back to what the run used
+(saved in the outcomes header), so a plain `triage report FOLDER` redraws the same report. It
+never builds an API client.
 """
 
 from pathlib import Path
@@ -17,16 +19,30 @@ from triage.cli.simulate import parse_volumes, print_next_steps, print_noise_flo
 from triage.ingest import load
 from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
+from triage.report.format import pct
 from triage.report.json_out import SIMULATE_JSON, SimulateEnvelope, load_simulation_envelope
-from triage.report.outcomes_out import OUTCOMES_JSONL, OutcomesFile, load_outcomes_file
+from triage.report.outcomes_out import (
+    OUTCOMES_JSONL,
+    OutcomesFile,
+    ReportSettings,
+    load_outcomes_file,
+)
 from triage.report.simulate import SimulateReportInput, write_simulation_reports
 from triage.simulate.models import ReplayTask
-from triage.simulate.volume import usage_volume
+from triage.simulate.volume import UsageVolume, usage_volume
 
 
 def _check_same_run(envelope: SimulateEnvelope, saved: OutcomesFile) -> None:
     """Refuse an outcomes file that belongs to a different run than the summary JSON."""
-    result = envelope.result
+    result, header = envelope.result, saved.header
+    if header.generated_at != envelope.generated_at or (
+        header.source is not None and header.source != envelope.source
+    ):
+        raise ValueError(
+            f"{OUTCOMES_JSONL} was written at {header.generated_at:%Y-%m-%d %H:%M:%S} but "
+            f"{SIMULATE_JSON} at {envelope.generated_at:%Y-%m-%d %H:%M:%S} UTC: files from "
+            "different runs (did a later run in this folder use --no-json or --no-outcomes?)"
+        )
     if saved.header.judge_model != result.judge_model:
         raise ValueError(
             f"{OUTCOMES_JSONL} was graded by {saved.header.judge_model or 'no judge'} but "
@@ -45,6 +61,21 @@ def _check_same_run(envelope: SimulateEnvelope, saved: OutcomesFile) -> None:
         )
 
 
+def _saved_replay_tasks(saved: OutcomesFile) -> list[ReplayTask]:
+    """The run's own replay file, if it is still where the run read it."""
+    spec = saved.header.settings.replay
+    if spec is None:
+        return []
+    try:
+        return _replay_tasks(spec, saved)
+    except (OSError, ValueError) as exc:  # IngestError included
+        console.print(
+            f"[yellow]warning:[/yellow] cannot read the run's replay file ({escape(str(exc))}); "
+            "failure examples show no request text. Pass --replay to point at it."
+        )
+        return []
+
+
 def _replay_tasks(spec: str, saved: OutcomesFile) -> list[ReplayTask]:
     """The replayed tasks, in file order, limited to the ones this run actually sent."""
     replays = load_replays(spec)
@@ -58,6 +89,19 @@ def _replay_tasks(spec: str, saved: OutcomesFile) -> list[ReplayTask]:
             f"{escape(replays.source)}; their failure examples show no request text"
         )
     return tasks
+
+
+def _print_settings(
+    min_pass_rate: float | None, volumes: dict[str, int], usage: UsageVolume | None, tasks: int
+) -> None:
+    """Say which bar, volumes and inputs this report used: they decide what it recommends."""
+    bar = "90% (default)" if min_pass_rate is None else pct(min_pass_rate)
+    shown = ", ".join(f"{escape(f)}={n:,}" for f, n in volumes.items()) or "1,000 a month each"
+    console.print(
+        f"Quality bar {bar}; volumes {shown}; "
+        f"{'usage log' if usage is not None else 'no usage log'}; "
+        f"{f'{tasks:,} replayed requests' if tasks else 'no replay file'}."
+    )
 
 
 @app.command()
@@ -75,7 +119,7 @@ def report(
             "--replay",
             metavar="FILE_OR_GLOB",
             help="The replay file the run used: adds request text to failure examples "
-            "and the caching / Batch API tips. Optional.",
+            "and the caching / Batch API tips. Default: the path the run read it from.",
         ),
     ] = None,
     volume: Annotated[
@@ -84,7 +128,7 @@ def report(
             "--volume",
             metavar="FEATURE=N",
             help="Requests a month for a feature, for the monthly savings; repeat per "
-            "feature. Default: 1,000 a month.",
+            "feature. Default: the run's --volume, else 1,000 a month.",
         ),
     ] = None,
     usage: Annotated[
@@ -92,7 +136,8 @@ def report(
         typer.Option(
             "--usage",
             metavar="PATH",
-            help="Usage log or Console export: report savings in real dollars over its period.",
+            help="Usage log or Console export: report savings in real dollars over its period. "
+            "Default: the run's --usage.",
         ),
     ] = None,
     min_pass_rate: Annotated[
@@ -101,7 +146,8 @@ def report(
             "--min-pass-rate",
             min=0.0,
             max=1.0,
-            help="Quality bar a switch must clear, as a proportion (default 0.9).",
+            help="Quality bar a switch must clear, as a proportion. Default: the run's "
+            "--min-pass-rate, else 0.9.",
         ),
     ] = None,
     output_dir: Annotated[
@@ -110,7 +156,7 @@ def report(
     ] = None,
 ) -> None:
     """Rebuild the simulate reports from a saved run: no API key, no network, no cost."""
-    volumes = parse_volumes(volume)
+    given_volumes = None if volume is None else parse_volumes(volume)
     folder = folder.expanduser()
     if folder.is_file():
         folder = folder.parent
@@ -121,8 +167,9 @@ def report(
         saved = load_outcomes_file(folder)
         _check_same_run(envelope, saved)
         pricing = PricingTable.load()
-        tasks = [] if replay is None else _replay_tasks(replay, saved)
-        usage_spend = None
+        saved_settings: ReportSettings = saved.header.settings
+        tasks = _saved_replay_tasks(saved) if replay is None else _replay_tasks(replay, saved)
+        usage_spend = saved_settings.usage
         if usage is not None:
             ingested = load(usage)
             print_issues(ingested.issues)
@@ -131,6 +178,9 @@ def report(
         raise fail(str(exc)) from exc
 
     out = output_dir.expanduser() if output_dir else folder
+    if min_pass_rate is None:
+        min_pass_rate = saved_settings.min_pass_rate
+    volumes = saved_settings.volumes if given_volumes is None else given_volumes
     data = SimulateReportInput(
         result=envelope.result,
         outcomes=saved.outcomes,
@@ -147,6 +197,7 @@ def report(
         )
     except OSError as exc:
         raise fail(f"cannot write the reports: {exc}") from exc
+    _print_settings(min_pass_rate, volumes, usage_spend, len(tasks))
     print_noise_floor(view)
     print_next_steps(view)
     echo_written(written.md, written.html)

@@ -3,6 +3,7 @@
 The workflow itself is `triage.simulate.run`; this module only adapts it to the terminal.
 """
 
+import os
 import sys
 from datetime import UTC, datetime
 from typing import Annotated
@@ -26,12 +27,13 @@ from triage.cli.simulate_text import (
     print_next_steps,
     print_noise_floor,
     realtime_warning,
+    warn_stale_sibling,
 )
 from triage.cli.tables import estimate_table, simulation_table
 from triage.ingest import load
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import usd
-from triage.report.outcomes_out import write_outcomes
+from triage.report.outcomes_out import ReportSettings, write_outcomes
 from triage.report.simulate import SimulateReportInput, write_simulation_reports
 
 # A module, so tests can swap `batch.create_client` for the offline fake.
@@ -226,6 +228,12 @@ def simulate(
             judge_model=result.judge_model,
             source=sim_plan.source,
             generated_at=now,
+            settings=ReportSettings(
+                min_pass_rate=min_pass_rate,
+                volumes=volumes,
+                usage=usage_spend,
+                replay=os.path.abspath(os.path.expanduser(path)),
+            ),
         )
     written = write_simulation_reports(
         report,
@@ -236,6 +244,7 @@ def simulate(
         generated_at=now,
     )
 
+    warn_stale_sibling(out, no_json=no_json, no_outcomes=no_outcomes)
     console.print(simulation_table(result, console))
     api = "Realtime (standard price)" if realtime else "Batch API"
     console.print(f"{api} spend (from reported usage): {usd(result.total_sim_cost)}")

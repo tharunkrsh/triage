@@ -464,8 +464,9 @@ file or the folder holding it, validate the envelope and return the typed result
 
 A paid simulate run also writes **`triage-simulate-outcomes.jsonl`**: the raw data behind the
 summary, one line per (request, model). Line 1 is a header (`schema_version`, `kind`,
-`triage_version`, `judge_model`, `source`, `generated_at`, and the number of lines that
-follow). Each other line holds `task_id`, `feature`, `prompt_version`, `model`, `status`,
+`triage_version`, `judge_model`, `source`, `generated_at`, the number of lines that follow, and
+`settings`: the run's `--min-pass-rate`, `--volume`, `--usage` totals and the absolute path of
+the replay file). Each other line holds `task_id`, `feature`, `prompt_version`, `model`, `status`,
 `passed` (`true`, `false`, or `null` when nothing graded it), the format checks (`det`), the
 judge's verdict (`judge`: passed, score 1–5, rationale), `usage`, `sim_cost`,
 `projected_cost` and the model's answer (`response`). Noise-floor replays carry
@@ -488,10 +489,13 @@ uv run triage report reports/ --replay replay.jsonl --min-pass-rate 0.95 --volum
 It reads `triage-simulate.json` and `triage-simulate-outcomes.jsonl` from the folder and writes
 `triage-simulate.md` and `.html` there again (or into `-o OUT`). Use it to try a different
 quality bar (`--min-pass-rate`), monthly volumes (`--volume`) or real usage (`--usage`), or to
-get the newest report layout for an old run. `--replay` is optional: give it the replay file
-the run used and the failure examples show each request and its original answer, and the
-caching / Batch API tips can appear; without it the report still renders. It refuses an
-outcomes file that came from a different run than the JSON next to it.
+get the newest report layout for an old run. Every flag you leave out falls back to what the
+run used, so `triage report reports/` on its own redraws the original report, and the command
+prints the bar and volumes it used. `--replay` is only needed if the replay file has moved:
+the run's own path is tried first, and without the file the failure examples show no request
+text (a warning says so). It refuses an outcomes file that came from a different run than the
+JSON next to it, for example when a later run into the same folder used `--no-json` or
+`--no-outcomes`.
 
 ## Input format
 

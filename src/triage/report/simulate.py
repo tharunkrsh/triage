@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -62,8 +63,16 @@ def _input(
     usage: UsageVolume | None,
     volumes: Mapping[str, int] | None,
 ) -> SimulateReportInput:
-    """Accept a bundled input, or a bare result plus the loose keyword arguments."""
+    """Accept a bundled input, or a bare result plus the loose keyword arguments.
+
+    A bundle already carries those arguments, so passing both is a mistake, not an override.
+    """
     if isinstance(report, SimulateReportInput):
+        loose = (outcomes, min_pass_rate, tasks, usage, volumes)
+        if any(value is not None and value != () for value in loose):
+            raise TypeError(
+                "pass a SimulateReportInput or a SimulationResult with loose arguments, not both"
+            )
         return report
     return SimulateReportInput(
         result=report,
@@ -126,28 +135,43 @@ def render_html(
 
 
 def write_simulation_reports(
-    report: SimulateReportInput,
-    out_dir: Path,
+    report: SimulateReportInput | SimulationResult,
+    outcomes: Sequence[CandidateOutcome] | str | os.PathLike[str] = (),
+    out_dir: str | os.PathLike[str] | None = None,
     *,
     view: SimulationView | None = None,
     pricing: PricingTable | None = None,
     source: str | None = None,
     json_output: bool = True,
     generated_at: datetime | None = None,
+    min_pass_rate: float | None = None,
+    tasks: Sequence[ReplayTask] = (),
+    usage: UsageVolume | None = None,
+    volumes: Mapping[str, int] | None = None,
 ) -> ReportPaths:
     """Write `triage-simulate.{md,html,json}` into the existing directory `out_dir`.
 
-    `view`, when given, must be `report.view(pricing)`. The JSON envelope's source is `source`,
-    falling back to `report.result.source`. Every file carries the one `generated_at` time
-    (default: now), so a rebuilt report can show the time of the run it came from.
+    Call it as `(report_input, out_dir, ...)`, or the v1 way: `(result, outcomes, out_dir,
+    min_pass_rate=..., tasks=..., usage=..., volumes=...)`. `view`, when given, must be the
+    input's `.view(pricing)`. The JSON envelope's source is `source`, falling back to
+    `result.source`. Every file carries the one `generated_at` time (default: now), so a
+    rebuilt report can show the time of the run it came from.
     """
+    if isinstance(outcomes, str | os.PathLike):  # (report, out_dir): no outcomes argument
+        if out_dir is not None:
+            raise TypeError("write_simulation_reports() got two output directories")
+        outcomes, out_dir = (), outcomes
+    if out_dir is None:
+        raise TypeError("write_simulation_reports() missing required argument: 'out_dir'")
+    data = _input(report, outcomes, min_pass_rate, tasks, usage, volumes)
+    out = Path(out_dir)
     when = generated_at if generated_at is not None else datetime.now(UTC)
-    shown = view if view is not None else report.view(pricing)
-    md_path, html_path = out_dir / f"{REPORT_STEM}.md", out_dir / f"{REPORT_STEM}.html"
-    md_path.write_text(render_markdown(report, view=shown, generated_at=when), encoding="utf-8")
-    html_path.write_text(render_html(report, view=shown, generated_at=when), encoding="utf-8")
+    shown = view if view is not None else data.view(pricing)
+    md_path, html_path = out / f"{REPORT_STEM}.md", out / f"{REPORT_STEM}.html"
+    md_path.write_text(render_markdown(data, view=shown, generated_at=when), encoding="utf-8")
+    html_path.write_text(render_html(data, view=shown, generated_at=when), encoding="utf-8")
     json_path = None
     if json_output:
-        json_source = source if source is not None else report.result.source or ""
-        json_path = write_simulation_json(report.result, json_source, out_dir, generated_at=when)
+        json_source = source if source is not None else data.result.source or ""
+        json_path = write_simulation_json(data.result, json_source, out, generated_at=when)
     return ReportPaths(md_path, html_path, json_path)
