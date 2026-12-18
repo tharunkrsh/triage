@@ -264,7 +264,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <summary><h2>Noise floor {{ q() }}</h2></summary>
 <ul class="floor">
 {% for nf in v.noise_floor %}
-<li><strong>{{ nf.feature }}</strong>{% if nf.prompt_version %} <span class="sub">{{ nf.prompt_version }}</span>{% endif %}: {{ nf.text }}</li>
+<li><strong>{{ nf.feature }}</strong>{% if nf.prompt_version %} <span class="sub-inline">{{ nf.prompt_version }}</span>{% endif %}: {{ nf.text }}</li>
 {% endfor %}
 </ul>
 <div class="help">
