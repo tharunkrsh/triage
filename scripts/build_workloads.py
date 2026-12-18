@@ -277,6 +277,13 @@ Rules:
 - currency is the ISO code for the symbol in the totals ($ is USD).
 - Keep line items in the order printed. Do not invent items or totals; if a text value is missing, use an empty string."""
 
+# v4: v3 with its address rule removed (that rule made Haiku strip printed commas; see
+# examples/workloads/invoices-v4/DATA.md). Nothing else changes.
+INVOICE_SYSTEM_V4 = INVOICE_SYSTEM_V3.replace(
+    " Do not add commas or any other punctuation to addresses.", ""
+)
+assert INVOICE_SYSTEM_V4 != INVOICE_SYSTEM_V3
+
 CONTRACT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -515,6 +522,17 @@ WORKLOADS = {
         "prompt_version": "v3",
         "model": SONNET,
         "system": INVOICE_SYSTEM_V3,
+        "schema": INVOICE_SCHEMA,
+        "max_tokens": 4096,
+        "user": lambda r: r["text"],
+        "inputs": "invoices",
+    },
+    # Same 300 invoices, v3 minus its address rule (see INVOICE_SYSTEM_V4).
+    "invoices-v4": {
+        "feature": "invoice-extraction",
+        "prompt_version": "v4",
+        "model": SONNET,
+        "system": INVOICE_SYSTEM_V4,
         "schema": INVOICE_SCHEMA,
         "max_tokens": 4096,
         "user": lambda r: r["text"],
