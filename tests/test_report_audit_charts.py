@@ -41,20 +41,45 @@ def test_family_slots_overflow_to_neutral():
     assert list(slots.values()) == [6, 7, 8, 0, 0]
 
 
-def test_pie_slices_cover_the_circle():
-    pie = build_pie([share("opus", 75, 100), share("sonnet", 20, 100), share("haiku", 5, 100)])
+def test_donut_slices_cover_the_ring_largest_first_from_twelve_oclock():
+    pie = build_pie([share("sonnet", 20, 100), share("opus", 75, 100), share("haiku", 5, 100)])
     assert pie is not None
-    assert [s.name for s in pie.slices] == ["Opus", "Sonnet", "Haiku"]
+    assert [s.name for s in pie.slices] == ["Opus", "Sonnet", "Haiku"]  # sorted by spend
     assert sum(s.share for s in pie.slices) == pytest.approx(1.0)
-    assert [s.show_label for s in pie.slices] == [True, True, False]  # 5% < label threshold
-    assert all(s.path.startswith("M ") for s in pie.slices)
-    # The large-arc flag is set only for the slice over half the circle.
-    assert " 0 1 1 " in pie.slices[0].path and " 0 0 1 " in pie.slices[1].path
+    assert all(s.show_label for s in pie.slices)  # each labelled beside its slice
+    assert pie.legend == []  # so no legend box
+    assert all(s.path.startswith("M ") and s.path.endswith(" Z") for s in pie.slices)
+    # The large-arc flag is set only for the slice over half the ring (outer then inner arc).
+    assert " 0 1 1 " in pie.slices[0].path and " 0 1 0 " in pie.slices[0].path
+    assert " 0 0 1 " in pie.slices[1].path
+    # Opus starts at 12 o'clock: its outer arc begins straight above the centre.
+    x0, y0 = (float(v) for v in pie.slices[0].path.split()[1:3])
+    assert x0 == pytest.approx(pie.cx) and y0 == pytest.approx(pie.cy - pie.radius, abs=1)
+    assert 0.55 <= pie.inner / pie.radius <= 0.65
+    assert pie.total == Decimal(100)
 
 
-def test_single_family_is_a_full_circle():
+def test_callouts_sit_outside_the_ring_and_do_not_overlap():
+    pie = build_pie([share("opus", 50, 100), share("sonnet", 46, 100), share("haiku", 4, 100)])
+    assert pie is not None
+    for s in pie.slices:
+        assert abs(s.label_x - pie.cx) > pie.radius  # beside the ring, not on it
+    left = sorted(s.label_y for s in pie.slices if s.anchor == "end")
+    right = sorted(s.label_y for s in pie.slices if s.anchor == "start")
+    for ys in (left, right):
+        assert all(b - a >= 40 for a, b in zip(ys, ys[1:], strict=False))
+
+
+def test_tiny_slices_go_to_the_legend_instead():
+    pie = build_pie([share("opus", 99, 100), share("haiku", 1, 100)])
+    assert pie is not None
+    assert [s.show_label for s in pie.slices] == [True, False]
+    assert [item.name for item in pie.legend] == ["Haiku"]
+
+
+def test_single_family_is_a_full_ring():
     pie = build_pie([share("opus", 10, 10)])
-    assert pie is not None and pie.slices[0].path == ""
+    assert pie is not None and pie.slices[0].path == "" and pie.slices[0].leader == ""
 
 
 def test_pie_skips_zero_spend():

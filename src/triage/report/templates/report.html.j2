@@ -152,21 +152,27 @@
 {% if pie %}
 <section class="card">
 <h3>By model family</h3>
-<svg class="pie" viewBox="0 0 {{ pie.size }} {{ pie.size }}" role="img" aria-label="Spend by model family">
+<svg class="pie" viewBox="0 0 {{ pie.width }} {{ pie.size }}" role="img" aria-label="Spend by model family">
 {% for s in pie.slices %}
 {% if s.path %}<path class="slice mark s{{ s.slot }}" d="{{ s.path }}"><title>{{ s.name }}: {{ s.spend | usd_svg }} ({{ s.share | pct }})</title></path>
-{% else %}<circle class="slice mark s{{ s.slot }}" cx="{{ pie.size / 2 }}" cy="{{ pie.size / 2 }}" r="{{ pie.radius }}"><title>{{ s.name }}: {{ s.spend | usd_svg }} ({{ s.share | pct }})</title></circle>
+{% else %}<circle class="ring mark r{{ s.slot }}" cx="{{ pie.cx }}" cy="{{ pie.cy }}" r="{{ (pie.radius + pie.inner) / 2 }}" stroke-width="{{ pie.radius - pie.inner }}"><title>{{ s.name }}: {{ s.spend | usd_svg }} ({{ s.share | pct }})</title></circle>
 {% endif %}
 {% endfor %}
+<text class="pie-total" x="{{ pie.cx }}" y="{{ pie.cy + 4 }}" text-anchor="middle">{{ pie.total | usd_svg }}</text>
+<text class="pie-sub" x="{{ pie.cx }}" y="{{ pie.cy + 26 }}" text-anchor="middle">total spend</text>
 {% for s in pie.slices if s.show_label %}
-<text class="slice-label" x="{{ '%.1f' | format(s.label_x) }}" y="{{ '%.1f' | format(s.label_y) }}" text-anchor="middle" dominant-baseline="middle">{{ s.share | pct }}</text>
+{% if s.leader %}<polyline class="leader" points="{{ s.leader }}"/>{% endif %}
+<text class="callout" x="{{ '%.1f' | format(s.label_x) }}" y="{{ '%.1f' | format(s.label_y - 3) }}" text-anchor="{{ s.anchor }}">{{ s.name }} <tspan class="pct">{{ s.share | pct }}</tspan></text>
+<text class="callout-sub" x="{{ '%.1f' | format(s.label_x) }}" y="{{ '%.1f' | format(s.label_y + 16) }}" text-anchor="{{ s.anchor }}">{{ s.spend | usd_svg }}</text>
 {% endfor %}
 </svg>
-<ul class="legend stacked">
+{% if pie.legend %}
+<ul class="legend">
 {% for item in pie.legend %}
-<li><span class="chip s{{ item.slot }}"></span>{{ item.name }} <span class="val">{{ item.spend | usd }} · {{ item.share | pct }}</span></li>
+<li><span class="chip s{{ item.slot }}"></span>{{ item.name }} <span class="val">{{ item.spend | usd }}, {{ item.share | pct }}</span></li>
 {% endfor %}
 </ul>
+{% endif %}
 </section>
 {% endif %}
 {% if timeline %}
@@ -188,8 +194,9 @@
 <g>
 <rect class="hit" x="{{ '%.1f' | format(b.x - 2) }}" y="{{ t.top }}" width="{{ '%.1f' | format(b.width + 4) }}" height="{{ t.plot_h }}"><title>{{ b.label }}: {{ b.total | usd_svg }}{% for s in b.segments | reverse %}&#10;{{ s.name }}: {{ s.spend | usd_svg }}{% endfor %}</title></rect>
 {% for s in b.segments %}
-<rect class="mark s{{ s.slot }}" x="{{ '%.1f' | format(b.x) }}" y="{{ '%.1f' | format(s.y) }}" width="{{ '%.1f' | format(b.width) }}" height="{{ '%.1f' | format(s.height) }}" pointer-events="none"/>
+<rect class="mark s{{ s.slot }}" x="{{ '%.1f' | format(b.x) }}" y="{{ '%.1f' | format(s.y) }}" width="{{ '%.1f' | format(b.width) }}" height="{{ '%.1f' | format(s.height) }}" rx="2.5" pointer-events="none"/>
 {% endfor %}
+{% if b.segments and t.bars | length <= 24 %}<text class="bar-total" x="{{ '%.1f' | format(b.x + b.width / 2) }}" y="{{ '%.1f' | format((b.segments | map(attribute='y') | min) - 7) }}" text-anchor="middle">{{ b.total | usd_svg }}</text>{% endif %}
 </g>
 {% endfor %}
 {% for tick in t.x_ticks %}
