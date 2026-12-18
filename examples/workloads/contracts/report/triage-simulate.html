@@ -129,7 +129,9 @@ details.part:not([open]) > summary h2::after { content: "▸"; }
 .intro { margin: 18px 0 0; }
 .intro code { word-break: normal; white-space: nowrap; }
 .help { display: none; border-left: 4px solid var(--accent); background: var(--panel); border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
-body.show-help .help { display: block; }
+body.show-help .help, .part.help-open .help { display: block; }
+button.help-q { font-family: inherit; font-size: 0.75rem; font-weight: 600; line-height: 1; width: 1.35rem; height: 1.35rem; margin-left: 6px; vertical-align: middle; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); background: transparent; cursor: pointer; padding: 0; }
+button.help-q:hover, button.help-q[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .help h3 { margin: 4px 0 6px; font-size: 0.95rem; }
 .help p { margin: 0 0 8px; }
 .help strong { color: var(--accent); }
@@ -143,9 +145,10 @@ button.help-toggle[aria-pressed="true"] { background: var(--accent); color: var(
 .step { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
 .step h3 { margin: 0 0 4px; font-size: 1rem; }
 .step p { margin: 0; }
+.step ol { margin: 4px 0 0; padding-left: 1.3em; }
+.step ol li { margin: 2px 0; }
 .step pre { margin: 8px 0 0; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
 .step.switch { border-left-color: var(--good); }
-.step.borderline { border-left-color: var(--warn); }
 .step.keep { border-left-color: var(--series-8); }
 .step.cache, .step.batch { border-left-color: var(--accent); }
 .tile .value.muted { color: var(--muted); }
@@ -179,7 +182,6 @@ details.more > summary { margin: 14px 0 10px; }
 .warn-text { color: var(--warn); }
 .floor { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
 .floor li { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
-.floor li.self { border-left-color: var(--warn); }
 .save-text { color: var(--good); font-weight: 600; }
 .sub-inline { color: var(--muted); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
@@ -195,7 +197,9 @@ math { font-size: 1.05em; }
 .fail { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin: 0 0 12px; }
 .fail-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
 .fail-head .count { color: var(--warn); font-weight: 650; }
-.fail-head .why { flex-basis: 100%; }
+.fail-head .what { flex-basis: 100%; font-weight: 500; }
+.fail-head .score { color: var(--muted); }
+.fail .grader { color: var(--muted); margin: 8px 0 0; font-size: 0.9rem; }
 .fail details { margin: 8px 0 0; }
 .example { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; margin: 10px 0; padding-top: 10px; border-top: 1px dashed var(--border); }
 .example .label { color: var(--muted); font-size: 0.78rem; margin-bottom: 2px; }
@@ -212,7 +216,7 @@ svg text.current-text { fill: var(--muted); font-size: 11px; }
 svg .whisker line { stroke-width: 1.5; }
 svg .whisker.low-n .stem { stroke-dasharray: 4 3; }
 svg text.label { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
-svg circle.dot { stroke-width: 2; }
+svg circle.dot { stroke-width: 1.5; }
 svg .v-holds line { stroke: var(--good); }
 svg circle.v-holds { fill: var(--good); stroke: var(--good); }
 svg .v-below line { stroke: var(--warn); }
@@ -238,40 +242,32 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </svg>
 </header>
 <nav class="toc" aria-label="Sections">
-<a href="#next">What to do next</a><a href="#summary">Summary</a><a href="#noise-floor">Noise floor</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right"><span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span><button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
+<a href="#summary">Summary</a><a href="#next">What to do next</a><a href="#noise-floor">Noise floor</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right"><span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span><button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
 </nav>
-<p class="intro">2 models answered 50 real requests from your logs (<code>replay.jsonl</code>). Each answer was compared with the one your current model gave. An independent AI judge reviews every answer blind, never knowing which model wrote it. "Passed" counts the answers judged as good as your original.</p>
-
-<details class="part" id="next" open>
-<summary><h2>What to do next</h2></summary>
-<div class="steps">
-<div class="step keep"><h3>Keep contract-review on Opus 5.5</h3><p>The cheaper models didn&#39;t hold up: Haiku 5.5 passed 8 of 50, Sonnet 5.5 passed 39 of 50. Switching would save money but hurt the answers. Sonnet 5.5&#39;s 78% sits inside the range Opus 5.5 reaches against itself (74–93%), so most of the gap to the original is Opus 5.5&#39;s own inconsistency. Most failures were about quality: the grader found answers that missed things the original caught. Adding two or three worked examples to the prompt often closes that gap; test again after.</p></div>
-<div class="step batch"><h3>If contract-review can wait, use the Batch API</h3><p>If nobody waits on contract-review&#39;s answers within seconds (back-office or overnight work, say), the Batch API answers within 24 hours, usually within an hour, at half price: about $75.57 a month at 1,500 requests a month (your --volume).</p></div>
-</div>
-</details>
+<p class="intro">The cheaper models (<strong>Sonnet 5.5 and Haiku 5.5</strong>) answered the same 50 real requests your app sent to <strong>Opus 5.5</strong> (<code>replay.jsonl</code>). Each answer was then checked against your original model's answer by an AI judge (Opus 5.5) that didn't know which model wrote it. <strong>Passed</strong> means it was as good as the original.</p>
 
 <details class="part" id="summary" open>
-<summary><h2>Summary</h2></summary>
+<summary><h2>Summary <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <div class="tiles hero">
-  <div class="tile"><div class="label">Biggest safe model switch</div><div class="value muted">Keep the current model</div></div>
+  <div class="tile"><div class="label">Passing switch</div><div class="value muted">Keep the current model</div></div>
   <div class="tile risky double">
-    <div><div class="label">Biggest saving, quality not held</div><div class="value"><span class="money" data-usd="97.534186000000">$97.53</span> <small>per 1,000 requests</small></div></div>
+    <div><div class="label">Biggest saving, but it failed</div><div class="value"><span class="money" data-usd="97.534186000000">$97.53</span> <small>per 1,000 requests</small></div></div>
     <div><div class="label">contract-review · 8/50 passed</div><div class="value name">Opus 5.5 → Haiku 5.5</div></div>
   </div>
 </div>
 <div class="tiles">
-  <div class="tile savings"><div class="label">Features with a safe switch</div><div class="value">0 <small>of 1</small></div></div>
-  <div class="tile risky"><div class="label">Typical saving if you switch</div><div class="value">97% <small>not proven safe</small></div></div>
+  <div class="tile savings"><div class="label">Features that can switch</div><div class="value">0 <small>of 1</small></div></div>
+  <div class="tile risky"><div class="label">Typical saving if you switch anyway</div><div class="value">97% <small>failed the bar</small></div></div>
   <div class="tile"><div class="label">Requests tested</div><div class="value">50</div></div>
 </div>
 <div class="help">
-<h3>Safe to switch</h3>
-<p>A handful of answers can pass by luck, so every pass rate has a <strong>likely range</strong>: the true rate is very likely (95%) inside it. A switch is <strong>safe</strong> when even the low end of that range is at least 90.0%. Testing more requests narrows the range. Set your own bar with <code>--min-pass-rate</code>.</p>
+<h3>Pass or fail</h3>
+<p>A switch <strong>passes</strong> when the cheaper model's pass rate is at least <strong>90.0%</strong> (set your own bar with <code>--min-pass-rate</code>). The <strong>likely range</strong> next to it shows how much that rate could move on other requests (95% confidence). Testing more requests narrows it.</p>
 <svg viewBox="0 0 420 110" role="img" aria-label="Example: 23 of 30 passed, likely range 59% to 88%">
   <rect class="safe" x="362" y="30" width="38" height="28"/>
   <line class="grid" x1="20" y1="44" x2="400" y2="44"/>
-  <g class="whisker v-below"><line x1="244" y1="44" x2="355" y2="44"/><line x1="244" y1="37" x2="244" y2="51"/><line x1="355" y1="37" x2="355" y2="51"/></g>
-  <circle class="dot v-below" cx="312" cy="44" r="6"/>
+  <g class="whisker v-below"><line x1="244" y1="44" x2="355" y2="44"/><line x1="244" y1="40" x2="244" y2="48"/><line x1="355" y1="40" x2="355" y2="48"/></g>
+  <circle class="dot v-below" cx="312" cy="44" r="4"/>
   <text class="tick" x="312" y="20" text-anchor="middle">passed 23/30 (77%)</text>
   <text class="tick" x="20" y="74">0%</text>
   <text class="tick" x="244" y="74" text-anchor="middle">59%</text>
@@ -279,16 +275,28 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
   <text class="tick" x="355" y="74" text-anchor="middle">88%</text>
   <text class="tick" x="400" y="74" text-anchor="end">100%</text>
   <text class="tick" x="244" y="100">likely range</text>
-  <text class="safe-text" x="400" y="100" text-anchor="end">safe: 90%+</text>
+  <text class="safe-text" x="400" y="100" text-anchor="end">pass: 90%+</text>
 </svg>
-<p>Example: 23 of 30 passed (77%). The true rate is likely between 59% and 88%, so it is <strong>not safe</strong> yet at a 90% bar. The <strong>biggest saving, quality not held</strong> tile shows where the most money is if you accept that risk, or want to test it on more requests.</p>
+<p>Example: 23 of 30 passed (77%), under a 90% bar, so it <strong>fails</strong>. On other requests it would likely score 59% to 88%.</p>
+</div>
+</details>
+
+<details class="part" id="next" open>
+<summary><h2>What to do next <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
+<div class="steps">
+<div class="step keep"><h3>Keep contract-review on Opus 5.5</h3><p>No cheaper model reached your 90% bar: Haiku 5.5 passed 8 of 50, Sonnet 5.5 passed 39 of 50. Even Opus 5.5 only agrees with itself 74–93% of the time, so most of the gap is the original&#39;s own inconsistency. Most failures missed details: add 2–3 examples to the prompt and test again.</p></div>
+<div class="step batch"><h3>Batch contract-review if it can wait</h3><p>If answers can take up to 24 hours (usually under 1), the Batch API halves the price: saves $75.57 a month at 1,500 requests a month.</p></div>
+</div>
+<div class="help">
+<h3>Reading the steps</h3>
+<p>One card per action, biggest first. <strong>Green</strong>: switch, the cheaper model passed. <strong>Grey</strong>: keep your current model. <strong>Blue</strong>: savings that don't change the model. Monthly figures use the request count you gave with <code>--volume</code>, or assume 1,000 a month.</p>
 </div>
 </details>
 
 <details class="part" id="noise-floor" open>
-<summary><h2>Noise floor: your current model against itself</h2></summary>
+<summary><h2>Noise floor <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <ul class="floor">
-<li class="self"><strong>contract-review</strong> <span class="sub">v1</span>: Opus 5.5 agrees with itself 86% of the time [likely 74–93%]. Haiku 5.5&#39;s 16% is about 19% of what&#39;s achievable. Sonnet 5.5&#39;s 78% is about 91% of what&#39;s achievable. <span class="warn-text">The judge is Opus 5.5 too, so here it graded its own model&#39;s answers: this figure may be lenient.</span></li>
+<li><strong>contract-review</strong> <span class="sub">v1</span>: Opus 5.5 agrees with itself 86% of the time [likely 74–93%]. Haiku 5.5&#39;s 16% is about 19% of what&#39;s achievable. Sonnet 5.5&#39;s 78% is about 91% of what&#39;s achievable.</li>
 </ul>
 <div class="help">
 <h3>What the noise floor is</h3>
@@ -297,17 +305,17 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </details>
 
 <details class="part" id="savings" open>
-<summary><h2>Savings by feature</h2></summary>
+<summary><h2>Savings by feature <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <div class="features">
 <section class="card">
 <h3>contract-review <span class="ver">· v1</span></h3>
-<div class="swap"><span class="from">Opus 5.5</span><span class="arrow">→</span><span class="to">Haiku 5.5</span><span class="badge b-below">Not safe</span></div>
+<div class="swap"><span class="from">Opus 5.5</span><span class="arrow">→</span><span class="to">Haiku 5.5</span><span class="badge b-below">Fail</span></div>
 <div class="nums">
 <div><div class="label">Cost per 1,000 requests</div><div class="value"><span class="money" data-usd="100.758160000000">$100.76</span> → <span class="money" data-usd="3.223974000000">$3.22</span></div></div>
 <div><div class="label">Saving</div><div class="value save">97%</div></div>
 <div><div class="label">Passed</div><div class="value warn">8/50 <small>(16%)</small></div></div>
 </div>
-<div class="swap"><span class="from">Opus 5.5</span><span class="arrow">→</span><span class="to">Sonnet 5.5</span><span class="badge b-below">Not safe</span></div>
+<div class="swap"><span class="from">Opus 5.5</span><span class="arrow">→</span><span class="to">Sonnet 5.5</span><span class="badge b-below">Fail</span></div>
 <div class="nums">
 <div><div class="label">Cost per 1,000 requests</div><div class="value"><span class="money" data-usd="100.758160000000">$100.76</span> → <span class="money" data-usd="63.068680000000">$63.07</span></div></div>
 <div><div class="label">Saving</div><div class="value save">37%</div></div>
@@ -315,7 +323,7 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </div>
 <svg viewBox="0 0 560 300" role="img" aria-label="Pass rate against cost per 1,000 requests">
   <rect class="safe" x="56" y="28" width="480" height="21.6"/>
-  <text class="safe-text" x="536" y="18" text-anchor="end">Safe zone: 90%+</text>
+  <text class="safe-text" x="536" y="18" text-anchor="end">Pass: 90%+</text>
   <line class="grid" x1="56" y1="244.0" x2="536" y2="244.0"/>
   <text class="tick" x="48" y="248.0" text-anchor="end">0%</text>
   <line class="grid" x1="56" y1="190.0" x2="536" y2="190.0"/>
@@ -337,24 +345,24 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
   <text class="current-text" x="367.62" y="236" text-anchor="end">Now: Opus 5.5</text>
   <g class="whisker v-below">
     <line class="stem" x1="79.71" y1="182.41" x2="79.71" y2="225.99"/>
-    <line x1="74.71" y1="182.41" x2="84.71" y2="182.41"/>
-    <line x1="74.71" y1="225.99" x2="84.71" y2="225.99"/>
+    <line x1="75.71" y1="182.41" x2="83.71" y2="182.41"/>
+    <line x1="75.71" y1="225.99" x2="83.71" y2="225.99"/>
   </g>
   <g class="whisker v-below">
     <line class="stem" x1="260.05" y1="55.55" x2="260.05" y2="104.12"/>
-    <line x1="255.05" y1="55.55" x2="265.05" y2="55.55"/>
-    <line x1="255.05" y1="104.12" x2="265.05" y2="104.12"/>
+    <line x1="256.05" y1="55.55" x2="264.05" y2="55.55"/>
+    <line x1="256.05" y1="104.12" x2="264.05" y2="104.12"/>
   </g>
-  <circle class="dot v-below" data-model="claude-haiku-5-5" cx="79.71" cy="209.44" r="6"><title>Haiku 5.5</title></circle>
+  <circle class="dot v-below" data-model="claude-haiku-5-5" cx="79.71" cy="209.44" r="4"><title>Haiku 5.5</title></circle>
   <text class="label" x="89.71" y="213.44" text-anchor="start">Haiku 5.5</text>
-  <circle class="dot v-below" data-model="claude-sonnet-5-5" cx="260.05" cy="75.52" r="6"><title>Sonnet 5.5</title></circle>
+  <circle class="dot v-below" data-model="claude-sonnet-5-5" cx="260.05" cy="75.52" r="4"><title>Sonnet 5.5</title></circle>
   <text class="label" x="270.05" y="79.52" text-anchor="start">Sonnet 5.5</text>
 </svg>
 </section>
 </div>
 <div class="help">
 <h3>Reading the charts</h3>
-<p>Each dot is a cheaper model you could switch to. <strong>Up</strong> means more of its answers passed; <strong>right</strong> means it costs more. The bar through the dot is its <strong>likely range</strong>, and the shaded band is the <strong>safe zone</strong>. The dashed line is what your <strong>current model</strong> costs. Green is safe to switch; amber needs more evidence or a better prompt.</p>
+<p>Each dot is a cheaper model you could switch to. <strong>Up</strong> means more of its answers passed; <strong>right</strong> means it costs more. The bar through the dot is its <strong>likely range</strong>, and the shaded band is the <strong>pass zone</strong>. The dashed line is what your <strong>current model</strong> costs. A green dot passed; amber failed.</p>
 <h3>Features and versions</h3>
 <p>A <strong>feature</strong> is the tag in your logs for the part of your product that sent the request, such as a ticket classifier or a code-review bot. The <strong>version</strong> (v3, v5) is the prompt version you logged, so a new prompt is judged on its own. Features are sorted by saving; past the first six, the rest fold away.</p>
 <h3>Costs</h3>
@@ -363,28 +371,22 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </details>
 
 <details class="part" id="results" open>
-<summary><h2>All results</h2></summary>
+<summary><h2>All results <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <div class="controls">
 <span>Sort by</span><button type="button" data-sort="saving" data-table="#results-table" aria-pressed="true">$ saved</button><button type="button" data-sort="share" data-table="#results-table" aria-pressed="false">% saved</button>
-<label><input type="checkbox" id="only-safe"> Only safe switches</label>
+<label><input type="checkbox" id="only-safe"> Only passing switches</label>
 <label><input type="checkbox" id="show-stats"> Show likely ranges and grader agreement</label>
 </div>
 <div class="scroll"><table id="results-table">
-<thead><tr><th>Feature</th><th>Now</th><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th><th class="stat">Grader agreement</th><th class="num">Cost per 1,000</th><th class="num">$ saved per 1,000</th><th class="num">% saved</th><th>Verdict</th></tr></thead>
+<thead><tr><th>Feature</th><th>Now</th><th>Tested</th><th class="stat">Likely range</th><th class="stat">Grader agreement</th><th class="num">$ saved per 1,000</th><th class="num">% saved</th><th>Verdict</th></tr></thead>
 <tbody>
-<tr class="v-row-below" data-saving="97.534186000000" data-share="0.9680028495955068"><td>contract-review <span class="sub">v1</span></td><td class="from">Opus 5.5</td><td class="to">Haiku 5.5</td><td class="num">8/50</td><td class="num">16%</td><td class="stat">8.3% to 28.5%</td><td class="stat"><math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>16.0%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>8.3%</mn><mo>,</mo><mn>28.5%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>50</mn></math></td><td class="num"><span class="money" data-usd="3.223974000000">$3.22</span></td><td class="num save"><span class="money" data-usd="97.534186000000">$97.53</span></td><td class="num save">97%</td><td><span class="badge b-below">Not safe</span></td></tr>
-<tr class="v-row-below" data-saving="37.689480000000" data-share="0.3740588355325266"><td>contract-review <span class="sub">v1</span></td><td class="from">Opus 5.5</td><td class="to">Sonnet 5.5</td><td class="num">39/50</td><td class="num">78%</td><td class="stat">64.8% to 87.2%</td><td class="stat"><math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>78.0%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>64.8%</mn><mo>,</mo><mn>87.2%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>50</mn></math></td><td class="num"><span class="money" data-usd="63.068680000000">$63.07</span></td><td class="num save"><span class="money" data-usd="37.689480000000">$37.69</span></td><td class="num save">37%</td><td><span class="badge b-below">Not safe</span></td></tr>
-</tbody>
-</table></div>
-<h3>All features combined</h3>
-<div class="scroll"><table>
-<thead><tr><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th><th class="num">Cost per 1,000</th></tr></thead>
-<tbody>
-<tr><td class="to">Sonnet 5.5</td><td class="num">39/50</td><td class="num">78%</td><td class="stat">64.8% to 87.2%</td><td class="num"><span class="money" data-usd="63.068680000000">$63.07</span></td></tr>
-<tr><td class="to">Haiku 5.5</td><td class="num">8/50</td><td class="num">16%</td><td class="stat">8.3% to 28.5%</td><td class="num"><span class="money" data-usd="3.223974000000">$3.22</span></td></tr>
+<tr class="v-row-below" data-saving="97.534186000000" data-share="0.9680028495955068"><td>contract-review <span class="sub">v1</span></td><td class="from">Opus 5.5</td><td class="to">Haiku 5.5</td><td class="stat">8.3% to 28.5%</td><td class="stat"><math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>16.0%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>8.3%</mn><mo>,</mo><mn>28.5%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>50</mn></math></td><td class="num save"><span class="money" data-usd="97.534186000000">$97.53</span></td><td class="num save">97%</td><td><span class="badge b-below">Fail</span></td></tr>
+<tr class="v-row-below" data-saving="37.689480000000" data-share="0.3740588355325266"><td>contract-review <span class="sub">v1</span></td><td class="from">Opus 5.5</td><td class="to">Sonnet 5.5</td><td class="stat">64.8% to 87.2%</td><td class="stat"><math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>78.0%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>64.8%</mn><mo>,</mo><mn>87.2%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>50</mn></math></td><td class="num save"><span class="money" data-usd="37.689480000000">$37.69</span></td><td class="num save">37%</td><td><span class="badge b-below">Fail</span></td></tr>
 </tbody>
 </table></div>
 <div class="help">
+<h3>What these tables are</h3>
+<p><strong>All results</strong> has one row per feature and cheaper model: what it would save and whether it passed. Pass rates are in the cards above.</p>
 <h3>Likely range</h3>
 <p>With a limited number of requests, the pass rate you measured could be off by luck. The <strong>likely range</strong> is where the true rate very likely (95%) sits. Tick <strong>Show likely ranges</strong> to see it.</p>
 <h3>Grader agreement</h3>
@@ -393,14 +395,7 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </details>
 
 <details class="part" id="insights" open>
-<summary><h2>Insights</h2></summary>
-<h3>Prompt and answer size</h3>
-<div class="scroll"><table>
-<thead><tr><th>Feature</th><th class="num">Avg prompt</th><th class="num">Fixed instructions</th><th class="num">Answer now</th><th>Answer on tested models</th><th class="num">Refusals</th><th class="num">max_tokens</th></tr></thead>
-<tbody>
-<tr><td>contract-review <span class="sub">v1</span></td><td class="num">7,695</td><td class="num">≈337 <span class="sub">4% of prompt</span></td><td class="num">3,499</td><td><div><strong>Haiku 5.5</strong> 4,909 <span class="warn-text">(+40%)</span></div><div><strong>Sonnet 5.5</strong> 4,768 <span class="warn-text">(+36%)</span></div></td><td class="num">0</td><td class="num">8,192</td></tr>
-</tbody>
-</table></div>
+<summary><h2>Insights <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <h3>Most expensive requests</h3>
 <details class="more">
 <summary>contract-review · v1: top 5, up to <span class="money" data-usd="0.127604000000">$0.13</span> each</summary>
@@ -417,16 +412,17 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </details>
 <div class="help">
 <h3>Reading the insights</h3>
-<p><strong>Avg prompt</strong> is what each request sent, in tokens, and <strong>Fixed instructions</strong> is how much of that is the same instruction text (the system prompt) sent with every request of that feature (estimated). A large share is a candidate for prompt caching or trimming. <strong>Answer now</strong> is your current model's average answer length; a tested model that writes much more (amber) gives back some of its saving. <strong>Refusals</strong> are answers a model declined to give. <strong>max_tokens</strong> shows the limit you set and, in green, a safer, tighter limit: twice the longest answer seen. <strong>Most expensive requests</strong> lists each feature's priciest calls, the first place to look for oversized prompts.</p>
+<p><strong>Most expensive requests</strong> lists each feature's priciest calls on your current model: the first place to look for oversized prompts or answers.</p>
 </div>
 </details>
 
 <details class="part" id="failures" open>
-<summary><h2>Failures</h2></summary>
+<summary><h2>Failures <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate catches several of the baseline&#39;s main risks: Provider&#39;s termination for convenience, uncapped cost-plus pricing with no audit right, one-sided force majeure and the survival drafting gap. But it rates the Recipient-favourable uncapped Provider indemnity and the injunction carve-out as risks and suggests concessions that would hurt its own side. It also misses the setoff and joint-Recipient issues and inflates the overall rating to high, so a general counsel relying on it would be misled.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">contract_type: &#34;Services Agreement (cost-plus provision…&#34; → &#34;Intercompany/Services Agreement (cost-p…&#34;; overall_risk: &#34;medium&#34; → &#34;high&#34;; parties #1: &#34;[Redacted] (Provider)&#34; → &#34;[Redacted Provider]&#34; (+3 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate catches several of the baseline&#39;s main risks: Provider&#39;s termination for convenience, uncapped cost-plus pricing with no audit right, one-sided force majeure and the survival drafting gap. But it rates the Recipient-favourable uncapped Provider indemnity and the injunction carve-out as risks and suggests concessions that would hurt its own side. It also misses the setoff and joint-Recipient issues and inflates the overall rating to high, so a general counsel relying on it would be misled.</p>
 <div class="example">
 <div><div class="label">Request <code>ABILITYINC_06_15_2020-EX-4.25-SERVICES AGREEMENT</code></div><pre>EXHIBIT 4.25 INFORMATION IN THIS EXHIBIT IDENTIFIED BY [ * * * ] IS CONFIDENTIAL AND HAS BEEN EXCLUDED BECAUSE IT IS BOTH (I) NOT MATERIAL AND (II) WOULD LIKELY CAUSE COMPETITIVE HARM TO THE REGISTRANT IF PUBLICLY DISCLOSED. SERVICES AGREEMENT This Services Agreement (this &#34;Agreement&#34;) is entered into on October 1, 2019 and is made effective as of November 1, 2019 (the &#34;Effective Date&#34;), by and between [ * * * ] (the &#34;Provider&#34;), and TELCOSTAR PTE, LTD., a company organized and existing under the laws of Singapore and Ability Computer &amp; Software Industries Ltd, a company organized and existing…</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Services Agreement (cost-plus provision of operational services and resources; amends and restates a prior Production Contract). Reviewed from the Recipient&#39;s side, on the assumption that Ability is the filing registrant.&#34;,&#34;parties&#34;:[&#34;[Redacted] (Provider)&#34;,&#34;TelcoStar Pte. Ltd. (Singapore), Recipient&#34;,&#34;Ability Computer &amp; Software Industries Ltd (Israel), Recipient&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Termination for convenience (Provider has it)&#34;,&#34;quote&#34;:&#34;Each of the Recipient and the Provider may, in their sole discretion, terminate this Agreement in whole or in part, at any time with…</pre></div>
@@ -435,9 +431,10 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate reviews the contract from the consultant&#39;s side rather than Adams Golf&#39;s, which is the likely client since Adams filed the contract with the SEC. It therefore misses the baseline&#39;s key risks, including Adams&#39; uncapped advertising indemnity, the SEC-disclosure gap in the confidentiality clause and the narrow morals clause. It also misreads the contract, claiming no injury carve-out exists despite s.8C.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">contract_type: &#34;Celebrity athlete endorsement and consu…&#34; → &#34;Celebrity endorsement agreement (golf e…&#34;; parties #1: &#34;Adams Golf, Ltd.&#34; → &#34;TOM WATSON (CONSULTANT)&#34;; parties #2: &#34;Tom Watson (Consultant)&#34; → &#34;ADAMS GOLF, LTD. (ADAMS GOLF)&#34; (+32 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate reviews the contract from the consultant&#39;s side rather than Adams Golf&#39;s, which is the likely client since Adams filed the contract with the SEC. It therefore misses the baseline&#39;s key risks, including Adams&#39; uncapped advertising indemnity, the SEC-disclosure gap in the confidentiality clause and the narrow morals clause. It also misreads the contract, claiming no injury carve-out exists despite s.8C.</p>
 <div class="example">
 <div><div class="label">Request <code>ADAMSGOLFINC_03_21_2005-EX-10.17-ENDORSEMENT AGREEMENT</code></div><pre>REDACTED COPY
 
@@ -472,9 +469,10 @@ NOW THEREFORE,…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate correctly flags the one-sided termination payment, the exclusivity, the assignment issue and the fee typo, and reaches the same high-risk &#39;do not sign&#39; conclusion. However, it misses several major risks the baseline identifies: no termination-for-cause or SLA, HDI control of the domain with unclear IP and customer-data ownership, no liability caps or indemnities, and confidentiality not surviving termination. It spends its slots on lower-value items such as venue and audit frequency instead.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">contract_type: &#34;Website Development, Hosting and E-comm…&#34; → &#34;Site Development and Hosting Agreement …&#34;; parties #1: &#34;…, Inc. (HDI), a New Jersey corporation&#34; → &#34;…, Inc. (HDI)&#34;; parties #2: &#34;…the Company), a Nevada corporation&#34; → &#34;…the Company)&#34; (+37 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate correctly flags the one-sided termination payment, the exclusivity, the assignment issue and the fee typo, and reaches the same high-risk &#39;do not sign&#39; conclusion. However, it misses several major risks the baseline identifies: no termination-for-cause or SLA, HDI control of the domain with unclear IP and customer-data ownership, no liability caps or indemnities, and confidentiality not surviving termination. It spends its slots on lower-value items such as venue and audit frequency instead.</p>
 <div class="example">
 <div><div class="label">Request <code>AMERICASSHOPPINGMALLINC_12_10_1999-EX-10.2-SITE DEVELOPMENT </code></div><pre>EXHIBIT 10.2
 
@@ -489,9 +487,10 @@ NOW THEREFORE,…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate misreads the release form: it treats the releasing shipper as remaining guarantor of demand charges, when the text says Transporter will waive that requirement, and it rates this error as a top &#39;high&#39; risk. It also inflates a division-as-party point to high and misses the baseline&#39;s key tariff-incorporation, fuel-retention and commencement/long-stop risks, so it is not a reliable substitute.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">contract_type: &#34;Firm natural gas transportation service…&#34; → &#34;Natural gas firm/interruptible transpor…&#34;; overall_risk: &#34;medium&#34; → &#34;high&#34;; parties #2: &#34;…any (Shipper / Releasing Shipper)&#34; → &#34;…any (Shipper)&#34; (+33 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate misreads the release form: it treats the releasing shipper as remaining guarantor of demand charges, when the text says Transporter will waive that requirement, and it rates this error as a top &#39;high&#39; risk. It also inflates a division-as-party point to high and misses the baseline&#39;s key tariff-incorporation, fuel-retention and commencement/long-stop risks, so it is not a reliable substitute.</p>
 <div class="example">
 <div><div class="label">Request <code>ATMOSENERGYCORP_11_22_2002-EX-10.17-TRANSPORTATION SERVICE A</code></div><pre>EXHIBIT 10.17
 
@@ -510,9 +509,10 @@ NOW THEREFORE,…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate captures several core risks: the unilaterally amendable, unseen Exhibit B, uncapped recall costs, the Club-set playoff fees, lack of exclusivity and the post-term trade use. However, it rates overall risk medium rather than high and omits the no-make-good/sole-discretion and contingent concession-rights risks. It also includes weaker points, such as the &#39;ambiguous expiry&#39; clause and joint-employer reasoning that mainly concerns the Club, so it is not substantively equivalent.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Sports sponsorship agreement (NFL team …&#34; → &#34;Sponsorship Agreement (NFL team, stadiu…&#34;; overall_risk: &#34;high&#34; → &#34;medium&#34;; parties #1: &#34;Jacksonville Jaguars, LLC (Club)&#34; → &#34;Jacksonville Jaguars, LLC&#34; (+3 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate captures several core risks: the unilaterally amendable, unseen Exhibit B, uncapped recall costs, the Club-set playoff fees, lack of exclusivity and the post-term trade use. However, it rates overall risk medium rather than high and omits the no-make-good/sole-discretion and contingent concession-rights risks. It also includes weaker points, such as the &#39;ambiguous expiry&#39; clause and joint-employer reasoning that mainly concerns the Club, so it is not substantively equivalent.</p>
 <div class="example">
 <div><div class="label">Request <code>ArcGroupInc_20171211_8-K_EX-10.1_10976103_EX-10.1_Sponsorshi</code></div><pre>Exhibit 10.1   JACKSONVILLE JAGUARS SPONSORSHIP AGREEMENT   This Sponsorship Agreement (this &#34;Agreement&#34;) is entered into as of November 27, 2017 (the &#34;Execution Date&#34;) by and between Jacksonville Jaguars, LLC, a Delaware limited liability company (&#34;Club&#34;), and The ARC Group, Inc., a Florida corporation (owner and operator of Dick&#39;s Wings and Grill) (&#34;Sponsor&#34;). This Agreement consists of this Sponsorship Agreement and Exhibits A and B hereto, each of which is incorporated into and forms a part of this Agreement by this reference.   RECITALS   A. Club owns and operates the National Football Le…</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Sports sponsorship agreement (NFL team sponsorship with trademark licence, advertising, hospitality and concessions benefits)&#34;,&#34;parties&#34;:[&#34;Jacksonville Jaguars, LLC (Club)&#34;,&#34;The ARC Group, Inc., owner and operator of Dick&#39;s Wings and Grill (Sponsor)&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Incorporated terms not provided / unilateral amendment&#34;,&#34;quote&#34;:&#34;Exhibit B (as it may be amended or otherwise modified from time to time, the \&#34;Terms and Conditions\&#34;)&#34;,&#34;why_it_matters&#34;:&#34;The termination, indemnity, liability, payment, approval and governing-law terms all sit in Exhibit B, which we have n…</pre></div>
@@ -521,9 +521,10 @@ NOW THEREFORE,…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate catches the uncapped indemnity, warranty disclaimer, missing schedules, quality termination and confidentiality gap, but it misses the baseline&#39;s high-severity contradictory licence-scope restriction and the reversed notice block. It also misreads the change-of-control clause, saying the licence can pass to the acquirer&#39;s affiliates when the contract forbids this, and proposes shortening a cure period that protects the Licensee.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">contract_type: &#34;…(intra-group spin-off license of the AR…&#34; → &#34;…(intra-group, post-spin-off, licensing …&#34;; overall_risk: &#34;medium&#34; → &#34;high&#34;; risks #1 › clause_type: &#34;Uncapped one-sided indemnity&#34; → &#34;Indemnification and liability cap&#34; (+33 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate catches the uncapped indemnity, warranty disclaimer, missing schedules, quality termination and confidentiality gap, but it misses the baseline&#39;s high-severity contradictory licence-scope restriction and the reversed notice block. It also misreads the change-of-control clause, saying the licence can pass to the acquirer&#39;s affiliates when the contract forbids this, and proposes shortening a cure period that protects the Licensee.</p>
 <div class="example">
 <div><div class="label">Request <code>ArconicRolledProductsCorp_20191217_10-12B_EX-2.7_11923804_EX</code></div><pre>Exhibit 2.7 FORM OF TRADEMARK LICENSE AGREEMENT THIS TRADEMARK LICENSE AGREEMENT (this &#34;Agreement&#34;), made and entered into as of the [ ] day of [ ], 2020 (the &#34;Effective Date&#34;), by and between ARCONIC INC., a corporation organized under the laws of Delaware (&#34;Licensee&#34;) and ARCONIC ROLLED PRODUCTS CORP., a corporation organized under the laws of Delaware (&#34;Licensor&#34;). WHEREAS, Licensor and Licensee entered into a Separation and Distribution Agreement having an effective date of the [ ] day of [ ], 2020 (&#34;Separation and Distribution Agreement&#34;); unless specifically defined in this Agreement, an…</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Trademark License Agreement (intra-group spin-off license of the ARMX mark under a Separation and Distribution Agreement). Reviewed from the Licensee&#39;s (Arconic Inc.) perspective.&#34;,&#34;parties&#34;:[&#34;Arconic Inc. (Licensee)&#34;,&#34;Arconic Rolled Products Corp. (Licensor)&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Uncapped one-sided indemnity&#34;,&#34;quote&#34;:&#34;arising out of or relating to any third-party claim concerning the Licensed Products and any acts or omissions of Licensee with respect to the Licensed Mark&#34;,&#34;why_it_matters&#34;:&#34;Licensee carries unlimited indemnity for any third-party claim touching the prod…</pre></div>
@@ -532,9 +533,10 @@ NOW THEREFORE,…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate is a competent review that matches the baseline on the top risks (redacted pricing reset, IP ownership with no licence, ICC arbitration in New York) and adds a fair point on the undefined End Date. However, it misses several substantive baseline findings: the possible retroactive repricing baseline, the entire-agreement clause that could override the GMA, the internal conflict between clauses 4.1 and 4.5 on affiliates, and the garbled consent wording that may give ATR a veto.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…nt No. 1 to an aircraft Global Maintena…&#34; → &#34;…nt No. 1 to Global Maintenance Agreemen…&#34;; parties #1: &#34;Azul Linhas Aéreas Brasileiras S/A (Com…&#34; → &#34;AZUL LINHAS AÉREAS BRASILEIRAS S/A&#34;; parties #2: &#34;Avions de Transport Régional, G.I.E. (A…&#34; → &#34;AVIONS DE TRANSPORT REGIONAL, G.I.E.&#34; (+2 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate is a competent review that matches the baseline on the top risks (redacted pricing reset, IP ownership with no licence, ICC arbitration in New York) and adds a fair point on the undefined End Date. However, it misses several substantive baseline findings: the possible retroactive repricing baseline, the entire-agreement clause that could override the GMA, the internal conflict between clauses 4.1 and 4.5 on affiliates, and the garbled consent wording that may give ATR a veto.</p>
 <div class="example">
 <div><div class="label">Request <code>AzulSa_20170303_F-1A_EX-10.3_9943903_EX-10.3_Maintenance Agr</code></div><pre>Execution version
 
@@ -577,9 +579,10 @@ Execution version   TABLE OF CONTENTS:   CLAUSE   PAGE
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate shares some core risks with the baseline (deadlock, uncapped indemnity, IP, data protection) but misreads the capital contributions, claiming JVLS&#39;s share is unvalued when both are stated at $3.5M. It also misses the IP problem that the Venture is not a legal entity, and omits the missing profit-sharing mechanism, the consent-based non-compete, the one-year confidentiality survival and voluntary exit being treated as breach. In their place it rates standard exculpation and an overstated venue conflict as major risks.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">contract_type: &#34;Contractual Joint Venture Agreement (Fl…&#34; → &#34;Contractual joint venture agreement (Fl…&#34;; parties #1: &#34;…ney.com, inc (Fort Lauderdale, FL)&#34; → &#34;…ney.com, inc&#34;; parties #2: &#34;JVLS, LLC dba Vaccines 2Go (Suwanee, GA)&#34; → &#34;JVLS, LLC dba Vaccines 2Go&#34; (+2 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate shares some core risks with the baseline (deadlock, uncapped indemnity, IP, data protection) but misreads the capital contributions, claiming JVLS&#39;s share is unvalued when both are stated at $3.5M. It also misses the IP problem that the Venture is not a legal entity, and omits the missing profit-sharing mechanism, the consent-based non-compete, the one-year confidentiality survival and voluntary exit being treated as breach. In their place it rates standard exculpation and an overstated venue conflict as major risks.</p>
 <div class="example">
 <div><div class="label">Request <code>BORROWMONEYCOM,INC_06_11_2020-EX-10.1-JOINT VENTURE AGREEMEN</code></div><pre>Exhibit 10.1
 
@@ -590,9 +593,10 @@ JOINT VENTURE AGREEMENT THIS JOINT VENTURE AGREEMENT (the &#34;Agreement&#34;) m
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate reaches the same overall conclusion and shares several key risks: missing ancillary agreements, no supply commitment, narrow termination, weak standby issuer and a narrow indemnity. However, its &#39;high&#39; fee-suspension risk misreads the contract, since the Base Servicing Fee is paid to Freedom, not Cherry Hill. It also omits the baseline&#39;s confidentiality gap, asymmetric representations and the risk that Freedom can raise the fee to shift economics.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;… Agreement (related-party framework for…&#34; → &#34;… Agreement (Excess MSR sale and flow ar…&#34;; parties #1: &#34;… Corporation (New Jersey corporation; o…&#34; → &#34;… Corporation&#34;; parties #2: &#34;…stment Corp. (Maryland corporation; new…&#34; → &#34;…stment Corp.&#34; (+35 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate reaches the same overall conclusion and shares several key risks: missing ancillary agreements, no supply commitment, narrow termination, weak standby issuer and a narrow indemnity. However, its &#39;high&#39; fee-suspension risk misreads the contract, since the Base Servicing Fee is paid to Freedom, not Cherry Hill. It also omits the baseline&#39;s confidentiality gap, asymmetric representations and the risk that Freedom can raise the fee to shift economics.</p>
 <div class="example">
 <div><div class="label">Request <code>CHERRYHILLMORTGAGEINVESTMENTCORP_09_26_2013-EX-10.1-Strategi</code></div><pre>Exhibit 10.1
 
@@ -611,9 +615,10 @@ WHEREAS, Cherry Hill is a newly formed affiliate of Freedom Mortgage that intend
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate misses both of the baseline&#39;s high-severity risks: the entire-agreement clause that could void the Share Subscription Agreement, and the absence of real confidentiality or IP protection. It also drops the listed-company disclosure issue, overrates a mutual loser-pays cost clause as high and &#39;one-way&#39;, and advises signing without escalation.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">contract_type: &#34;…illary to a Share Subscription Agreemen…&#34; → &#34;…illary to a share subscription for Taiw…&#34;; risks: 8 items → 7; summary: &#34;The alliance terms are largely soft, bu…&#34; → &#34;Sign only after negotiation: the most s…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate misses both of the baseline&#39;s high-severity risks: the entire-agreement clause that could void the Share Subscription Agreement, and the absence of real confidentiality or IP protection. It also drops the listed-company disclosure issue, overrates a mutual loser-pays cost clause as high and &#39;one-way&#39;, and advises signing without escalation.</p>
 <div class="example">
 <div><div class="label">Request <code>CHIPMOSTECHNOLOGIESBERMUDALTD_04_18_2016-EX-4.72-Strategic A</code></div><pre>Exhibit 4.72
 
@@ -632,9 +637,10 @@ WHEREAS, Tsinghua Unigroup actively searches for investment targets which ar…<
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers several of the same risks: the non-refundable payments with only a make-good remedy, the deemed material breach, the uncapped indemnity, thin exclusivity and the minimum payment. It entirely misses the baseline&#39;s top high-severity risk, the confidentiality carve-out that strips NDA protection from the Company&#39;s sales and customer data, and it also omits governing law and venue.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Online and television promotion / adver…&#34; → &#34;Internet promotion and advertising agre…&#34;; parties #2: &#34;Cyberian Outpost, Inc.&#34; → &#34;Cyberian Outpost, Inc. (the Company)&#34;; risks #1 › clause_type: &#34;Confidentiality gap / customer data use&#34; → &#34;Minimum payment and revenue share oblig…&#34; (+35 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers several of the same risks: the non-refundable payments with only a make-good remedy, the deemed material breach, the uncapped indemnity, thin exclusivity and the minimum payment. It entirely misses the baseline&#39;s top high-severity risk, the confidentiality carve-out that strips NDA protection from the Company&#39;s sales and customer data, and it also omits governing law and venue.</p>
 <div class="example">
 <div><div class="label">Request <code>CYBERIANOUTPOSTINC_07_09_1998-EX-10.13-PROMOTION AGREEMENT</code></div><pre>EXHIBIT 10.13                  Cyberian Outpost, Inc. has omitted from this Exhibit 10.13 portions of the Agreement for which Cyberian Outpost, Inc. has requested confidential treatment from the Securities and Exchange Commission. The portions of the Agreement for which confidential treatment has been requested are marked with X&#39;s in brackets and such confidential portions have been filed separately with the Securities and Exchange Commission.
 
@@ -647,9 +653,10 @@ This Promotion Agreement (the &#34;Agreement&#34;) is dated as of January 26, 19
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline on the core high risks: unilateral modification, the uncapped one-sided indemnity, the one-sided liability cap, the tracking/audit issue, licence revocation and the adhesion waiver. However, it spends a slot on commission changes, which duplicates the modification risk, and omits the unusual generic-keyword restrictions and the $55 sub-affiliate payout ceiling. It also wrongly asks for a fixed approval response period that the contract already sets at five business days, and gives a weaker overall recommendation.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…e affiliate / referral marketing agreem…&#34; → &#34;…e affiliate (referral) marketing agreem…&#34;; parties #1: &#34;Chase Bank USA, N.A. (&#34;Chase&#34;)&#34; → &#34;Chase Bank USA, N.A. (Chase)&#34;; parties #2: &#34;Affiliate (the registering website oper…&#34; → &#34;Affiliate (website operator enrolling i…&#34; (+33 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate matches the baseline on the core high risks: unilateral modification, the uncapped one-sided indemnity, the one-sided liability cap, the tracking/audit issue, licence revocation and the adhesion waiver. However, it spends a slot on commission changes, which duplicates the modification risk, and omits the unusual generic-keyword restrictions and the $55 sub-affiliate payout ceiling. It also wrongly asks for a fixed approval response period that the contract already sets at five business days, and gives a weaker overall recommendation.</p>
 <div class="example">
 <div><div class="label">Request <code>CreditcardscomInc_20070810_S-1_EX-10.33_362297_EX-10.33_Affi</code></div><pre>Exhibit 10.33   Last Updated: April 6, 2007     CHASE AFFILIATE AGREEMENT   THIS AGREEMENT sets forth the terms and conditions agreed to between Chase Bank USA, N.A. (?Chase?) and you as an &#34;Affiliate&#34; in the Chase Affiliate Program (the &#34;Affiliate Program&#34;). Once accepted into the Affiliate Program, an Affiliate can establish links from the Affiliate&#39;s Website to [Chase.com]. Chase will pay Affiliate a fee for each approved credit card account that originates from a link in Affiliate&#39;s Website.   THIS IS A LEGAL AND CONTRACTUALLY BINDING AGREEMENT BETWEEN AFFILIATE AND CHASE. TO APPLY TO THE …</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Online affiliate / referral marketing agreement (credit card referral program, click-through terms administered via LinkShare)&#34;,&#34;parties&#34;:[&#34;Chase Bank USA, N.A. (\&#34;Chase\&#34;)&#34;,&#34;Affiliate (the registering website operator; filed by CreditCards.com, Inc.)&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Unilateral modification of terms and commissions&#34;,&#34;quote&#34;:&#34;Chase reserves the right to change any and all of the terms and conditions in this Agreement, at any time and in its sole discretion, by posting a new agreement on its Website.&#34;,&#34;why_it_matters&#34;:&#34;Chase can cut commissions or redefine what count…</pre></div>
@@ -658,9 +665,10 @@ This Promotion Agreement (the &#34;Agreement&#34;) is dated as of January 26, 19
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches several of the same issues: the liability shield, the 60-day Sponsor exit, the flat fee, the vague scope and the same person signing for both sides. But it misses the perpetual term with no annual independent-trustee re-approval, the assignment/change-of-control gap and records ownership. It also treats the affiliated-party approval problem as only a medium governance point rather than a high Investment Company Act risk, and spends slots on lower-value items like governing law.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Fund sponsorship / administrative servi…&#34; → &#34;Investment company sponsorship agreemen…&#34;; parties #1: &#34;…dvisor Trust (Massachusetts business tr…&#34; → &#34;…dvisor Trust&#34;; parties #2: &#34;Domini Social Investments LLC (Sponsor)&#34; → &#34;Domini Social Investments LLC&#34; (+34 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches several of the same issues: the liability shield, the 60-day Sponsor exit, the flat fee, the vague scope and the same person signing for both sides. But it misses the perpetual term with no annual independent-trustee re-approval, the assignment/change-of-control gap and records ownership. It also treats the affiliated-party approval problem as only a medium governance point rather than a high Investment Company Act risk, and spends slots on lower-value items like governing law.</p>
 <div class="example">
 <div><div class="label">Request <code>DOMINIADVISORTRUST_02_18_2005-EX-99.(H)(2)-SPONSORSHIP AGREE</code></div><pre>Exhibit h(2)                               SPONSORSHIP AGREEMENT
 
@@ -677,9 +685,10 @@ This Promotion Agreement (the &#34;Agreement&#34;) is dated as of January 26, 19
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches the main issues (the uncapped IP indemnity, third-party sports rights, the trademark grant, the blank exclusivity box and the undefined revenue base) and reaches the same &#39;don&#39;t sign&#39; conclusion. However, it switches between arguing for Licensor and for plan_b, which leaves a GC unsure whose interests it serves, and it contains errors: &#39;raising&#39; the audit threshold to 5% would actually lower it, and it misses the defective &#39;laws of the United States&#39; choice of law.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Content Licensing / Revenue-Share Distr…&#34; → &#34;Content licensing and distribution agre…&#34;; parties #2: &#34;PLAN_B MEDIA AG (plan_b / Licensee)&#34; → &#34;PLAN_B MEDIA AG (plan_b, Licensee)&#34;; risks #1 › clause_type: &#34;Uncapped IP indemnity and warranty&#34; → &#34;Indemnity and uncapped liability&#34; (+34 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches the main issues (the uncapped IP indemnity, third-party sports rights, the trademark grant, the blank exclusivity box and the undefined revenue base) and reaches the same &#39;don&#39;t sign&#39; conclusion. However, it switches between arguing for Licensor and for plan_b, which leaves a GC unsure whose interests it serves, and it contains errors: &#39;raising&#39; the audit threshold to 5% would actually lower it, and it misses the defective &#39;laws of the United States&#39; choice of law.</p>
 <div class="example">
 <div><div class="label">Request <code>DataCallTechnologies_20060918_SB-2A_EX-10.9_944510_EX-10.9_C</code></div><pre>Exhibit 10.9
 
@@ -700,9 +709,10 @@ This Promotion Agreement (the &#34;Agreement&#34;) is dated as of January 26, 19
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches the uncapped indemnity, the absolute product warranties and the unvested equity, and it reaches the same high overall rating. However, it omits the missing morals clause and the deemed-rejection approval/Term-only usage risk, underplays the post-termination payment exposure and the up-front equity, and spends slots on minor items (expenses, auto-renewal) and a confused-perspective point on the press-release forfeiture.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Celebrity endorsement / spokesperson ag…&#34; → &#34;Celebrity spokesperson and endorsement …&#34;; risks #1 › clause_type: &#34;Up-front equity with no vesting or claw…&#34; → &#34;Indemnity (uncapped, broad scope)&#34;; risks #1 › quote: &#34;ESSI will provide Talent with one-milli…&#34; → &#34;ESSI hereby agrees to indemnify, defend…&#34; (+35 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches the uncapped indemnity, the absolute product warranties and the unvested equity, and it reaches the same high overall rating. However, it omits the missing morals clause and the deemed-rejection approval/Term-only usage risk, underplays the post-termination payment exposure and the up-front equity, and spends slots on minor items (expenses, auto-renewal) and a confused-perspective point on the press-release forfeiture.</p>
 <div class="example">
 <div><div class="label">Request <code>EcoScienceSolutionsInc_20171117_8-K_EX-10.1_10956472_EX-10.1</code></div><pre>ENDORSEMENT AGREEMENT
 
@@ -719,9 +729,10 @@ AGREEMENT
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches the main issues (uncapped one-sided indemnity, the Programmer-only termination right, the Studio Lease trigger, the force majeure carve-out and the missing venue clause), but it misses the baseline&#39;s key escalation point: the same officer signed for both parties in a zero-fee related-party deal. It also rates the FCC-mandated Licensee control clause as high risk, which is standard boilerplate, and gives a different overall rating (high vs medium).</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;… Agreement (FCC time brokerage; WLIB-AM…&#34; → &#34;… Agreement (radio HD-2 channel simulcas…&#34;; overall_risk: &#34;medium&#34; → &#34;high&#34;; parties #2: &#34;… (Programmer; Emmis subsidiary)&#34; → &#34;… (Programmer)&#34; (+33 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches the main issues (uncapped one-sided indemnity, the Programmer-only termination right, the Studio Lease trigger, the force majeure carve-out and the missing venue clause), but it misses the baseline&#39;s key escalation point: the same officer signed for both parties in a zero-fee related-party deal. It also rates the FCC-mandated Licensee control clause as high risk, which is standard boilerplate, and gives a different overall rating (high vs medium).</p>
 <div class="example">
 <div><div class="label">Request <code>EmmisCommunicationsCorp_20191125_8-K_EX-10.6_11906433_EX-10.</code></div><pre>Exhibit 10.6 LOCAL PROGRAMMING AND MARKETING AGREEMENT (WQHT HD2)
 
@@ -734,9 +745,10 @@ A. Licensee owns and operates the following radio station (the &#34;Station&#34;
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches the main risks: the reputational termination right, change of control, approval-driven cancellation, the unclear pin-pad offset against the $150,000 fee, and the uncapped indemnity. It reaches the same &#39;negotiate&#39; conclusion. However, it misses the unscoped ZeeTour development and co-venture obligation and the SEC-disclosure confidentiality conflict, and it misreads Section 19 as a risk to Freeze Tag when it actually protects Freeze Tag&#39;s information.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Corporate cause-marketing sponsorship a…&#34; → &#34;Corporate sponsorship and trademark lic…&#34;; parties #1: &#34;… Tag, Inc. (Company / Sponsor)&#34; → &#34;… Tag, Inc. (Delaware corporation, Compa…&#34;; parties #2: &#34;…tion, Inc. (Association)&#34; → &#34;…tion, Inc. (Ohio not-for-profit, Associ…&#34; (+35 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches the main risks: the reputational termination right, change of control, approval-driven cancellation, the unclear pin-pad offset against the $150,000 fee, and the uncapped indemnity. It reaches the same &#39;negotiate&#39; conclusion. However, it misses the unscoped ZeeTour development and co-venture obligation and the SEC-disclosure confidentiality conflict, and it misreads Section 19 as a risk to Freeze Tag when it actually protects Freeze Tag&#39;s information.</p>
 <div class="example">
 <div><div class="label">Request <code>FreezeTagInc_20180411_8-K_EX-10.1_11139603_EX-10.1_Sponsorsh</code></div><pre>EXHIBIT 10.1
 
@@ -747,9 +759,10 @@ Corporate Sponsorship Agreement Between American Diabetes Association and Freeze
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate is a competent review that matches the baseline on the non-circumvention, forfeiture, broker-dealer, confidentiality and indemnity risks and on the overall high rating. However, it misses the IP/work-product ownership gap, which the instructions explicitly flag. It also omits the baseline&#39;s key finding that the Consultant appears to take 100% of inventory sale proceeds uncapped through a likely related-party Jetco arrangement, along with the lack of a payment schedule or proration.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…reement (independent contractor, M&amp;A an…&#34; → &#34;…reement (individual consultant, transac…&#34;; risks #1 › clause_type: &#34;…rcumvention / restrictive covenant on t…&#34; → &#34;…rcumvention and exclusivity over introd…&#34;; risks #1 › quote: &#34;neither it n…&#34; → &#34;The Company further agrees that neither……&#34; (+31 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate is a competent review that matches the baseline on the non-circumvention, forfeiture, broker-dealer, confidentiality and indemnity risks and on the overall high rating. However, it misses the IP/work-product ownership gap, which the instructions explicitly flag. It also omits the baseline&#39;s key finding that the Consultant appears to take 100% of inventory sale proceeds uncapped through a likely related-party Jetco arrangement, along with the lack of a payment schedule or proration.</p>
 <div class="example">
 <div><div class="label">Request <code>GLOBALTECHNOLOGIESLTD_06_08_2020-EX-10.16-CONSULTING AGREEME</code></div><pre>Exhibit 10.16 CONSULTING AGREEMENT This Consulting Agreement (the &#34;Agreement&#34;) is made and entered into as of this 2nd day of January 2020, by and between Global Technologies, Ltd (hereinafter the &#34;Company&#34;), a Delaware corporation whose address is 501 1st Ave N., Suite 901, St. Petersburg, FL 33701 and Timothy Cabrera (hereinafter the &#34;Consultant&#34;), an individual whose address is 11718 SE Federal Hwy., Suite 372, Hobe Sound, FL 33455 (individually, a &#34;Party&#34;; collectively, the &#34;Parties&#34;). This Agreement is non-exclusive. RECITALS WHEREAS, the Company has asked to retain Consultant to provide …</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Consulting Agreement (independent contractor, M&amp;A and sales advisory)&#34;,&#34;parties&#34;:[&#34;Global Technologies, Ltd (Company)&#34;,&#34;Timothy Cabrera (Consultant)&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Non-circumvention / restrictive covenant on the Company&#34;,&#34;quote&#34;:&#34;neither it nor its employees, affiliates or assigns, shall enter into, or otherwise arrange (either for it/him/herself, or any other person or entity) any business relationship, contact any person regarding such Opportunity&#34;,&#34;why_it_matters&#34;:&#34;With no time limit and an open-ended definition of &#39;Opportunity&#39; (investors, lenders, any entity)…</pre></div>
@@ -758,9 +771,10 @@ Corporate Sponsorship Agreement Between American Diabetes Association and Freeze
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate shares the core risks (lock-up timing, hedging ban, no registration rights, issuer-counsel legend control, family attribution) and the medium overall rating. However, it omits the tax continuity-of-interest representation and the missing termination-if-merger-fails clause, and it ranks severity differently. It also adds weaker points (forum, legend naming) and a muddled hedging suggestion that ignores pooling requirements.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Affiliate Agreement (Rule 145 / pooling…&#34; → &#34;SEC Rule 145 affiliate agreement (share…&#34;; parties: 3 items → 2; risks: 8 items → 7 (+1 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate shares the core risks (lock-up timing, hedging ban, no registration rights, issuer-counsel legend control, family attribution) and the medium overall rating. However, it omits the tax continuity-of-interest representation and the missing termination-if-merger-fails clause, and it ranks severity differently. It also adds weaker points (forum, legend naming) and a muddled hedging suggestion that ignores pooling requirements.</p>
 <div class="example">
 <div><div class="label">Request <code>GULFSOUTHMEDICALSUPPLYINC_12_24_1997-EX-4-AFFILIATE AGREEMEN</code></div><pre>EXHIBIT 4                                 AFFILIATE AGREEMENT                               -------------------
 
@@ -777,9 +791,10 @@ Gentlemen:
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches the core risks: the take-or-pay MOQ, the uncapped one-sided indemnity, end-user liability with a unilaterally amendable EULA, and the asymmetric liability cap. However, it misreads the auto-renewal clause: either party can exit on 3 months&#39; notice and the MOQ applies only to the Initial Term, so there is no renewal lock-in. It also omits the post-termination customer-data handover and the warranty/no-returns risk, and underplays the health-data/HIPAA exposure.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…n-exclusive product reseller agreement …&#34; → &#34;…n-exclusive reseller agreement (Walabot…&#34;; risks #1 › clause_type: &#34;Minimum purchase commitment (take-or-pa…&#34; → &#34;Limitation of liability (one-sided cap)&#34;; risks #1 › quote: &#34;then Reseller shall pay Supplier a sum …&#34; → &#34;THE AGGREGATE LIABILITY OF SUPPLIER UND…&#34; (+32 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches the core risks: the take-or-pay MOQ, the uncapped one-sided indemnity, end-user liability with a unilaterally amendable EULA, and the asymmetric liability cap. However, it misreads the auto-renewal clause: either party can exit on 3 months&#39; notice and the MOQ applies only to the Initial Term, so there is no renewal lock-in. It also omits the post-termination customer-data handover and the warranty/no-returns risk, and underplays the health-data/HIPAA exposure.</p>
 <div class="example">
 <div><div class="label">Request <code>HealthcareIntegratedTechnologiesInc_20190812_8-K_EX-10.1_117</code></div><pre>WALABOT-HOME RESELLER AGREEMENT This Walabot-HOME Reseller Agreement (&#34;Agreement&#34;) is made and entered into as of this 31 day of July 2019 (&#34;Effective Date&#34;) by and between Vayyar Imaging Ltd., having its principal place of business at 3 Avraham Giron St., POB. 325, Yehud 5621717, Israel (&#34;Supplier&#34;), and Inde Living Holdings, Inc., having its principal place of business at 1462 Rudder Lane, Knoxville, TN 37919 (&#34;Reseller&#34;). Vayyar and Reseller shall be referred to individually as &#34;Party&#34; and collectively as &#34;Parties&#34;. 1. Definitions. The following capitalized terms shall have the following me…</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Non-exclusive product reseller agreement (Walabot-HOME fall-detection devices, USA territory), reviewed from the Reseller&#39;s side&#34;,&#34;parties&#34;:[&#34;Vayyar Imaging Ltd. (Supplier)&#34;,&#34;Inde Living Holdings, Inc. (Reseller)&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Minimum purchase commitment (take-or-pay)&#34;,&#34;quote&#34;:&#34;then Reseller shall pay Supplier a sum equal to the shortfall, within 30 days after the end of the Initial Term&#34;,&#34;why_it_matters&#34;:&#34;Reseller must pay the full MOQ value whatever the market demand, and Supplier can still reject Orders at its discretion, so Reseller could be forced to pay for…</pre></div>
@@ -788,9 +803,10 @@ Gentlemen:
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate flags most of the baseline&#39;s risks (fee forfeiture, absent liability terms, no termination right, fee-schedule gaps, change fees, absent IP terms, exclusions, dispute resolution) and reaches the same overall high rating. However, it proposes capping the architect&#39;s liability, which works against the client, and it omits the confidentiality gap, the permissive, interpretation-only arbitration scope and the words/figures mismatch. It also downgrades IP to medium and relies on some strained quotes.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…chitectural design, permitting and cons…&#34; → &#34;…chitectural and engineering outsourcing…&#34;; parties #2: &#34;…B, architect/consultant)&#34; → &#34;…B, architect)&#34;; risks #1 › clause_type: &#34;One-sided refund / forfeiture of fees&#34; → &#34;Fee refund / termination asymmetry&#34; (+33 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate flags most of the baseline&#39;s risks (fee forfeiture, absent liability terms, no termination right, fee-schedule gaps, change fees, absent IP terms, exclusions, dispute resolution) and reaches the same overall high rating. However, it proposes capping the architect&#39;s liability, which works against the client, and it omits the confidentiality gap, the permissive, interpretation-only arbitration scope and the words/figures mismatch. It also downgrades IP to medium and relies on some strained quotes.</p>
 <div class="example">
 <div><div class="label">Request <code>ImperialGardenResortInc_20161028_DRS (on F-1)_EX-10.13_99631</code></div><pre>Exhibit 10.13   Outsourcing Contract on Development of Miaoli Royal Resort Hotel   Planning Unit: Chang Chen-Bin Architects Office October 29, 2015
 
@@ -811,9 +827,10 @@ Source: IMPERIAL GARDEN &amp; RESORT, INC., DRS (on F-1), 10/28/2016
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate catches the one-sided Fund indemnity, the 15-day termination trigger and the governing-law gap. It misses the narrow distributor indemnity, the same-signatory conflict, the confidentiality gap and the missing audit rights. It also wrongly says late notice does not defeat the indemnity, frames the Fund&#39;s shorter 60-day notice as a disadvantage, and flags a clause that only creates risk for Integrity.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">contract_type: &#34;Mutual fund distribution (principal und…&#34; → &#34;Principal underwriter distribution and …&#34;; parties #1: &#34;…nment Fund (series of The Integrity Fun…&#34; → &#34;…nment Fund (the Fund), a series of The …&#34;; parties #2: &#34;…ributor, LLC&#34; → &#34;…ributor, LLC (Integrity), principal und…&#34; (+34 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate catches the one-sided Fund indemnity, the 15-day termination trigger and the governing-law gap. It misses the narrow distributor indemnity, the same-signatory conflict, the confidentiality gap and the missing audit rights. It also wrongly says late notice does not defeat the indemnity, frames the Fund&#39;s shorter 60-day notice as a disadvantage, and flags a clause that only creates risk for Integrity.</p>
 <div class="example">
 <div><div class="label">Request <code>IntegrityFunds_20200121_485BPOS_EX-99.E UNDR CONTR_11948727_</code></div><pre>DISTRIBUTION AND SERVICES AGREEMENT January 18, 2020 This is to confirm that, in consideration of the agreements hereinafter contained, the undersigned, the Integrity Short Term Government Fund, (the &#34;Fund&#34;), an open-end, diversified, management investment company organized as a series of The Integrity Funds, a Delaware statutory trust, has agreed that Integrity Funds Distributor, LLC, (&#34;Integrity&#34;), shall be, for the period of this distribution agreement (the &#34;Agreement&#34;), the principal underwriter of shares issued by the Fund, including such classes of shares as may now or hereafter be autho…</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Mutual fund distribution (principal underwriter) and services agreement under the 1940 Act and a Rule 12b-1 plan&#34;,&#34;parties&#34;:[&#34;Integrity Short Term Government Fund (series of The Integrity Funds, a Delaware statutory trust)&#34;,&#34;Integrity Funds Distributor, LLC&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;One-sided, uncapped indemnity by the Fund&#34;,&#34;quote&#34;:&#34;The Fund agrees to indemnify, defend, and hold Integrity... free and harmless from and against any and all claims, demands, liabilities, and expenses&#34;,&#34;why_it_matters&#34;:&#34;The Fund carries uncapped exposure for any actual or alleged misstatement in…</pre></div>
@@ -822,9 +839,10 @@ Source: IMPERIAL GARDEN &amp; RESORT, INC., DRS (on F-1), 10/28/2016
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate reaches the same overall verdict (high risk, negotiate) and covers liability, the non-compete, territory removal, change of control, payment and termination. However, it misses the confidentiality gap around handing over customer and prospect data and the lack of any cure period for breach. It also rates 90-day termination for convenience as only medium and overstates the minimum purchase clause, whose quantities are still to be agreed, so its risk prioritisation differs materially from the baseline.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Exclusive international distribution ag…&#34; → &#34;Exclusive distributor agreement for med…&#34;; parties #2: &#34;[Distributor - name not completed]&#34; → &#34;[*] (Distributor, unnamed; risks assess…&#34;; risks #1 › clause_type: &#34;Termination for convenience / no termin…&#34; → &#34;Limitation of liability&#34; (+34 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate reaches the same overall verdict (high risk, negotiate) and covers liability, the non-compete, territory removal, change of control, payment and termination. However, it misses the confidentiality gap around handing over customer and prospect data and the lack of any cure period for breach. It also rates 90-day termination for convenience as only medium and overstates the minimum purchase clause, whose quantities are still to be agreed, so its risk prioritisation differs materially from the baseline.</p>
 <div class="example">
 <div><div class="label">Request <code>LUCIDINC_04_15_2011-EX-10.9-DISTRIBUTOR AGREEMENT</code></div><pre>EXHIBIT 10.9    DISTRIBUTOR AGREEMENT     This Distributor Agreement (the &#39;Agreement&#39;) dated [*] is between     Lucid Inc., a New York corporation, having a principal place of business at 2320 Brighton Henrietta T/L Road, Rochester NY 14623 And [*]  (&#39;Distributor&#39;)     For good and valuable consideration, the parties hereby agree:     1. Appointment     A) Lucid appoints the Distributor and the Distributor accepts appointment as an exclusive authorized Lucid Distributor. The Distributor will be  entitled to purchase certain Lucid products and resell them to End User customers within the follow…</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Exclusive international distribution agreement for medical imaging devices (Lucid&#39;s standard form, reviewed from the Distributor&#39;s perspective)&#34;,&#34;parties&#34;:[&#34;Lucid Inc. (New York corporation, supplier)&#34;,&#34;[Distributor - name not completed]&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Termination for convenience / no termination compensation&#34;,&#34;quote&#34;:&#34;Either party may terminate this agreement by providing Ninety days Written Notice.&#34;,&#34;why_it_matters&#34;:&#34;Lucid can end the &#39;three-year exclusive&#39; appointment on 90 days&#39; notice, and clause 17B excludes recovery of &#39;market development costs&#39;. The Distri…</pre></div>
@@ -833,9 +851,10 @@ Source: IMPERIAL GARDEN &amp; RESORT, INC., DRS (on F-1), 10/28/2016
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches the blank price, exclusivity, the force-majeure catch-all, the compliance mis-reference and the renewal mechanics, but it misses the baseline&#39;s high-severity related-party issue (the same signatory on both sides, requiring conflicts approval). It also downgrades the crew-negligence exculpation to medium and omits the venue and confidentiality gaps, so the escalation advice differs materially.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;… agreement (affreightment / time-charte…&#34; → &#34;… agreement (vessel-based bulk fuel tran…&#34;; risks #1 › clause_type: &#34;Pricing – missing core commercial term&#34; → &#34;Pricing / missing material term&#34;; risks #1 › suggested_change: &#34;…gallon rate (or a rate schedule by rout…&#34; → &#34;…gallon rate and, if needed, a rate sche…&#34; (+32 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches the blank price, exclusivity, the force-majeure catch-all, the compliance mis-reference and the renewal mechanics, but it misses the baseline&#39;s high-severity related-party issue (the same signatory on both sides, requiring conflicts approval). It also downgrades the crew-negligence exculpation to medium and omits the venue and confidentiality gaps, so the escalation advice differs materially.</p>
 <div class="example">
 <div><div class="label">Request <code>MARTINMIDSTREAMPARTNERSLP_01_23_2004-EX-10.3-TRANSPORTATION </code></div><pre>EXHIBIT 10.3
 
@@ -854,9 +873,10 @@ The…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches the core risks: the Licensor&#39;s termination-for-convenience right, the uncapped indemnity, automatic termination on a change of adviser, the change-of-control veto and the prior-approval requirement. However, it misses the warranty disclaimer on title and non-infringement, and it treats the lack of a wind-down period only inside its suggested changes rather than as a risk of its own. It also pads the list with weak items: a &#39;perpetual term&#39; complaint, although a licensee can simply stop using a royalty-free licence, and the standard goodwill assignmen…</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;… Agreement (affiliate brand licence fro…&#34; → &#34;… Agreement (Licensor-favourable; Licens…&#34;; overall_risk: &#34;medium&#34; → &#34;high&#34;; parties #2: &#34;…Lending Fund, a Delaware corporation (L…&#34; → &#34;…Lending Fund (Licensee)&#34; (+34 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches the core risks: the Licensor&#39;s termination-for-convenience right, the uncapped indemnity, automatic termination on a change of adviser, the change-of-control veto and the prior-approval requirement. However, it misses the warranty disclaimer on title and non-infringement, and it treats the lack of a wind-down period only inside its suggested changes rather than as a risk of its own. It also pads the list with weak items: a &#39;perpetual term&#39; complaint, although a licensee can simply stop using a royalty-free licence, and the standard goodwill assignmen…</p>
 <div class="example">
 <div><div class="label">Request <code>MorganStanleyDirectLendingFund_20191119_10-12GA_EX-10.5_1189</code></div><pre>Exhibit 10.5 TRADEMARK LICENSE AGREEMENT This TRADEMARK LICENSE AGREEMENT (the &#34;Agreement&#34;) is effective as of the [·] day of [·], 2019 (&#34;Effective Date&#34;) between Morgan Stanley Investment Management Inc. (&#34;Licensor&#34;), and Morgan Stanley Direct Lending Fund, a Delaware corporation (&#34;Licensee&#34;). WHEREAS, Licensor is the owner of all rights to the trademark &#34;Morgan Stanley&#34; and the &#34;Morgan Stanley&#34; design (collectively, the &#34;Brand&#34;); WHEREAS, Licensee is a closed-end investment company that has elected to be treated as a business development company under the Investment Company Act of 1940, as a…</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Trademark License Agreement (affiliate brand licence from investment adviser&#39;s parent to a business development company), reviewed from the Licensee&#39;s perspective&#34;,&#34;parties&#34;:[&#34;Morgan Stanley Investment Management Inc. (Licensor)&#34;,&#34;Morgan Stanley Direct Lending Fund, a Delaware corporation (Licensee)&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Termination for convenience (Licensor only)&#34;,&#34;quote&#34;:&#34;Licensor reserves the right to terminate this Agreement immediately upon written notice for any reason&#34;,&#34;why_it_matters&#34;:&#34;The Fund&#39;s corporate name and all its filings and marketing depend on the Bran…</pre></div>
@@ -865,9 +885,10 @@ The…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers most of the baseline&#39;s risks: the purchase option walk-away, the ROFR, the liability carve-out, escalating advances, exclusivity, drafting and date errors, and auto-renewal. However, it wrongly calls the advance-repayment clause ambiguous about direction, when it plainly requires the Licensor to refund unearned advances. That misreading misses the real credit risk of recovering those funds, and the candidate also omits the deleted 14.2(b) termination right and the related-party concerns.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…mendment to Software Distributor (Licen…&#34; → &#34;…mendment to Distributor Agreement (soft…&#34;; parties #3: &#34;…or, joining for Sections 15.11 and 15.1…&#34; → &#34;…or, joining party)&#34;; risks #1 › clause_type: &#34;Minimum commitment / escalating royalty…&#34; → &#34;Option to purchase Licensor (Section 15…&#34; (+33 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers most of the baseline&#39;s risks: the purchase option walk-away, the ROFR, the liability carve-out, escalating advances, exclusivity, drafting and date errors, and auto-renewal. However, it wrongly calls the advance-repayment clause ambiguous about direction, when it plainly requires the Licensor to refund unearned advances. That misreading misses the real credit risk of recovering those funds, and the candidate also omits the deleted 14.2(b) termination right and the related-party concerns.</p>
 <div class="example">
 <div><div class="label">Request <code>NEONSYSTEMSINC_03_01_1999-EX-10.5-DISTRIBUTOR AGREEMENT_Amen</code></div><pre>21
 
@@ -892,9 +913,10 @@ The…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers the main overlapping risks: the undefined fees and discretionary set-off, the uncapped one-way indemnity, 30-day termination, the missing forum clause and drafting defects. However, it omits the confidentiality carve-out gap, the release of accrued liabilities under the prior agreement, and the undefined &#39;Indemnified Parties&#39; third-party enforcement issue, and it overrates termination as high while calling a two-party agreement &#39;multi-party&#39;.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…ntra-group sub-investment management, s…&#34; → &#34;…ntra-group services and sub-investment …&#34;; parties #1: &#34;…gement, L.P. (Oaktree US)&#34; → &#34;…gement, L.P.&#34;; parties #2: &#34;…nal) Limited (Sub-Advisor)&#34; → &#34;…nal) Limited&#34; (+2 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers the main overlapping risks: the undefined fees and discretionary set-off, the uncapped one-way indemnity, 30-day termination, the missing forum clause and drafting defects. However, it omits the confidentiality carve-out gap, the release of accrued liabilities under the prior agreement, and the undefined &#39;Indemnified Parties&#39; third-party enforcement issue, and it overrates termination as high while calling a two-party agreement &#39;multi-party&#39;.</p>
 <div class="example">
 <div><div class="label">Request <code>OAKTREECAPITALGROUP,LLC_03_02_2020-EX-10.8-Services Agreemen</code></div><pre>Exhibit 10.8
 
@@ -929,9 +951,10 @@ RECITA…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers the liability cap, data handling, lock-in, dispute conflict and fixed fee with no SLAs, and reaches the same high overall rating. However, it misses the baseline&#39;s related-party, retroactive-memorialization and transfer-pricing red flag, the vague scope and the lack of audit rights for PC Financial. It also downgrades the USD 11.6m fixed-fee risk to medium and spends slots on weaker points such as confidentiality survival and withholding framed from Mobimagic&#39;s side.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Outsourced IT platform maintenance and …&#34; → &#34;Service Agreement (system maintenance a…&#34;; parties #1: &#34;…vate Limited (India, RBI-registered NBF…&#34; → &#34;…vate Limited&#34;; parties #2: &#34;…ic Co., Ltd. (People&#39;s Republic of Chin…&#34; → &#34;…ic Co., Ltd.&#34; (+35 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers the liability cap, data handling, lock-in, dispute conflict and fixed fee with no SLAs, and reaches the same high overall rating. However, it misses the baseline&#39;s related-party, retroactive-memorialization and transfer-pricing red flag, the vague scope and the lack of audit rights for PC Financial. It also downgrades the USD 11.6m fixed-fee risk to medium and spends slots on weaker points such as confidentiality survival and withholding framed from Mobimagic&#39;s side.</p>
 <div class="example">
 <div><div class="label">Request <code>OPERALTD_04_30_2020-EX-4.14-SERVICE AGREEMENT</code></div><pre>Exhibit 4.14 SERVICE AGREEMENT This Service Agreement (&#34;Agreement&#34;) is entered into on April. 1st 2019 (&#34;Effective Date&#34;) by and between: PC Financial Services Private Limited, a India company with an address at Building RZ-2, Pole No.-3, G/F Kapashera, Near HDFC Bank, New Delhi (&#34;PC Financial&#34;), a registered Non-banking Financial Company (NBFC) in India; and Mobimagic Co., Ltd., a company Incorporated under the laws of the People &#39;s Republic of China with its principal place of business at Room 1110-046, A District, No. 1 Building, No.18 East Road, Zhongguancun, Haidlan District, Beijing City…</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Outsourced IT platform maintenance and data processing services agreement (cross-border, India–China), apparently between related parties&#34;,&#34;parties&#34;:[&#34;PC Financial Services Private Limited (India, RBI-registered NBFC) – customer&#34;,&#34;Mobimagic Co., Ltd. (People&#39;s Republic of China) – service provider&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Fixed fee with no deliverables or service levels&#34;,&#34;quote&#34;:&#34;PC Financial shall pay to Mobimagic a fixed service fee in the amount of 970,000 United States Dollars (USD 970,000) for each month&#34;,&#34;why_it_matters&#34;:&#34;PC Financial is committed to about USD 11.6m a…</pre></div>
@@ -940,9 +963,10 @@ RECITA…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers most of the baseline&#39;s key risks: the non-circumvention tail, UTK-set markup pricing, the stock issuance and vesting problem, the injunctive relief clause and subsidiary assignment, and it reaches the same high overall rating. However, it misreads the contract in places. It calls AVDU&#39;s indemnity broader than UTK&#39;s and the confidentiality duties one-sided, when both clauses are essentially mirror-image, and it ranks the indemnity as the top high risk on that mistaken basis.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…ic Alliance / Technology Scouting Servi…&#34; → &#34;…ic Alliance Agreement (technology acqui…&#34;; risks #1 › clause_type: &#34;Non-circumvention / post-termination re…&#34; → &#34;Uncapped mutual indemnity&#34;; risks #1 › quote: &#34;AVDU shall be prohibited from acquiring…&#34; → &#34;AVDU shall indemnify, defend and hold h…&#34; (+34 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers most of the baseline&#39;s key risks: the non-circumvention tail, UTK-set markup pricing, the stock issuance and vesting problem, the injunctive relief clause and subsidiary assignment, and it reaches the same high overall rating. However, it misreads the contract in places. It calls AVDU&#39;s indemnity broader than UTK&#39;s and the confidentiality duties one-sided, when both clauses are essentially mirror-image, and it ranks the indemnity as the top high risk on that mistaken basis.</p>
 <div class="example">
 <div><div class="label">Request <code>ORBSATCORP_08_17_2007-EX-7.3-STRATEGIC ALLIANCE AGREEMENT</code></div><pre>Exhibit 7.3
 
@@ -965,9 +989,10 @@ NOW THEREFORE, in consideration of the mutual promise made in this Agre…</pre>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate misses the baseline&#39;s top high-severity risk: Playa surrendering its exclusive Master Development Agreement rights for a short, weak right of first offer. It also omits the missing confidentiality and non-circumvention protection for shared deal information, awards binding non-signatory affiliates, and consolidation with franchise disputes. Several of its substitutes are lower-value or partly mistaken, such as treating the &#39;Exhibit&#39; label as a drafting defect, so its findings and priorities diverge materially.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">contract_type: &#34;…development right of first offer and in……&#34; → &#34;…development and management alignment fo……&#34;; parties #1: &#34;…rica, L.L.C. (Hyatt)&#34; → &#34;…rica, L.L.C.&#34;; parties #2: &#34;Playa Hotels &amp; Resorts, B.V. (Playa)&#34; → &#34;Playa Hotels &amp; Resorts, B.V.&#34; (+33 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate misses the baseline&#39;s top high-severity risk: Playa surrendering its exclusive Master Development Agreement rights for a short, weak right of first offer. It also omits the missing confidentiality and non-circumvention protection for shared deal information, awards binding non-signatory affiliates, and consolidation with franchise disputes. Several of its substitutes are lower-value or partly mistaken, such as treating the &#39;Exhibit&#39; label as a drafting defect, so its findings and priorities diverge materially.</p>
 <div class="example">
 <div><div class="label">Request <code>PLAYAHOTELS_RESORTSNV_03_14_2017-EX-10.22-STRATEGIC ALLIANCE</code></div><pre>Exhibit 10.22
 
@@ -982,9 +1007,10 @@ THIS STRATEGIC ALLIANCE AGREEMENT (the &#34;Agreement&#34;) is made and entered 
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers most of the baseline&#39;s key risks: licence reversion, the stacked Premier shareholder royalty, the incorporated unseen agreements, the warrant lock-in, the deemed-denial rule and uncapped costs, and it reaches the same do-not-sign conclusion. However, it misstates the joint venture funding as $2.75M instead of $2.4M, omits the royalty-base breadth and restricted sublicensing risks, and treats ownership of THI-funded IP only as a medium side point.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Three-party patent licence, licence ass…&#34; → &#34;Intellectual property exclusive license…&#34;; parties #1: &#34;…rprises, LLC (licensor; sole member Dr.…&#34; → &#34;…rprises, LLC&#34;; parties #2: &#34;…edical, Inc. (existing exclusive licens…&#34; → &#34;…edical, Inc.&#34; (+35 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers most of the baseline&#39;s key risks: licence reversion, the stacked Premier shareholder royalty, the incorporated unseen agreements, the warrant lock-in, the deemed-denial rule and uncapped costs, and it reaches the same do-not-sign conclusion. However, it misstates the joint venture funding as $2.75M instead of $2.4M, omits the royalty-base breadth and restricted sublicensing risks, and treats ownership of THI-funded IP only as a medium side point.</p>
 <div class="example">
 <div><div class="label">Request <code>PREMIERBIOMEDICALINC_05_14_2020-EX-10.2-INTELLECTUAL PROPERT</code></div><pre>Exhibit 10.2   INTELLECTUAL PROPERTY AGREEMENT   This Intellectual Property Agreement (this &#34;Agreement&#34;) is entered into on May 12, 2020 (&#34;Effective Date&#34;), concerning the pursuits set forth herein for the collective development, implementation and commercialization of a potential treatment for the COVID-19 virus and its effects on the human body (collectively referred to herein as the &#34;Joint Venture&#34;) by and between:   Marv Enterprises, LLC, a Limited Liability Company organized under the laws of the Commonwealth of Pennsylvania (&#34;Marv&#34;),   Premier Biomedical, Inc. (OTC Pink: BIEI), a Nevada …</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Three-party patent licence, licence assignment and joint venture term sheet (COVID-19 treatment IP), reviewed from the perspective of the licensee and funder, Technology Health, Inc. (THI)&#34;,&#34;parties&#34;:[&#34;Marv Enterprises, LLC (licensor; sole member Dr. Mitchell Felder)&#34;,&#34;Premier Biomedical, Inc. (existing exclusive licensee, assigning to THI)&#34;,&#34;Technology Health, Inc. f/k/a Halberd Corporation (new exclusive licensee and funder)&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Payment deadlines and licence forfeiture&#34;,&#34;quote&#34;:&#34;If THI does not make the obligatory payments as stated in 3(a) by the dat…</pre></div>
@@ -993,9 +1019,10 @@ THIS STRATEGIC ALLIANCE AGREEMENT (the &#34;Agreement&#34;) is made and entered 
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers most of the baseline&#39;s core risks (claim-triggered termination, no indemnity, immediate rebrand, adviser-linked expiry, licensing to competitors, assignment, 60-day termination). However, it downgrades the Licensor&#39;s 60-day at-will termination to medium, rates overall risk high instead of medium, and misses the termination drafting error. It also breaches the under-40-word quote limit and wrongly says the BDC is &#39;paying&#39; for a royalty-free licence.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…se Agreement (royalty-free licence of t…&#34; → &#34;…se Agreement&#34;; overall_risk: &#34;medium&#34; → &#34;high&#34;; parties: 3 items → 2 (+34 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers most of the baseline&#39;s core risks (claim-triggered termination, no indemnity, immediate rebrand, adviser-linked expiry, licensing to competitors, assignment, 60-day termination). However, it downgrades the Licensor&#39;s 60-day at-will termination to medium, rates overall risk high instead of medium, and misses the termination drafting error. It also breaches the under-40-word quote limit and wrongly says the BDC is &#39;paying&#39; for a royalty-free licence.</p>
 <div class="example">
 <div><div class="label">Request <code>PalmerSquareCapitalBdcInc_20200116_10-12GA_EX-10.6_11949289_</code></div><pre>Exhibit 10.6 TRADEMARK LICENSE AGREEMENT This TRADEMARK LICENSE AGREEMENT (this &#34;Agreement&#34;) is made and effective as of [ ] day of [ ], 2020 (&#34;Effective Date&#34;), by and between Palmer Square Capital Management LLC, a Delaware limited liability company (the &#34;Licensor&#34;), and Palmer Square Capital BDC Inc., a corporation organized under the laws of the State of Maryland (the &#34;Licensee&#34;) (each a &#34;party,&#34; and collectively, the &#34;parties&#34;). RECITALS WHEREAS, Licensee is a newly organized, externally managed, closed-end, non-diversified management investment company that intends to elect to be regulat…</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Trademark License Agreement (royalty-free licence of the &#39;Palmer Square&#39; name from an affiliated asset manager to a business development company)&#34;,&#34;parties&#34;:[&#34;Palmer Square Capital Management LLC (Licensor)&#34;,&#34;Palmer Square Capital BDC Inc. (Licensee)&#34;,&#34;Palmer Square BDC Advisor LLC (Investment Advisor, third-party beneficiary)&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Termination for convenience (Licensor) / immediate rebrand&#34;,&#34;quote&#34;:&#34;by Licensor or Licensee upon sixty (60) days&#39; written notice to the other party&#34;,&#34;why_it_matters&#34;:&#34;The Licensor can withdraw the BDC&#39;s corporate name on 60 d…</pre></div>
@@ -1004,9 +1031,10 @@ THIS STRATEGIC ALLIANCE AGREEMENT (the &#34;Agreement&#34;) is made and entered 
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches the main issues: the missing master agreement, absent acceptance criteria, the non-binding and stale schedule, IP and regulatory gaps, and it reaches the same high-risk, escalate conclusion. However, it rates IP ownership and acceptance criteria only medium, misses the reporting-feature carve-out, signatory authority, third-party cost allocation and the six-versus-[4] month inconsistency, and its regulatory fix favours the Developer over the Client.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…Development Statement of Work (Appendix…&#34; → &#34;…Development Agreement with Statement of…&#34;; risks #1 › clause_type: &#34;Missing master agreement terms&#34; → &#34;Missing governing agreement&#34;; risks #1 › quote: &#34;…fective Date (the Agreement).&#34; → &#34;…fective Date&#34; (+32 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches the main issues: the missing master agreement, absent acceptance criteria, the non-binding and stale schedule, IP and regulatory gaps, and it reaches the same high-risk, escalate conclusion. However, it rates IP ownership and acceptance criteria only medium, misses the reporting-feature carve-out, signatory authority, third-party cost allocation and the six-versus-[4] month inconsistency, and its regulatory fix favours the Developer over the Client.</p>
 <div class="example">
 <div><div class="label">Request <code>PelicanDeliversInc_20200211_S-1_EX-10.3_11975895_EX-10.3_Dev</code></div><pre>SeattleSoftwareDevelopers
 
@@ -1029,9 +1057,10 @@ STATEMENT OF WORK - APPENDIX A This Statement of Work is issued to and made part
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers most of the same core risks (unilateral amendment, broad set-off, uncapped indemnity, termination with trail forfeiture, telephone liability) and reaches the same high rating and negotiate-or-escalate advice. However, it wrongly calls the indemnity one-way despite the reciprocal Issuer indemnity in section 23, and misses the key point that limb (b) is not tied to Broker Dealer&#39;s own violations. It also understates trail forfeiture, omits the settlement-without-consent and servicing-agent reassignment points, and silently corrects &#39;Broke Dealer&#39; in a q…</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Broker-dealer selling and servicing agr…&#34; → &#34;Broker dealer marketing and servicing a…&#34;; parties: 3 items → 4; risks #1 › clause_type: &#34;Unilateral amendment&#34; → &#34;Indemnification (one-way, uncapped)&#34; (+31 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers most of the same core risks (unilateral amendment, broad set-off, uncapped indemnity, termination with trail forfeiture, telephone liability) and reaches the same high rating and negotiate-or-escalate advice. However, it wrongly calls the indemnity one-way despite the reciprocal Issuer indemnity in section 23, and misses the key point that limb (b) is not tied to Broker Dealer&#39;s own violations. It also understates trail forfeiture, omits the settlement-without-consent and servicing-agent reassignment points, and silently corrects &#39;Broke Dealer&#39; in a q…</p>
 <div class="example">
 <div><div class="label">Request <code>Principal Life Insurance Company - Broker Dealer Marketing a</code></div><pre>BROKER DEALER   MARKETING AND SERVICING AGREEMENT   FOR VARIABLE ANNUITY CONTRACTS      This Broker Dealer Marketing and Servicing Agreement for Variable Annuity Contracts (the &#34;Agreement&#34;) is   effective this ______ day of ________________, 2013, by and among Principal Life Insurance Company   (&#34;Issuer&#34;) and Princor Financial Services Corporation (&#34;Distributor&#34;), on the one hand, and   _______________________ and its duly licensed insurance affiliates indicated on the signature page of this   Agreement, if any, (collectively &#34;Broker Dealer&#34;), on the other hand. Distributor, Issuer and Broker …</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Broker-dealer selling and servicing agreement for variable annuity contracts (insurer/underwriter distribution agreement)&#34;,&#34;parties&#34;:[&#34;Principal Life Insurance Company (Issuer)&#34;,&#34;Princor Financial Services Corporation (Distributor)&#34;,&#34;Broker Dealer (blank / ABC Company) and its licensed insurance affiliates (Affiliated Agencies)&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Unilateral amendment&#34;,&#34;quote&#34;:&#34;Issuer or Distributor may modify this Agreement at any time by written notice to Broke Dealer.&#34;,&#34;why_it_matters&#34;:&#34;Issuer and Distributor can rewrite any term, including indemnities, set-off or t…</pre></div>
@@ -1040,9 +1069,10 @@ STATEMENT OF WORK - APPENDIX A This Statement of Work is issued to and made part
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate overlaps with the baseline on the IP agreement-to-agree, the confidentiality and New NDA issue, JSC minimum purchases, fee-shifting and governing law. However, it misses the change-of-control/share-sale point and the seven-year lock-in with no convenience exit, and it elevates exclusivity and a mutual warranty disclaimer (both mostly DA-dependent or standard) to high. Its overall rating of high also diverges from the baseline&#39;s medium.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;… Agreement (framework collaboration agr…&#34; → &#34;… Agreement (with concurrent Distributio…&#34;; overall_risk: &#34;medium&#34; → &#34;high&#34;; parties #1: &#34;…ration (YEC), Japan&#34; → &#34;…ration (YEC)&#34; (+37 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate overlaps with the baseline on the IP agreement-to-agree, the confidentiality and New NDA issue, JSC minimum purchases, fee-shifting and governing law. However, it misses the change-of-control/share-sale point and the seven-year lock-in with no convenience exit, and it elevates exclusivity and a mutual warranty disclaimer (both mostly DA-dependent or standard) to high. Its overall rating of high also diverges from the baseline&#39;s medium.</p>
 <div class="example">
 <div><div class="label">Request <code>REWALKROBOTICSLTD_07_10_2014-EX-10.2-STRATEGIC ALLIANCE AGRE</code></div><pre>Exhibit 10.2
 
@@ -1055,9 +1085,10 @@ This Strategic Alliance Agreement is entered into as of September 24, 2013 (the 
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate misses the baseline&#39;s top risk: the &#39;perpetual&#39; licence lasts only while fees are paid, so stopping maintenance could cost Sparkling the licence. It also omits the deemed acceptance of existing sites and rates overall risk high where the baseline says medium. Several of its points are overstated, notably the 365(n) escrow being &#39;illusory&#39; and the confidentiality gaps, so it reaches a different decision on materially different substance.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">contract_type: &#34;…ftware Licence and Maintenance Agreemen…&#34; → &#34;…ftware License and Maintenance Agreement&#34;; overall_risk: &#34;medium&#34; → &#34;high&#34;; parties #1: &#34;…tems, Inc. (Licensor)&#34; → &#34;…tems, Inc. (licensor/vendor)&#34; (+37 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate misses the baseline&#39;s top risk: the &#39;perpetual&#39; licence lasts only while fees are paid, so stopping maintenance could cost Sparkling the licence. It also omits the deemed acceptance of existing sites and rates overall risk high where the baseline says medium. Several of its points are overstated, notably the 365(n) escrow being &#39;illusory&#39; and the confidentiality gaps, so it reaches a different decision on materially different substance.</p>
 <div class="example">
 <div><div class="label">Request <code>SPARKLINGSPRINGWATERHOLDINGSLTD_07_03_2002-EX-10.13-SOFTWARE</code></div><pre>Exhibit 10.13
 
@@ -1084,9 +1115,10 @@ This Strategic Alliance Agreement is entered into as of September 24, 2013 (the 
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches the narrow standstill, undefined Support Period, signature defect and disclosure review right. However, it omits the high-severity confidentiality gap for the activist director, the ISS voting carve-out and the missing ownership-linked resignation trigger. It also misprioritizes, rating the fiduciary-qualified nomination duty high and the skeletal standstill only medium.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Activist settlement / cooperation agree…&#34; → &#34;Cooperation Agreement (activist stockho…&#34;; parties #1: &#34;Spôk Holdings, Inc. (the Company)&#34; → &#34;Spôk Holdings, Inc.&#34;; risks: 8 items → 7 (+1 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches the narrow standstill, undefined Support Period, signature defect and disclosure review right. However, it omits the high-severity confidentiality gap for the activist director, the ISS voting carve-out and the missing ownership-linked resignation trigger. It also misprioritizes, rating the fiduciary-qualified nomination duty high and the skeletal standstill only medium.</p>
 <div class="example">
 <div><div class="label">Request <code>SPOKHOLDINGS,INC_06_19_2020-EX-10.1-COOPERATION AGREEMENT</code></div><pre>Exhibit 10.1
 
@@ -1099,9 +1131,10 @@ This Cooperation Agreement (&#34;Agreement&#34;) is entered into as of June 18, 
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate reviews from the City&#39;s side and misses the baseline&#39;s central economic risks: the free 3 million GPD water obligation, the 17% gross royalty plus $5M bonus, and the contingent reimbursement and shut-in forfeiture. It also contains analytical errors, such as claiming COFS bears sunk costs when STW pays all development costs, so its substance diverges materially from the baseline.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">contract_type: &#34;Groundwater lease and water-supply deve…&#34; → &#34;Water supply cooperation and lease agre…&#34;; risks #1 › clause_type: &#34;Uncapped mutual indemnity covering own …&#34; → &#34;Indemnification (mutual, uncapped, negl…&#34;; risks #1 › quote: &#34;whether due to the negligence of a Part…&#34; → &#34;The Parties shall indemnify, hold harml…&#34; (+33 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate reviews from the City&#39;s side and misses the baseline&#39;s central economic risks: the free 3 million GPD water obligation, the 17% gross royalty plus $5M bonus, and the contingent reimbursement and shut-in forfeiture. It also contains analytical errors, such as claiming COFS bears sunk costs when STW pays all development costs, so its substance diverges materially from the baseline.</p>
 <div class="example">
 <div><div class="label">Request <code>STWRESOURCESHOLDINGCORP_08_06_2014-EX-10.1-COOPERATION AGREE</code></div><pre>Exhibit 10.1   COOPERATION AGREEMENT BETWEEN THE CITY OF FORT STOCKTON, TEXAS AND STW RESOURCES HOLDING CORP. REGARDING DEVELOPMENT OF WATER WELL(S) IN THE CAPITAN REEF AQUIFER FORMATION
 
@@ -1112,9 +1145,10 @@ This AGREEMENT regarding development of water well(s) in the Capitan Reef Aquife
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers most of the baseline&#39;s risks with accurate verbatim quotes and the same overall rating and negotiation advice. However, it omits the high-severity risk that Cisco disclaims non-infringement and gives no IP indemnity, instead spending a slot on splitting the liability clause into two items.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Software end-user licence agreement (Ci…&#34; → &#34;Software License Agreement (Cisco end-u…&#34;; parties #1: &#34;…stems, Inc. (or its licensing subsidiar…&#34; → &#34;…stems, Inc. or its licensing subsidiary&#34;; parties #2: &#34;Customer (the business entity whose rep…&#34; → &#34;Customer (business entity accepting the…&#34; (+35 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers most of the baseline&#39;s risks with accurate verbatim quotes and the same overall rating and negotiation advice. However, it omits the high-severity risk that Cisco disclaims non-infringement and gives no IP indemnity, instead spending a slot on splitting the liability clause into two items.</p>
 <div class="example">
 <div><div class="label">Request <code>ScansourceInc_20190822_10-K_EX-10.38_11793958_EX-10.38_Distr</code></div><pre>Exhibit 10.38
 
@@ -1131,9 +1165,10 @@ BY DOWNLOADING OR INSTALLING THE SOFTWARE, OR USING THE EQUIPMENT THAT CONTAINS 
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches most of the baseline&#39;s issues: at-will termination without tail commissions, the broad non-compete, no audit right, the overbroad IP assignment, the blank confidentiality exhibit, one-sided assignment and discretionary milestones. However, it omits the major high-severity risk of no Imprimis product-liability indemnity and no liability cap, puts a largely standard tax indemnity in its place, and downgrades the milestone issue. Its summary also adds doubtful points, such as a &#39;term conflict&#39; between Section 2 and Appendix A that does not really exist.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…d marketing (contract sales representat…&#34; → &#34;…d marketing agreement (contract sales r…&#34;; parties #1: &#34;…ical, Inc. (&#34;Surgical&#34;) – sales represe…&#34; → &#34;…ical, Inc. (Surgical)&#34;; parties #2: &#34;…icals, Inc. and its subsidiaries (&#34;Impr…&#34; → &#34;…icals, Inc. (Imprimis)&#34; (+34 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches most of the baseline&#39;s issues: at-will termination without tail commissions, the broad non-compete, no audit right, the overbroad IP assignment, the blank confidentiality exhibit, one-sided assignment and discretionary milestones. However, it omits the major high-severity risk of no Imprimis product-liability indemnity and no liability cap, puts a largely standard tax indemnity in its place, and downgrades the milestone issue. Its summary also adds doubtful points, such as a &#39;term conflict&#39; between Section 2 and Appendix A that does not really exist.</p>
 <div class="example">
 <div><div class="label">Request <code>SightLife Surgical, Inc. - STRATEGIC SALES _ MARKETING AGREE</code></div><pre>EXHIBIT 10.1   STRATEGIC SALES &amp; MARKETING AGREEMENT   THIS STRATEGIC SALES &amp; MARKETING AGREEMENT (the &#34;Agreement&#34;) is effective as of the last date provided for on the signature page and is entered into by and between SightLife Surgical, Inc., a Delaware corporation, having its principal place of business at 1200 6th Ave, Ste. 300, Seattle, WA 98101 (&#34;Surgical&#34;) and Imprimis Pharmaceuticals, Inc., a Delaware corporation, and its subsidiaries, having its principal place of business at 12264 El Camino Real, Suite 350, San Diego, CA 92130 (&#34;Imprimis&#34;).   WHEREAS, Imprimis and/or its subsidiary c…</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Strategic sales and marketing (contract sales representation) agreement with Statement of Work. Reviewed from SightLife Surgical&#39;s side as the sales provider, since the Imprimis draft is one-sided against it.&#34;,&#34;parties&#34;:[&#34;SightLife Surgical, Inc. (\&#34;Surgical\&#34;) – sales representative&#34;,&#34;Imprimis Pharmaceuticals, Inc. and its subsidiaries (\&#34;Imprimis\&#34;) – principal&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Termination for convenience / no post-termination commissions&#34;,&#34;quote&#34;:&#34;Either party shall have the right to terminate this Agreement at any time for any reason.&#34;,&#34;why_it_matters&#34;:&#34;Imprimis…</pre></div>
@@ -1142,9 +1177,10 @@ BY DOWNLOADING OR INSTALLING THE SOFTWARE, OR USING THE EQUIPMENT THAT CONTAINS 
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches most of the baseline&#39;s core risks (unilateral amendment, uncapped indemnity, at-will termination, clawback, liability exclusion, German venue), but it misses the lost commission tail for cookies set before termination, the pricing-error charge, the missing audit right, the broken cross-references and the confidentiality/data gap. It also rates overall risk high and says not to sign as drafted, whereas the baseline rates it medium and allows signing for low-value participation, so the recommendation differs.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;… management standard terms (online clic…&#34; → &#34;… management general terms and condition…&#34;; overall_risk: &#34;medium&#34; → &#34;high&#34;; parties #1: &#34;…ement 5 GmbH, Cologne, Germany, and its…&#34; → &#34;…ement 5 GmbH (and subsidiaries)&#34; (+35 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches most of the baseline&#39;s core risks (unilateral amendment, uncapped indemnity, at-will termination, clawback, liability exclusion, German venue), but it misses the lost commission tail for cookies set before termination, the pricing-error charge, the missing audit right, the broken cross-references and the confidentiality/data gap. It also rates overall risk high and says not to sign as drafted, whereas the baseline rates it medium and allows signing for low-value participation, so the recommendation differs.</p>
 <div class="example">
 <div><div class="label">Request <code>SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affili</code></div><pre>Exhibit 10.8 Affiliate Program / Premium Affiliate Management General Terms and Conditions
 
@@ -1155,9 +1191,10 @@ The following General Terms and Conditions are intended for (i) Web site owners 
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate correctly flags the profit sweep, one-sided termination, exclusivity, waivers, IP and assignment risks, but it misses the defective CIETAC arbitration name (a real enforceability risk), the confidentiality gaps and the transfer-pricing exposure. It also downgrades IP ownership, which includes trademarks and domain names, to medium, so it diverges in substance from the baseline.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Exclusive business cooperation and tech…&#34; → &#34;Exclusive technical services and busine…&#34;; parties #1: &#34;…td. (Party A, the domestic operating co…&#34; → &#34;…td. (Party A)&#34;; parties #2: &#34;…td. (Party B, the service provider)&#34; → &#34;…td. (Party B)&#34; (+35 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate correctly flags the profit sweep, one-sided termination, exclusivity, waivers, IP and assignment risks, but it misses the defective CIETAC arbitration name (a real enforceability risk), the confidentiality gaps and the transfer-pricing exposure. It also downgrades IP ownership, which includes trademarks and domain names, to medium, so it diverges in substance from the baseline.</p>
 <div class="example">
 <div><div class="label">Request <code>TUNIUCORP_03_06_2014-EX-10-COOPERATION AGREEMENT</code></div><pre>Exhibit 10.4
 
@@ -1176,9 +1213,10 @@ This Cooperation Agreement (2014 Amendment) (this &#34;Agreement&#34;) is entere
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers most of the baseline&#39;s issues (advertising indemnity, anti-assignment, confidentiality carve-outs, exclusivity dilution, morals clause, product-suitability exit), but it mixes Adams&#39; and Watson&#39;s perspectives, frames the suitability clause the opposite way, and leads with redaction and repayment points. It also differs on severities and the overall rating (high vs medium), so it does not convey the same substance and decisions.</span></div>
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Celebrity athlete endorsement and consu…&#34; → &#34;Celebrity endorsement and consulting ag…&#34;; overall_risk: &#34;medium&#34; → &#34;high&#34;; parties #1: &#34;Adams Golf, Ltd.&#34; → &#34;Tom Watson (CONSULTANT)&#34; (+35 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers most of the baseline&#39;s issues (advertising indemnity, anti-assignment, confidentiality carve-outs, exclusivity dilution, morals clause, product-suitability exit), but it mixes Adams&#39; and Watson&#39;s perspectives, frames the suitability clause the opposite way, and leads with redaction and repayment points. It also differs on severities and the overall rating (high vs medium), so it does not convey the same substance and decisions.</p>
 <div class="example">
 <div><div class="label">Request <code>ADAMSGOLFINC_03_21_2005-EX-10.17-ENDORSEMENT AGREEMENT</code></div><pre>REDACTED COPY
 
@@ -1213,9 +1251,10 @@ NOW THEREFORE,…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches most of the baseline&#39;s key risks: the indemnity drafting error, forfeiture of earned commissions, MICOA&#39;s unilateral right to modify terms, the commission repayment, exclusivity and one-sided assignment. However, it misreads the expirations clause as a costly payout burden on MICOA rather than a forced sale of the Agency&#39;s book at a fixed price, and it switches perspective there in a way that is inconsistent with its other advice.</span></div>
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Exclusive insurance agency agreement (h……&#34; → &#34;Insurance agency agreement (exclusive a……&#34;; parties: 3 items → 2; risks #1 › clause_type: &#34;Indemnification (drafting error, uncapp…&#34; → &#34;Unilateral suspension/modification right&#34; (+31 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate matches most of the baseline&#39;s key risks: the indemnity drafting error, forfeiture of earned commissions, MICOA&#39;s unilateral right to modify terms, the commission repayment, exclusivity and one-sided assignment. However, it misreads the expirations clause as a costly payout burden on MICOA rather than a forced sale of the Agency&#39;s book at a fixed price, and it switches perspective there in a way that is inconsistent with its other advice.</p>
 <div class="example">
 <div><div class="label">Request <code>AMERICANPHYSICIANSCAPITALINC_03_31_2003-EX-10.26-AGENCY AGRE</code></div><pre>EXHIBIT 10.26                                       MICOA                                 AGENCY AGREEMENT
 
@@ -1232,9 +1271,10 @@ A.       AUTHORITY OF AGENCY
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers most of the baseline&#39;s issues: the defective HKIAC/ICC arbitration clause, the confidentiality gap, the use-of-proceeds covenant, the 10-day automatic cure, the listed-company disclosure carve-out and the &#39;ChipMOS Taiwan&#39; drafting error. It misses the baseline&#39;s top high-severity risk, that the entire-agreement clause could void the Share Subscription Agreement, and it never raises the absence of IP ownership or licence protection for know-how shared with the investor.</span></div>
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…ce Agreement (ancillary to a Share Subs…&#34; → &#34;…ce Agreement, linked to a Share Subscri…&#34;; risks #1 › clause_type: &#34;Entire agreement / supersession&#34; → &#34;Governing law and dispute resolution&#34;; risks #1 › quote: &#34;supersedes all prior documents and agre…&#34; → &#34;submit such dispute to the Hong Kong In…&#34; (+32 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers most of the baseline&#39;s issues: the defective HKIAC/ICC arbitration clause, the confidentiality gap, the use-of-proceeds covenant, the 10-day automatic cure, the listed-company disclosure carve-out and the &#39;ChipMOS Taiwan&#39; drafting error. It misses the baseline&#39;s top high-severity risk, that the entire-agreement clause could void the Share Subscription Agreement, and it never raises the absence of IP ownership or licence protection for know-how shared with the investor.</p>
 <div class="example">
 <div><div class="label">Request <code>CHIPMOSTECHNOLOGIESBERMUDALTD_04_18_2016-EX-4.72-Strategic A</code></div><pre>Exhibit 4.72
 
@@ -1253,9 +1293,10 @@ WHEREAS, Tsinghua Unigroup actively searches for investment targets which ar…<
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline&#39;s core high-severity findings: the upfront equity with no vesting, the uncapped one-sided indemnity, the post-termination payment obligation and the absolute compliance warranty. However, it omits the missing morals clause as a standalone high risk and the deemed-unapproved content issue, and it hedges on which side it advises rather than giving a clear sign/negotiate recommendation for ESSI.</span></div>
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…n agreement (reviewed from ESSI&#39;s persp…&#34; → &#34;…n agreement with equity and cash compen…&#34;; parties #1: &#34;… Inc. (ESSI)&#34; → &#34;… Inc. (ESSI), a Nevada corporation&#34;; parties #2: &#34;Stephen Marley (Talent)&#34; → &#34;Stephen Marley (Talent), an individual&#34; (+32 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate matches the baseline&#39;s core high-severity findings: the upfront equity with no vesting, the uncapped one-sided indemnity, the post-termination payment obligation and the absolute compliance warranty. However, it omits the missing morals clause as a standalone high risk and the deemed-unapproved content issue, and it hedges on which side it advises rather than giving a clear sign/negotiate recommendation for ESSI.</p>
 <div class="example">
 <div><div class="label">Request <code>EcoScienceSolutionsInc_20171117_8-K_EX-10.1_10956472_EX-10.1</code></div><pre>ENDORSEMENT AGREEMENT
 
@@ -1272,9 +1313,10 @@ AGREEMENT
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate catches most of the same issues, including fee forfeiture, the payment inconsistencies, the undefined Stage 10 fee, open-ended change fees and the permissive arbitration clause. But it rates overall risk medium rather than high and folds missing IP ownership into a medium catch-all. It also advises weakening the architect&#39;s compliance obligation, which works against the client it is advising.</span></div>
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…chitectural design, permitting and cons…&#34; → &#34;…chitectural and development consulting …&#34;; overall_risk: &#34;high&#34; → &#34;medium&#34;; parties #2: &#34;…B, architect/consultant)&#34; → &#34;…B, architect)&#34; (+34 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate catches most of the same issues, including fee forfeiture, the payment inconsistencies, the undefined Stage 10 fee, open-ended change fees and the permissive arbitration clause. But it rates overall risk medium rather than high and folds missing IP ownership into a medium catch-all. It also advises weakening the architect&#39;s compliance obligation, which works against the client it is advising.</p>
 <div class="example">
 <div><div class="label">Request <code>ImperialGardenResortInc_20161028_DRS (on F-1)_EX-10.13_99631</code></div><pre>Exhibit 10.13   Outsourcing Contract on Development of Miaoli Royal Resort Hotel   Planning Unit: Chang Chen-Bin Architects Office October 29, 2015
 
@@ -1295,9 +1337,10 @@ Source: IMPERIAL GARDEN &amp; RESORT, INC., DRS (on F-1), 10/28/2016
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline on misclassification, the termination notice gap, the undefined non-compete and the missing PIIA/Exhibit B, but it drifts into the consultant&#39;s perspective. It rates the Company-favourable indemnity as a high risk and proposes narrowing the IP and compensation terms, which would weaken the client&#39;s position. It also omits the baseline&#39;s severability-proviso risk and gives only a passing note to the arbitration injunctive-relief gap.</span></div>
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Consulting agreement (individual consul…&#34; → &#34;Consulting Agreement (offer-letter form…&#34;; parties #1: &#34;…iromic, Inc. (Delaware corporation)&#34; → &#34;…iromic, Inc., a Delaware corporation (t…&#34;; risks #1 › clause_type: &#34;Worker misclassification / contradictor…&#34; → &#34;Worker classification / employment inco…&#34; (+34 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate matches the baseline on misclassification, the termination notice gap, the undefined non-compete and the missing PIIA/Exhibit B, but it drifts into the consultant&#39;s perspective. It rates the Company-favourable indemnity as a high risk and proposes narrowing the IP and compensation terms, which would weaken the client&#39;s position. It also omits the baseline&#39;s severability-proviso risk and gives only a passing note to the arbitration injunctive-relief gap.</p>
 <div class="example">
 <div><div class="label">Request <code>KIROMICBIOPHARMA,INC_05_11_2020-EX-10.23-CONSULTING AGREEMEN</code></div><pre>Exhibit 10.23 Corporate Address Fannin South Professional Building, Suite 140 7707 Fannin Street Houston, Texas 77054 t: 832.968.4888
 
@@ -1318,9 +1361,10 @@ Kiromic, Inc, a Delaware corporation (the &#34;Company&#34;), is pleased to this
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate is accurate and well-formed, with verbatim quotes and sound analysis of termination for convenience, liability, non-compete, territory, payment and change of control. However, it omits two high-severity risks the baseline flags: the confidentiality gap around the customer and prospect data the Distributor must hand over (a category the prompt names explicitly), and termination for any breach with no cure period.</span></div>
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Exclusive international distribution ag…&#34; → &#34;Exclusive Distributor Agreement (VivaSc…&#34;; parties #1: &#34;Lucid Inc. (New York corporation, suppl…&#34; → &#34;Lucid Inc., a New York corporation (sup…&#34;; parties #2: &#34;[Distributor - name not completed]&#34; → &#34;[*] (Distributor, name not yet complete…&#34; (+32 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate is accurate and well-formed, with verbatim quotes and sound analysis of termination for convenience, liability, non-compete, territory, payment and change of control. However, it omits two high-severity risks the baseline flags: the confidentiality gap around the customer and prospect data the Distributor must hand over (a category the prompt names explicitly), and termination for any breach with no cure period.</p>
 <div class="example">
 <div><div class="label">Request <code>LUCIDINC_04_15_2011-EX-10.9-DISTRIBUTOR AGREEMENT</code></div><pre>EXHIBIT 10.9    DISTRIBUTOR AGREEMENT     This Distributor Agreement (the &#39;Agreement&#39;) dated [*] is between     Lucid Inc., a New York corporation, having a principal place of business at 2320 Brighton Henrietta T/L Road, Rochester NY 14623 And [*]  (&#39;Distributor&#39;)     For good and valuable consideration, the parties hereby agree:     1. Appointment     A) Lucid appoints the Distributor and the Distributor accepts appointment as an exclusive authorized Lucid Distributor. The Distributor will be  entitled to purchase certain Lucid products and resell them to End User customers within the follow…</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Exclusive international distribution agreement for medical imaging devices (Lucid&#39;s standard form, reviewed from the Distributor&#39;s perspective)&#34;,&#34;parties&#34;:[&#34;Lucid Inc. (New York corporation, supplier)&#34;,&#34;[Distributor - name not completed]&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Termination for convenience / no termination compensation&#34;,&#34;quote&#34;:&#34;Either party may terminate this agreement by providing Ninety days Written Notice.&#34;,&#34;why_it_matters&#34;:&#34;Lucid can end the &#39;three-year exclusive&#39; appointment on 90 days&#39; notice, and clause 17B excludes recovery of &#39;market development costs&#39;. The Distri…</pre></div>
@@ -1329,9 +1373,10 @@ Kiromic, Inc, a Delaware corporation (the &#34;Company&#34;), is pleased to this
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers the baseline&#39;s substance well: the uncapped one-sided indemnity, the missing fee mechanism, the release of the prior agreement, drafting defects, 30-day termination, venue and confidentiality, plus reasonable extras such as ERISA and authority conflicts. However, it reports nine risks, breaking the explicit cap of at most eight.</span></div>
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;… agreement (English law, executed as a …&#34; → &#34;… agreement (UK FCA-regulated sub-adviso…&#34;; parties #1: &#34;…ment, L.P. (Oaktree US)&#34; → &#34;…ment, L.P. (Delaware limited partnershi…&#34;; parties #2: &#34;…l) Limited (Sub-Advisor)&#34; → &#34;…l) Limited (England &amp; Wales, FCA-author…&#34; (+2 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers the baseline&#39;s substance well: the uncapped one-sided indemnity, the missing fee mechanism, the release of the prior agreement, drafting defects, 30-day termination, venue and confidentiality, plus reasonable extras such as ERISA and authority conflicts. However, it reports nine risks, breaking the explicit cap of at most eight.</p>
 <div class="example">
 <div><div class="label">Request <code>OAKTREECAPITALGROUP,LLC_03_02_2020-EX-10.8-Services Agreemen</code></div><pre>Exhibit 10.8
 
@@ -1366,9 +1411,10 @@ RECITA…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate flags most of the same key risks (unilateral amendment, set-off, indemnity, termination, telephone liability). However, it rates overall risk as medium instead of high, which contradicts its own three high-severity findings and the baseline&#39;s escalation stance. It also folds trail forfeiture into a medium-rated termination risk, misses the drafting flaw in indemnity limb (b) and the confidentiality gaps, and its summary runs past two sentences.</span></div>
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Broker-dealer selling and servicing agr……&#34; → &#34;Broker dealer marketing and servicing a……&#34;; overall_risk: &#34;high&#34; → &#34;medium&#34;; parties #3: &#34;Broker Dealer (blank / ABC Company) and…&#34; → &#34;Broker dealer counterparty (name left b…&#34; (+33 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate flags most of the same key risks (unilateral amendment, set-off, indemnity, termination, telephone liability). However, it rates overall risk as medium instead of high, which contradicts its own three high-severity findings and the baseline&#39;s escalation stance. It also folds trail forfeiture into a medium-rated termination risk, misses the drafting flaw in indemnity limb (b) and the confidentiality gaps, and its summary runs past two sentences.</p>
 <div class="example">
 <div><div class="label">Request <code>Principal Life Insurance Company - Broker Dealer Marketing a</code></div><pre>BROKER DEALER   MARKETING AND SERVICING AGREEMENT   FOR VARIABLE ANNUITY CONTRACTS      This Broker Dealer Marketing and Servicing Agreement for Variable Annuity Contracts (the &#34;Agreement&#34;) is   effective this ______ day of ________________, 2013, by and among Principal Life Insurance Company   (&#34;Issuer&#34;) and Princor Financial Services Corporation (&#34;Distributor&#34;), on the one hand, and   _______________________ and its duly licensed insurance affiliates indicated on the signature page of this   Agreement, if any, (collectively &#34;Broker Dealer&#34;), on the other hand. Distributor, Issuer and Broker …</pre></div>
 <div><div class="label">Your original answer</div><pre>{&#34;contract_type&#34;:&#34;Broker-dealer selling and servicing agreement for variable annuity contracts (insurer/underwriter distribution agreement)&#34;,&#34;parties&#34;:[&#34;Principal Life Insurance Company (Issuer)&#34;,&#34;Princor Financial Services Corporation (Distributor)&#34;,&#34;Broker Dealer (blank / ABC Company) and its licensed insurance affiliates (Affiliated Agencies)&#34;],&#34;risks&#34;:[{&#34;clause_type&#34;:&#34;Unilateral amendment&#34;,&#34;quote&#34;:&#34;Issuer or Distributor may modify this Agreement at any time by written notice to Broke Dealer.&#34;,&#34;why_it_matters&#34;:&#34;Issuer and Distributor can rewrite any term, including indemnities, set-off or t…</pre></div>
@@ -1377,9 +1423,10 @@ RECITA…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate is a competent review that shares several findings with the baseline (deemed acceptance, source code, the IP indemnity notice window, assignment) and reaches the same medium/negotiate conclusion. However, it misses the baseline&#39;s top high-severity risk, that the &#39;perpetual&#39; licence depends on continued fee payment, and it omits the issue of Garman owning Sparkling-funded Modifications.</span></div>
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;…ftware Licence and Maintenance Agreemen…&#34; → &#34;…ftware License and Maintenance Agreemen…&#34;; parties #1: &#34;…tems, Inc. (Licensor)&#34; → &#34;…tems, Inc. (licensor/vendor)&#34;; parties #2: &#34;…up Limited (Licensee)&#34; → &#34;…up Limited (licensee/customer)&#34; (+35 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate is a competent review that shares several findings with the baseline (deemed acceptance, source code, the IP indemnity notice window, assignment) and reaches the same medium/negotiate conclusion. However, it misses the baseline&#39;s top high-severity risk, that the &#39;perpetual&#39; licence depends on continued fee payment, and it omits the issue of Garman owning Sparkling-funded Modifications.</p>
 <div class="example">
 <div><div class="label">Request <code>SPARKLINGSPRINGWATERHOLDINGSLTD_07_03_2002-EX-10.13-SOFTWARE</code></div><pre>Exhibit 10.13
 
@@ -1406,9 +1453,10 @@ RECITA…</pre></div>
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate covers most of the baseline&#39;s key risks (unilateral amendment, uncapped indemnity, clawback, deemed invoice approval, German venue, the defective liability cross-references, termination) and also recommends negotiating. However, it rates overall risk high where the baseline says medium, omits the Affiliate&#39;s uncapped liability for typographical errors and the missing confidentiality/data-protection clause, and downgrades the no-commission-tail termination risk to medium.</span></div>
+<div class="fail-head"><span><strong>Sonnet 5.5</strong></span><span>contract-review</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">contract_type: &#34;Affiliate program and affiliate managem…&#34; → &#34;Online affiliate program and affiliate …&#34;; overall_risk: &#34;medium&#34; → &#34;high&#34;; parties #1: &#34;…ement 5 GmbH, Cologne, Germany, and its…&#34; → &#34;…ement 5 GmbH (Cologne, Germany) and its…&#34; (+34 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate covers most of the baseline&#39;s key risks (unilateral amendment, uncapped indemnity, clawback, deemed invoice approval, German venue, the defective liability cross-references, termination) and also recommends negotiating. However, it rates overall risk high where the baseline says medium, omits the Affiliate&#39;s uncapped liability for typographical errors and the missing confidentiality/data-protection clause, and downgrades the no-commission-tail termination risk to medium.</p>
 <div class="example">
 <div><div class="label">Request <code>SouthernStarEnergyInc_20051202_SB-2A_EX-9_801890_EX-9_Affili</code></div><pre>Exhibit 10.8 Affiliate Program / Premium Affiliate Management General Terms and Conditions
 
@@ -1420,7 +1468,7 @@ The following General Terms and Conditions are intended for (i) Web site owners 
 </div>
 <div class="help">
 <h3>What counts as a failure</h3>
-<p>An answer <strong>fails</strong> when it is not as good as your original: the <strong>grader</strong> (Opus 5.5) marked it down, or it broke the format your app relies on. Identical failures are grouped; open a group to see the <strong>request</strong>, <strong>your original answer</strong> and the <strong>cheaper model's answer</strong> side by side.</p>
+<p>Each line is one failed answer: <strong>what was different</strong> from your original (field: original → cheaper model), or what broke. Open it for the grader's reason and the request and both answers side by side.</p>
 <h3>Errors</h3>
 <p>Requests that errored, expired or were canceled have no answer to grade. They are counted separately, never as failures.</p>
 </div>
@@ -1457,6 +1505,20 @@ The following General Terms and Conditions are intended for (i) Web site owners 
       }
     });
   }
+  // A "?" beside a section heading opens that section's help only.
+  document.querySelectorAll("button.help-q").forEach(function (q) {
+    q.addEventListener("click", function (event) {
+      event.preventDefault(); // inside <summary>: don't fold the section
+      event.stopPropagation();
+      var part = q.closest("details.part");
+      if (!part) return;
+      part.open = true;
+      var on = part.classList.toggle("help-open");
+      q.setAttribute("aria-pressed", on ? "true" : "false");
+      var help = part.querySelector(".help");
+      if (on && help) help.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  });
   document.querySelectorAll("[data-sort]").forEach(function (button) {
     button.addEventListener("click", function () {
       var key = button.getAttribute("data-sort");
