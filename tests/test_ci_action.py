@@ -212,3 +212,46 @@ def test_example_scheduled_job_is_the_full_judged_batch_run():
     assert built[built.index("--volume") + 1] == "ticket-routing=40000"
     names = {action_step(j)["with"]["artifact-name"] for j in jobs().values()}
     assert len(names) == len(jobs())  # unique artifact names per job
+
+
+# The README's action section ---------------------------------------------------------------
+
+HOSTED_JOB_LIMIT_MINUTES = 360  # GitHub-hosted runners stop every job here
+
+
+def readme_action_section() -> str:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    start = readme.index("### Gate pull requests in CI")
+    return readme[start : readme.index("\n### ", start + 1)]
+
+
+def readme_workflow() -> dict:
+    (block,) = re.findall(r"```yaml\n(.*?)```", readme_action_section(), flags=re.S)
+    return yaml.safe_load(block)
+
+
+def test_readme_warns_that_prompt_only_changes_are_not_tested():
+    on = readme_workflow().get("on", readme_workflow().get(True))
+    paths = on["pull_request"]["paths"]
+    assert any(not p.startswith("replay") for p in paths)  # it triggers on prompts too...
+    section = " ".join(readme_action_section().split())
+    # ...so it must say the replay file, not the prompt files, is what gets tested.
+    assert "not your prompt files" in section
+    assert "regenerate the replay file in the same pull request" in section
+    assert "only on the replay file's path" in section
+
+
+def test_timeouts_fit_github_hosted_runners():
+    for workflow in (WORKFLOW, readme_workflow()):
+        for job in workflow["jobs"].values():
+            assert job["runs-on"].startswith("ubuntu-")
+            assert job["timeout-minutes"] <= HOSTED_JOB_LIMIT_MINUTES
+
+
+def test_readme_does_not_promise_a_longer_timeout_and_says_what_a_timeout_costs():
+    section = " ".join(readme_action_section().split())
+    assert "raise `timeout-minutes`" not in section
+    assert f"{HOSTED_JOB_LIMIT_MINUTES} minutes" in section
+    assert "billed but writes no reports" in section
+    assert "cancel it in the Anthropic Console" in section
+    assert "self-hosted runner" in section

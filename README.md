@@ -454,6 +454,12 @@ prints the estimate first, but nothing stops the run there: check the price loca
 `triage simulate ... --dry-run` (free) before you add the workflow, and keep the per-PR check
 small.
 
+**The gate tests the requests stored in the replay file, not your prompt files.** It replays
+the logged requests exactly as they were recorded, so a pull request that edits only `prompts/`
+re-runs the old prompts, spends money, and returns a verdict that says nothing about the
+change. Either regenerate the replay file in the same pull request, so it carries the new
+prompt, or trigger the workflow only on the replay file's path.
+
 Add an `ANTHROPIC_API_KEY` repository secret, then a workflow such as:
 
 ```yaml
@@ -497,7 +503,18 @@ judged run on the Batch API every Monday and on manual dispatch.
   format checks has nothing graded, so its lower bound is 0 and the gate fails: run the judge
   for those.
 - **On a schedule or before a release:** the full judged run on the Batch API (the default:
-  half price, usually under 2 hours, up to 24 h per batch; raise `timeout-minutes`).
+  half price). It usually finishes in under 2 hours, but it sends two batches one after the
+  other (the answers, then the judge) and each can take up to 24 h.
+
+**Timeouts.** GitHub-hosted runners stop every job at 360 minutes, and the example's full run
+already uses `timeout-minutes: 360`, so it can't go higher there. A run still waiting at the
+timeout (or cancelled by hand) is billed but writes no reports: triage does not cancel its
+batches, so the batch keeps running on Anthropic's side. The job log prints each batch ID as
+it is submitted (`Submitted replay batch msgbatch_...`); cancel it in the Anthropic Console to
+stop the rest of the spend (requests already processed are still billed). For runs that need
+longer, use a self-hosted runner (jobs can run for up to 5 days) with a higher
+`timeout-minutes`, or `realtime: true` with a `sample`, which finishes in minutes at standard
+price.
 
 The bar needs enough requests: with every answer passing, 0.9 takes at least 35 graded
 requests (0.8 takes 16, 0.95 takes 73), so a smaller `sample` fails however good the model is.

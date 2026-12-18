@@ -8,8 +8,9 @@
 # - Every Monday, or by hand before a release: the full judged run on the Batch API (half price,
 #   can take a few hours), which is the real quality verdict.
 #
-# The gate replays the requests stored in the replay file. If your prompts live in their own
-# files, regenerate the replay file in the same pull request so it carries the new prompt.
+# The gate replays the requests stored in the replay file, not your prompt files. If your
+# prompts live in their own files, regenerate the replay file in the same pull request so it
+# carries the new prompt; otherwise trigger only on the replay path.
 
 name: triage model gate
 
@@ -47,7 +48,10 @@ jobs:
   full-run:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 360 # Batch API jobs usually finish within 2 hours; allow for slow ones
+    # 360 is the most GitHub-hosted runners allow. Batch API jobs usually finish within
+    # 2 hours, but a batch can take up to 24 h: a run that times out is still billed, writes
+    # no reports, and leaves its batch running (cancel it in the Anthropic Console).
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: tharunkrsh/triage@v1.3
