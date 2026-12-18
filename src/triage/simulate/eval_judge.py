@@ -19,7 +19,7 @@ from triage.pricing import PricingTable
 from triage.simulate.batch import (
     POLL_INTERVAL_SECONDS,
     BatchRequest,
-    submit_and_collect,
+    collect,
     usage_from_message,
 )
 from triage.simulate.models import (
@@ -88,7 +88,10 @@ def build_judge_request(
         "baseline_response": _response_view(task.baseline_response),
         "candidate_response": _response_view(outcome.response or ResponseContent()),
     }
-    key = json.dumps([outcome.task_id, outcome.model])
+    # A noise-floor replay may share its (task, model) pair with a candidate's, so it is
+    # keyed apart; candidate ids are unchanged.
+    parts = [outcome.task_id, outcome.model, *(["noise-floor"] if outcome.noise_floor else [])]
+    key = json.dumps(parts)
     return BatchRequest(
         custom_id="judge-" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:48],
         task_id=task.task_id,
@@ -121,6 +124,7 @@ def run_judge(
     sleep: Callable[[float], None] = time.sleep,
     poll_interval: float = POLL_INTERVAL_SECONDS,
     on_submit: Callable[[str], None] | None = None,
+    realtime: bool = False,
 ) -> JudgeRun:
     """Judge every successful outcome; the rest pass through unchanged, in order."""
     by_id = {task.task_id: task for task in tasks}
@@ -129,9 +133,10 @@ def run_judge(
         for index, o in enumerate(outcomes)
         if o.status == "succeeded" and o.response is not None
     }
-    results = submit_and_collect(
+    results = collect(
         client,
         list(pending.values()),
+        realtime=realtime,
         sleep=sleep,
         poll_interval=poll_interval,
         on_submit=on_submit,
@@ -144,7 +149,8 @@ def run_judge(
         if result is None or result.type != "succeeded":
             continue
         message = result.message
-        cost += pricing.cost(usage_from_message(request.model, message)).total
+        usage = usage_from_message(request.model, message, is_batch=not realtime)
+        cost += pricing.cost(usage).total
         if message.stop_reason == "refusal":
             continue
         verdict = parse_verdict(ResponseContent.from_api(message.model_dump()).text)

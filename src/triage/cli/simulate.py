@@ -4,6 +4,7 @@ The workflow itself is `triage.simulate.run`; this module only adapts it to the 
 """
 
 import sys
+from datetime import UTC, datetime
 from typing import Annotated
 
 import typer
@@ -19,21 +20,41 @@ from triage.cli._common import (
     out_dir,
     print_issues,
 )
+from triage.cli.simulate_text import (
+    announce,
+    noise_floor_line,
+    print_next_steps,
+    print_noise_floor,
+    realtime_warning,
+    warn_stale_sibling,
+)
 from triage.cli.tables import estimate_table, simulation_table
 from triage.ingest import load
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import usd
-from triage.report.simulate import write_simulation_reports
+from triage.report.outcomes_out import ReportSettings, replay_relative_to, write_outcomes
+from triage.report.simulate import SimulateReportInput, write_simulation_reports
 
 # A module, so tests can swap `batch.create_client` for the offline fake.
 from triage.simulate import batch
 from triage.simulate import run as simulation
+from triage.simulate.timing import describe_eta
 from triage.simulate.volume import usage_volume
 
 
-def announce(kind: str, batch_id: str) -> None:
-    """Print a batch id at once: paid results stay retrievable if polling is interrupted."""
-    typer.echo(f"Submitted {kind} batch {batch_id}; waiting for results.")
+def parse_volumes(values: list[str] | None) -> dict[str, int]:
+    """`--volume FEATURE=N` pairs: monthly requests per feature, for the monthly figures."""
+    volumes: dict[str, int] = {}
+    for value in values or []:
+        feature, sep, count = value.rpartition("=")
+        number = count.replace(",", "").replace("_", "")
+        if not sep or not feature or not number.isdigit() or int(number) <= 0:
+            raise typer.BadParameter(
+                f"expected FEATURE=N with N a positive whole number, got {value!r}",
+                param_hint="--volume",
+            )
+        volumes[feature] = int(number)
+    return volumes
 
 
 @app.command()
@@ -60,7 +81,25 @@ def simulate(
         bool, typer.Option("--no-judge", help="Deterministic checks only.")
     ] = False,
     dry_run: Annotated[
-        bool, typer.Option("--dry-run", help="Estimate spend and stop. Needs no API key.")
+        bool,
+        typer.Option("--dry-run", help="Estimate spend and time, then stop. Needs no API key."),
+    ] = False,
+    realtime: Annotated[
+        bool,
+        typer.Option(
+            "--realtime",
+            help="Send requests now over the Messages API: results in minutes instead of up "
+            "to hours, at standard price (about 2x the Batch API). Asks to confirm.",
+        ),
+    ] = False,
+    noise_floor: Annotated[
+        bool,
+        typer.Option(
+            "--noise-floor",
+            help="Also replay each feature's original model, graded by the same judge, to show "
+            "how often it agrees with itself. Context only: the bar does not move. Costs one "
+            "more run of the original model.",
+        ),
     ] = False,
     sample: Annotated[
         int | None, typer.Option("--sample", min=1, help="Replay a random subset of N tasks.")
@@ -80,6 +119,23 @@ def simulate(
     ] = None,
     output_dir: OutputDirOption = None,
     no_json: NoJsonOption = False,
+    no_outcomes: Annotated[
+        bool,
+        typer.Option(
+            "--no-outcomes",
+            help="Skip triage-simulate-outcomes.jsonl, the per-request results (with the "
+            "models' answers) that `triage report` rebuilds reports from.",
+        ),
+    ] = False,
+    volume: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--volume",
+            metavar="FEATURE=N",
+            help="Requests a month for a feature, for 'what to do next' monthly savings; "
+            "repeat per feature. Default: 1,000 a month.",
+        ),
+    ] = None,
     usage: Annotated[
         str | None,
         typer.Option(
@@ -89,7 +145,11 @@ def simulate(
         ),
     ] = None,
 ) -> None:
-    """Replay logged requests against other models via the Batch API; compare cost and quality."""
+    """Replay logged requests against other models; compare cost and quality.
+
+    Runs on the Batch API (half price, usually under an hour) unless --realtime is given.
+    """
+    volumes = parse_volumes(volume)
     try:
         pricing = PricingTable.load()
         sim_plan = simulation.plan(
@@ -99,12 +159,14 @@ def simulate(
             sample=sample,
             seed=seed,
             pricing=pricing,
+            realtime=realtime,
+            noise_floor=noise_floor,
         )
-        volume = None
+        usage_spend = None
         if usage is not None:
             ingested = load(usage)
             print_issues(ingested.issues)
-            volume = usage_volume(ingested.records, pricing)
+            usage_spend = usage_volume(ingested.records, pricing)
     except simulation.PlanError as exc:
         print_issues(exc.issues)
         raise fail(str(exc)) from exc
@@ -117,12 +179,22 @@ def simulate(
             f"Sampled {len(sim_plan.tasks):,} of {sim_plan.total_tasks:,} tasks (seed {seed})."
         )
     console.print(estimate_table(sim_plan.cost, console))
+    if (floor_line := noise_floor_line(sim_plan)) is not None:
+        console.print(floor_line)
+    if realtime:
+        console.print(realtime_warning(sim_plan))
+    console.print(describe_eta(sim_plan.cost, realtime=realtime))
     if dry_run:
         console.print("Dry run: nothing was submitted.")
         return
     # Only a terminal can answer the prompt; scripted runs proceed after the printed estimate.
     if not yes and sys.stdin.isatty():
-        typer.confirm("Submit these requests to the paid Batch API?", abort=True)
+        api = "Messages API (realtime)" if realtime else "Batch API"
+        typer.confirm(f"Submit these requests to the paid {api}?", abort=True)
+        if realtime:
+            typer.confirm(
+                "Realtime costs about twice the Batch API. Run in realtime anyway?", abort=True
+            )
 
     out = out_dir(output_dir)
     try:
@@ -136,20 +208,48 @@ def simulate(
         raise fail(f"replay failed: {exc}") from exc
 
     result = sim_run.result
+    report = SimulateReportInput(
+        result=result,
+        outcomes=sim_run.outcomes,
+        tasks=sim_plan.tasks,
+        usage=usage_spend,
+        volumes=volumes,
+        min_pass_rate=min_pass_rate,
+    )
+    view = report.view(pricing)
+    now = datetime.now(UTC)
+    # The raw results first: they are what was paid for, and rebuild every report later.
+    outcomes_path = None
+    if not no_outcomes:
+        outcomes_path = write_outcomes(
+            sim_run.outcomes,
+            out,
+            judge_model=result.judge_model,
+            source=sim_plan.source,
+            generated_at=now,
+            settings=ReportSettings(
+                min_pass_rate=min_pass_rate,
+                volumes=volumes,
+                usage=usage_spend,
+                replay=replay_relative_to(out, path),
+            ),
+        )
     written = write_simulation_reports(
-        result,
-        sim_run.outcomes,
+        report,
         out,
+        view=view,
         source=sim_plan.source,
         json_output=not no_json,
-        min_pass_rate=min_pass_rate,
-        tasks=sim_plan.tasks,
-        usage=volume,
+        generated_at=now,
     )
 
+    warn_stale_sibling(out, no_json=no_json, no_outcomes=no_outcomes)
     console.print(simulation_table(result, console))
-    console.print(f"Batch API spend (from reported usage): {usd(result.total_sim_cost)}")
-    echo_written(*written)
+    api = "Realtime (standard price)" if realtime else "Batch API"
+    console.print(f"{api} spend (from reported usage): {usd(result.total_sim_cost)}")
+    print_noise_floor(view)
+    print_next_steps(view)
+    echo_written(*written, outcomes_path)
 
     if sim_run.judge_error is not None:
         raise fail(sim_run.judge_error)

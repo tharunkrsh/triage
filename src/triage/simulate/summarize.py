@@ -11,7 +11,9 @@ from decimal import Decimal
 from typing import Any
 
 from triage.db import UsageDb, usd
+from triage.simulate.insight_models import FeatureInsights
 from triage.simulate.models import (
+    MIXED_MODELS,
     CandidateOutcome,
     CandidateSummary,
     SimulationResult,
@@ -104,6 +106,38 @@ def _empty_summary(model: str) -> CandidateSummary:
     )
 
 
+def _group_rows(outcomes: Sequence[CandidateOutcome]) -> list[dict[str, Any]]:
+    with UsageDb() as db:
+        db.execute(_CREATE)
+        if outcomes:
+            db.executemany(
+                "INSERT INTO outcomes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                [_row(o) for o in outcomes],
+            )
+        return db.rows(_BY_GROUP)
+
+
+def summarize_noise_floor(
+    outcomes: Sequence[CandidateOutcome],
+    logged_models: Mapping[tuple[str | None, str | None], str],
+) -> list[CandidateSummary]:
+    """One row per (feature, prompt_version): its original model's replays, as graded.
+
+    A slice whose logged requests used several models is pooled under MIXED_MODELS. The rows
+    are context for the candidates, never candidates themselves: no frontier, no saving.
+    """
+    pooled = [
+        o.model_copy(
+            update={"model": logged_models.get((o.feature, o.prompt_version), MIXED_MODELS)}
+        )
+        for o in outcomes
+    ]
+    groups = sorted(
+        _group_rows(pooled), key=lambda r: (r["feature"] or "", r["prompt_version"] or "")
+    )
+    return [_summary(row, logged_model=row["model"]) for row in groups]
+
+
 def summarize_simulation(
     outcomes: Sequence[CandidateOutcome],
     *,
@@ -114,6 +148,8 @@ def summarize_simulation(
     judge_model: str | None = None,
     judge_cost: Decimal = Decimal(0),
     source: str | None = None,
+    realtime: bool = False,
+    insights: Sequence[FeatureInsights] = (),
 ) -> SimulationResult:
     """Pass rates count graded tasks only; every target gets an `overall` row, even if empty.
 
@@ -163,4 +199,6 @@ def summarize_simulation(
         overall=mark_frontier(overall),
         agreement=_agreement(totals),
         total_sim_cost=spend + judge_cost,
+        realtime=realtime,
+        insights=list(insights),
     )

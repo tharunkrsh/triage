@@ -56,9 +56,14 @@ def write_audit_json(result: AuditResult, source: str, out_dir: Path) -> Path:
     return _write(AuditEnvelope(source=source, result=result), out_dir / AUDIT_JSON)
 
 
-def write_simulation_json(result: SimulationResult, source: str, out_dir: Path) -> Path:
+def write_simulation_json(
+    result: SimulationResult, source: str, out_dir: Path, *, generated_at: datetime | None = None
+) -> Path:
     """Write `out_dir/triage-simulate.json` and return its path."""
-    return _write(SimulateEnvelope(source=source, result=result), out_dir / SIMULATE_JSON)
+    envelope = SimulateEnvelope(source=source, result=result)
+    if generated_at is not None:
+        envelope = envelope.model_copy(update={"generated_at": generated_at})
+    return _write(envelope, out_dir / SIMULATE_JSON)
 
 
 def _load[E: (AuditEnvelope, SimulateEnvelope)](
@@ -92,6 +97,11 @@ def load_audit(path: Path) -> AuditResult:
     return _load(path, AuditEnvelope, AUDIT_JSON, "audit").result
 
 
+def load_simulation_envelope(path: Path) -> SimulateEnvelope:
+    """The whole `triage-simulate.json` envelope: the result plus its source and timestamp."""
+    return _load(path, SimulateEnvelope, SIMULATE_JSON, "simulate")
+
+
 def load_simulation(path: Path) -> SimulationResult:
     """The `SimulationResult` in a `triage-simulate.json` file, or a directory containing one."""
-    return _load(path, SimulateEnvelope, SIMULATE_JSON, "simulate").result
+    return load_simulation_envelope(path).result

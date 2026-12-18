@@ -1,4 +1,4 @@
-"""The simulate workflow: `plan` a run offline, then `execute` it against a Batch API client.
+"""The simulate workflow: `plan` a run offline, then `execute` it against an API client.
 
 `plan` makes no network calls; it validates the inputs and prices the run. `execute` takes
 the client as an argument, so the real Anthropic SDK and the offline test fake are
@@ -16,19 +16,22 @@ from pydantic import BaseModel, ConfigDict
 from triage.ingest.base import IngestIssue
 from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
-from triage.simulate.batch import check_unique_task_ids, resolve_targets, run_replay
+from triage.simulate.batch import (
+    baseline_model,
+    check_unique_task_ids,
+    resolve_targets,
+    run_replay,
+)
 from triage.simulate.estimate import estimate_cost
 from triage.simulate.eval_judge import run_judge
-from triage.simulate.insights import feature_insights
 from triage.simulate.models import (
-    MIXED_MODELS,
     CandidateOutcome,
     CandidateSummary,
     CostEstimate,
     ReplayTask,
     SimulationResult,
 )
-from triage.simulate.summarize import summarize_simulation
+from triage.simulate.result import summarise_run
 
 # (kind, batch_id), with kind "replay" or "judge"; called as soon as a batch is submitted.
 OnSubmit = Callable[[str, str], None]
@@ -62,7 +65,11 @@ class SimulationPlan(BaseModel):
     targets: list[str]  # canonical model IDs
     judge: str | None  # canonical judge model, or None for deterministic checks only
     issues: list[IngestIssue]  # skipped replay-file rows
-    cost: CostEstimate
+    cost: CostEstimate  # at the prices this run will pay
+    realtime: bool = False  # Messages API at standard price instead of the Batch API
+    batch_cost: CostEstimate | None = None  # realtime only: the same run on the Batch API
+    # `--noise-floor`: also replay each task on its original model, graded by the same judge.
+    noise_floor: bool = False
 
 
 class SimulationRun(BaseModel):
@@ -87,44 +94,12 @@ def _select_tasks(
     return [tasks[i] for i in chosen]
 
 
-def _logged_models(
-    tasks: Sequence[ReplayTask], pricing: PricingTable
-) -> dict[tuple[str | None, str | None], str]:
-    """The production model of each (feature, prompt_version) slice, or "mixed"."""
-    seen: dict[tuple[str | None, str | None], set[str]] = {}
-    for task in tasks:
-        try:
-            model = pricing.resolve(task.baseline_model)  # aliases count as one model
-        except UnknownModelError:
-            model = task.baseline_model  # unpriced, but still what production ran
-        seen.setdefault((task.feature, task.prompt_version), set()).add(model)
-    return {key: min(names) if len(names) == 1 else MIXED_MODELS for key, names in seen.items()}
-
-
-def _baseline_costs(
-    tasks: Sequence[ReplayTask], pricing: PricingTable
-) -> tuple[dict[tuple[str | None, str | None], Decimal], Decimal | None]:
-    """Mean logged cost per task at standard rates: per slice, and over every task.
-
-    Tasks without `baseline_usage`, or on an unpriced model, are left out of the means.
-    """
-    costs: dict[tuple[str | None, str | None], list[Decimal]] = {}
-    for task in tasks:
-        if task.baseline_usage is None:
-            continue
-        try:
-            usage = task.baseline_usage.model_copy(update={"is_batch": False})
-            cost = pricing.cost(usage).total
-        except UnknownModelError:
-            continue
-        costs.setdefault((task.feature, task.prompt_version), []).append(cost)
-    every = [cost for group in costs.values() for cost in group]
-    overall = sum(every, Decimal(0)) / len(every) if every else None
-    return {key: sum(group, Decimal(0)) / len(group) for key, group in costs.items()}, overall
-
-
 def _judge(requested: str | None, targets: Sequence[str], pricing: PricingTable) -> str | None:
-    """The grader: never one of the tested models, so it can't favour its own answers."""
+    """The grader: never one of the tested models, so it can't favour its own answers.
+
+    Only real candidates count here. The noise floor's replay of an original model never
+    changes the pick; when the grader is that model, the report says so instead.
+    """
     if requested is None:
         return None
     if requested == AUTO_JUDGE:
@@ -141,6 +116,21 @@ def _judge(requested: str | None, targets: Sequence[str], pricing: PricingTable)
     return judge
 
 
+def _check_baselines(tasks: Sequence[ReplayTask], pricing: PricingTable) -> None:
+    """The noise floor replays each original model, so each must be known and priced."""
+    unknown = set()
+    for task in tasks:
+        try:
+            baseline_model(task, pricing)
+        except UnknownModelError:
+            unknown.add(task.baseline_model)
+    if unknown:
+        raise ValueError(
+            "--noise-floor replays each request's original model, but "
+            f"{', '.join(sorted(unknown))} has no price in pricing.yaml"
+        )
+
+
 def plan(
     path: str,
     targets: Sequence[str],
@@ -149,10 +139,13 @@ def plan(
     sample: int | None,
     seed: int,
     pricing: PricingTable,
+    realtime: bool = False,
+    noise_floor: bool = False,
 ) -> SimulationPlan:
     """Resolve the models, load and sample the replay file, and estimate the spend.
 
     Models are checked before the file is read. Raises `PlanError` for any input problem.
+    `noise_floor` also replays each task on its original model, which must be priced.
     """
     issues: list[IngestIssue] = []
     try:
@@ -161,7 +154,11 @@ def plan(
         replays = load_replays(path)
         issues = list(replays.issues)
         tasks = _select_tasks(replays.tasks, replays.source, sample=sample, seed=seed)
-        cost = estimate_cost(tasks, resolved, pricing, judge_model=judge)
+        if noise_floor:
+            _check_baselines(tasks, pricing)
+        priced = {"judge_model": judge, "noise_floor": noise_floor}
+        cost = estimate_cost(tasks, resolved, pricing, realtime=realtime, **priced)
+        batch_cost = estimate_cost(tasks, resolved, pricing, **priced) if realtime else None
     except (OSError, UnknownModelError, ValueError) as exc:
         raise PlanError(str(exc), issues) from exc
     return SimulationPlan(
@@ -172,6 +169,9 @@ def plan(
         judge=judge,
         issues=issues,
         cost=cost,
+        realtime=realtime,
+        batch_cost=batch_cost,
+        noise_floor=noise_floor,
     )
 
 
@@ -193,7 +193,13 @@ def execute(
 
     try:
         outcomes = run_replay(
-            client, plan.tasks, plan.targets, pricing, on_submit=announcer("replay")
+            client,
+            plan.tasks,
+            plan.targets,
+            pricing,
+            on_submit=announcer("replay"),
+            realtime=plan.realtime,
+            noise_floor=plan.noise_floor,
         )
     except Exception as exc:  # SDK, auth and network errors all end the run the same way
         raise ReplayError(str(exc)) from exc
@@ -201,24 +207,28 @@ def execute(
     if plan.judge is not None:
         try:
             judged = run_judge(
-                client, plan.tasks, outcomes, plan.judge, pricing, on_submit=announcer("judge")
+                client,
+                plan.tasks,
+                outcomes,
+                plan.judge,
+                pricing,
+                on_submit=announcer("judge"),
+                realtime=plan.realtime,
             )
             outcomes, judge_cost = judged.outcomes, judged.cost
         except Exception as exc:  # SDK, auth and network errors alike
             judge_error = f"judge failed, reports have no verdicts: {exc}"
 
-    baselines, baseline_overall = _baseline_costs(plan.tasks, pricing)
-    result = summarize_simulation(
+    result = summarise_run(
+        plan.tasks,
         outcomes,
         targets=plan.targets,
-        logged_models=_logged_models(plan.tasks, pricing),
-        baseline_costs=baselines,
-        baseline_overall=baseline_overall,
-        judge_model=plan.judge,
+        judge=plan.judge,
+        pricing=pricing,
         judge_cost=judge_cost,
+        realtime=plan.realtime,
         source=plan.source,
     )
-    result = result.model_copy(update={"insights": feature_insights(plan.tasks, outcomes, pricing)})
     return SimulationRun(outcomes=outcomes, result=result, judge_error=judge_error)
 
 

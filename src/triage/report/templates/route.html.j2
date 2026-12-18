@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+{% set fx = currency() %}
+{% set cv = e.cv %}
+{% set p = cv.point %}
+{% set cand = e.candidate_model | model_name %}
+{% set orig = e.original_model | model_name %}
+{% set feature = e.feature or "all requests" %}
+<html lang="en"{% if fx %} data-gbp-per-usd="{{ fx.gbp_per_usd }}"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>triage route report</title>
+<style>
+{% include "_base.css.j2" %}
+.headline { font-size: 1.15rem; font-weight: 600; margin: 18px 0 10px; }
+.callout.warn { border-left-color: var(--warn); }
+.card > svg { max-width: 600px; margin: 0 auto; display: block; }
+pre.code { margin: 8px 0; padding: 10px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow-x: auto; font-size: 0.85rem; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+svg .safe { fill: var(--good); fill-opacity: 0.09; }
+svg text.safe-text { fill: var(--good); font-size: 11px; }
+svg .axis { stroke: var(--muted); stroke-opacity: 0.9; stroke-width: 1.5; }
+svg .arrowhead { fill: var(--muted); }
+svg text.axis-title { fill: var(--muted); font-size: 12px; font-weight: 600; }
+svg .curve { fill: none; stroke: var(--accent); stroke-width: 2; }
+svg .noskill { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .whisker line { stroke: var(--accent); stroke-width: 1.5; }
+svg text.label { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+svg circle.dot { stroke-width: 2; }
+svg circle.r-router { fill: var(--accent); stroke: var(--accent); }
+svg circle.r-oracle { fill: var(--good); stroke: var(--good); }
+svg circle.r-all { fill: var(--warn); stroke: var(--warn); }
+svg circle.r-none { fill: var(--muted); stroke: var(--muted); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 z"/></marker></defs></svg>
+<main>
+<header class="top">
+<div>
+<h1>Which requests can go to {{ cand }}?</h1>
+</div>
+{% include "_logo.svg.j2" %}
+</header>
+<nav class="toc" aria-label="Sections">
+<a href="#summary">Summary</a><a href="#curve">Curve</a><a href="#compare">Compared</a><a href="#data">The data</a><a href="#use">How to use it</a><a href="#limits">Limits</a>{% if fx %}<span class="nav-right"><span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span></span>{% endif %}
+</nav>
+
+<section class="part" id="summary">
+<p class="headline">{{ headline }}.</p>
+{% if caution %}<p class="callout warn">{{ caution }}</p>{% endif %}
+<div class="tiles">
+  <div class="tile switch"><div class="label">Sent to {{ cand }}, held out</div><div class="value">{{ "%.0f%%" | format(p.share_routed * 100) }} <small>{{ p.routed | tokens }} of {{ p.n | tokens }}</small></div></div>
+  <div class="tile"><div class="label">Held-out quality, 95% range</div><div class="value">{% if p.quality.p_hat is not none %}{{ "%.0f%%" | format(p.quality.p_hat * 100) }}{% else %}–{% endif %} <small>{{ "%.0f" | format(p.quality.low * 100) }}–{{ "%.0f" | format(p.quality.high * 100) }}%</small></div></div>
+{% if p.cost %}
+  <div class="tile"><div class="label">Cost per 1,000 requests</div><div class="value">{{ p.cost.routed_per_1k | usd }} <small>was {{ p.cost.original_per_1k | usd }}</small></div></div>
+  <div class="tile savings"><div class="label">Saving</div><div class="value">{% if p.cost.saving_share is not none %}{{ "%.0f%%" | format(p.cost.saving_share * 100) }}{% else %}–{% endif %}</div></div>
+{% endif %}
+</div>
+<p class="intro">A learned router reads each {{ feature }} request and predicts whether {{ cand }} would answer it as well as {{ orig }}. Every figure here is measured on requests the router never trained on: {{ cv.folds }}-fold cross-validation, with each fold's threshold chosen on its training folds only.</p>
+</section>
+
+<section class="part" id="curve">
+<h2>Share routed vs quality (held out)</h2>
+<div class="card">
+{% set c = chart %}
+{% set fr = c.frame %}
+<svg viewBox="0 0 {{ fr.width }} {{ fr.height }}" role="img" aria-label="Quality against the share of requests sent to {{ cand }}">
+  <rect class="safe" x="{{ fr.left }}" y="{{ fr.top }}" width="{{ fr.right - fr.left }}" height="{{ c.safe_y - fr.top }}"/>
+  <text class="safe-text" x="{{ fr.right }}" y="{{ fr.top - 10 }}" text-anchor="end">{{ c.safe_text }}</text>
+{% for g in c.grid %}
+  <line class="grid" x1="{{ fr.left }}" y1="{{ g.pos }}" x2="{{ fr.right }}" y2="{{ g.pos }}"/>
+  <text class="tick" x="{{ fr.left - 8 }}" y="{{ g.pos + 4 }}" text-anchor="end">{{ g.text }}</text>
+{% endfor %}
+  <line class="axis" x1="{{ fr.left }}" y1="{{ fr.bottom }}" x2="{{ fr.left }}" y2="{{ fr.top - 16 }}" marker-end="url(#arrow)"/>
+  <line class="axis" x1="{{ fr.left }}" y1="{{ fr.bottom }}" x2="{{ fr.right + 16 }}" y2="{{ fr.bottom }}" marker-end="url(#arrow)"/>
+  <text class="axis-title" x="{{ fr.left + 10 }}" y="{{ fr.top - 10 }}">Higher-quality answers</text>
+  <text class="axis-title" x="{{ fr.right + 14 }}" y="{{ fr.bottom + 38 }}" text-anchor="end">More requests sent to {{ cand }}</text>
+{% for t in c.x_ticks %}
+  <text class="tick" x="{{ t.pos }}" y="{{ fr.bottom + 17 }}" text-anchor="middle">{{ t.text }}</text>
+{% endfor %}
+  <line class="noskill" x1="{{ c.no_skill[0] }}" y1="{{ c.no_skill[1] }}" x2="{{ c.no_skill[2] }}" y2="{{ c.no_skill[3] }}"/>
+  <polyline class="curve" points="{{ c.path }}"/>
+{% for m in c.marks %}
+{% if m.y_low is not none %}
+  <g class="whisker">
+    <line x1="{{ m.x }}" y1="{{ m.y_high }}" x2="{{ m.x }}" y2="{{ m.y_low }}"/>
+    <line x1="{{ m.x - marks.cap }}" y1="{{ m.y_high }}" x2="{{ m.x + marks.cap }}" y2="{{ m.y_high }}"/>
+    <line x1="{{ m.x - marks.cap }}" y1="{{ m.y_low }}" x2="{{ m.x + marks.cap }}" y2="{{ m.y_low }}"/>
+  </g>
+{% endif %}
+{% endfor %}
+{% for m in c.marks %}
+  <circle class="dot r-{{ m.role }}" cx="{{ m.x }}" cy="{{ m.y }}" r="{{ marks.radius }}"><title>{{ m.text }}</title></circle>
+  <text class="label" x="{{ m.label.x }}" y="{{ m.label.y }}" text-anchor="{{ m.label.anchor }}">{{ m.text }}</text>
+{% endfor %}
+</svg>
+<p class="note">The line sweeps one threshold from 0 to 1 over the held-out scores. The router's dot uses each fold's own threshold, so it can sit just off the line; its bar is the 95% range. The dashed line is random routing (no skill): a useful router sits above it.</p>
+</div>
+</section>
+
+<section class="part" id="compare">
+<h2>Routing compared</h2>
+<table>
+<thead><tr><th>Routing</th><th>Sent to {{ cand }}</th><th>Quality [95% range]</th><th>Cost per 1,000</th><th>Saving</th></tr></thead>
+<tbody>
+{% for name, row in rows %}
+{% if row is none %}
+<tr><td>{{ name }}</td><td class="num">0%</td><td>100% (the reference)</td><td class="num">{% if p.cost %}{{ p.cost.original_per_1k | usd }}{% else %}–{% endif %}</td><td class="num">–</td></tr>
+{% elif row is string %}
+<tr><td>{{ name }}</td><td class="num">{{ "%.0f%%" | format(random_row.share * 100) }}</td><td>{{ "%.0f%%" | format(random_row.quality * 100) }} (expected)</td><td class="num">{% if random_row.cost_per_1k is not none %}{{ random_row.cost_per_1k | usd }}{% else %}–{% endif %}</td><td class="num">{% if random_row.saving is not none %}{{ "%.0f%%" | format(random_row.saving * 100) }}{% else %}–{% endif %}</td></tr>
+{% else %}
+<tr><td>{{ name }}</td><td class="num">{{ "%.0f%%" | format(row.share_routed * 100) }} <span class="sub-inline">({{ row.routed | tokens }}/{{ row.n | tokens }})</span></td><td>{{ row.quality | ci }}</td><td class="num">{% if row.cost %}{{ row.cost.routed_per_1k | usd }}{% else %}–{% endif %}</td><td class="num">{% if row.cost and row.cost.saving_share is not none %}{{ "%.0f%%" | format(row.cost.saving_share * 100) }}{% else %}–{% endif %}</td></tr>
+{% endif %}
+{% endfor %}
+</tbody>
+</table>
+<p class="note">"Quality" counts a request as passing when it stayed on {{ orig }} (its answer is the reference) or went to {{ cand }} and passed. The perfect router knows the answers in advance; no real router gets there. "Random, same share" sends the router's share at random: a router is only worth shipping when it beats that.</p>
+</section>
+
+<section class="part" id="data">
+<h2>The data</h2>
+<ul>
+<li>Prompt version: {{ e.prompt_version or "none recorded" }} (a router learns from one prompt version only).</li>
+<li>Labelled requests: <strong>{{ e.labels.labelled | tokens }}</strong> ({{ e.labels.passed | tokens }} passed, {{ e.labels.failed | tokens }} failed on {{ cand }}).</li>
+<li>Left out: {{ e.labels.unlabelled | tokens }} errored or ungraded, {{ e.labels.missing_text | tokens }} not found in the replay file.</li>
+<li>Signal check: {{ signal_line }}</li>
+<li>Shipped: {{ shipped_line }}. Per-fold thresholds: {% for t in cv.fold_thresholds %}{% if t is not none %}{{ "%.3f" | format(t) }}{% else %}none{% endif %}{{ ", " if not loop.last }}{% endfor %}.</li>
+<li>Quality bar {{ "%.0f%%" | format(cv.min_quality * 100) }}, seed {{ cv.seed }}.{% if p.cost %} Costs use the {{ p.cost.priced | tokens }} requests with logged usage, at standard rates.{% endif %}</li>
+</ul>
+</section>
+
+<section class="part" id="use">
+<h2>How to use it</h2>
+<p><code>route.json</code> holds the whole router. Load it once and call <code>choose</code> per request; it needs no scikit-learn (copy <code>triage/route/runtime.py</code> into your app if you'd rather not install triage):</p>
+<pre class="code"><code>{{ snippet }}</code></pre>
+</section>
+
+<section class="part" id="limits">
+<h2>Limits</h2>
+<p>This router is only valid for traffic like the logs it learned from. Retrain it when your prompts, your request mix or either model changes, and re-check it with a fresh <code>triage simulate</code> run. It reads only the text of the last user message (plus its length and shape), not the system prompt, tools or earlier turns. A 95% range is still a range: roughly one time in twenty the true quality sits outside it.</p>
+</section>
+
+<footer class="foot">
+{% if fx %}<p>£ figures use {{ fx.gbp_per_usd }} GBP per USD (mid-market, {{ fx.as_of }}); costs are computed in USD.</p>{% endif %}
+<p>Source: <code>{{ e.source }}</code> · triage {{ e.triage_version }} · Generated {{ generated }}</p>
+</footer>
+</main>
+<script>
+{% include "_interact.js.j2" %}
+</script>
+</body>
+</html>

@@ -103,28 +103,28 @@ class Point(NamedTuple):
     n: int
 
 
-class _Box(NamedTuple):
+class Box(NamedTuple):
     x0: float
     y0: float
     x1: float
     y1: float
 
-    def overlaps(self, other: _Box) -> bool:
+    def overlaps(self, other: Box) -> bool:
         return (
             self.x0 < other.x1 and other.x0 < self.x1 and self.y0 < other.y1 and other.y0 < self.y1
         )
 
 
-def label_box(label: Label, text: str) -> _Box:
+def label_box(label: Label, text: str) -> Box:
     width = len(text) * CHAR_WIDTH
     x0 = label.x if label.anchor == "start" else label.x - width
-    return _Box(x0, label.y - _ASCENT, x0 + width, label.y + _DESCENT)
+    return Box(x0, label.y - _ASCENT, x0 + width, label.y + _DESCENT)
 
 
-def _place_label(frame: Frame, x: float, y: float, text: str, obstacles: list[_Box]) -> Label:
+def place_label(frame: Frame, x: float, y: float, text: str, obstacles: list[Box]) -> Label:
     """The first spot beside the dot that stays in the plot and clear of other marks."""
     sides = ("start", "end") if x <= (frame.left + frame.right) / 2 else ("end", "start")
-    inside: list[tuple[Label, _Box]] = []
+    inside: list[tuple[Label, Box]] = []
     for offset in _LABEL_OFFSETS:
         for anchor in sides:
             dx = _GAP if anchor == "start" else -_GAP
@@ -175,7 +175,7 @@ def build_chart(
 
     spots = [(p, x_of(float(p.cost))) for p in points]
     obstacles = [
-        _Box(
+        Box(
             x - RADIUS - 1,
             frame.y(p.rate) - RADIUS - 1,
             x + RADIUS + 1,
@@ -185,11 +185,11 @@ def build_chart(
     ]
     current_x = None if current_cost is None else x_of(float(current_cost))
     if current_x is not None:  # keep labels off the current-model line
-        obstacles.append(_Box(current_x - 2, frame.top, current_x + 2, frame.bottom))
+        obstacles.append(Box(current_x - 2, frame.top, current_x + 2, frame.bottom))
     marks = []
     for p, x in spots:
         y = frame.y(p.rate)
-        label = _place_label(frame, x, y, p.text, obstacles)
+        label = place_label(frame, x, y, p.text, obstacles)
         obstacles.append(label_box(label, p.text))
         marks.append(
             Mark(

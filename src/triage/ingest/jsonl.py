@@ -39,6 +39,7 @@ _SIMULATE_KEYS = frozenset(
         "baseline_model",
         "baseline_response",
         "expected_schema",
+        "output_config",
         "tools",
         "tool_choice",
         "temperature",
@@ -104,6 +105,8 @@ def map_line(obj: dict[str, Any]) -> tuple[dict[str, Any], set[str]]:
             unknown.add(key)
     if row.get("service_tier") == "batch" and "is_batch" not in row:
         row["is_batch"] = True
+    if "model" not in obj and isinstance(obj.get("baseline_model"), str):
+        row["model"] = obj["baseline_model"]  # a replay log is a usage log too
     return row, unknown
 
 
@@ -159,6 +162,23 @@ class ReplayIngestResult(BaseModel):
     issues: list[IngestIssue] = Field(default_factory=list)
 
 
+def _output_format(obj: dict[str, Any]) -> tuple[dict[str, Any] | None, set[str]]:
+    """The logged output_config's `format`, plus the keys that can't be replayed.
+
+    Only `format` carries across models; `effort` and the like are model-specific, so they
+    are dropped and reported as ignored fields instead of silently changing the request.
+    """
+    config = obj.get("output_config")
+    if config is None:
+        return None, set()
+    if not isinstance(config, dict):
+        raise ValueError("output_config must be a JSON object")
+    fmt = config.get("format")
+    if fmt is not None and not isinstance(fmt, dict):
+        raise ValueError("output_config.format must be a JSON object")
+    return fmt, {f"output_config.{key}" for key in config if key != "format"}
+
+
 def _map_replay(obj: dict[str, Any], loc: str, id_prefix: str = "") -> tuple[ReplayTask, set[str]]:
     baseline_model = obj.get("baseline_model") or obj.get("model")
     if not isinstance(baseline_model, str) or not baseline_model:
@@ -175,7 +195,9 @@ def _map_replay(obj: dict[str, Any], loc: str, id_prefix: str = "") -> tuple[Rep
 
         validate_schema(schema)
 
+    output_format, dropped = _output_format(obj)
     row, unknown = map_line({k: v for k, v in obj.items() if k not in ("model", "baseline_model")})
+    unknown |= dropped
     usage = None
     if any(k in row for k in _TOKEN_FIELDS):
         usage = UsageRecord.model_validate({**row, "model": baseline_model})
@@ -192,6 +214,7 @@ def _map_replay(obj: dict[str, Any], loc: str, id_prefix: str = "") -> tuple[Rep
             "tools": obj.get("tools"),
             "tool_choice": obj.get("tool_choice"),
             "expected_schema": schema,
+            "output_format": output_format,
             "baseline_model": baseline_model,
             "baseline_response": ResponseContent.from_api(raw),
             "baseline_usage": usage,

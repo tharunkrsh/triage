@@ -77,7 +77,7 @@ def test_short_labels_avoid_dots_and_each_other():
 
     boxes = [charts.label_box(m.label, m.text) for m in c.marks]
     dots = [
-        charts._Box(
+        charts.Box(
             m.x - charts.RADIUS, m.y - charts.RADIUS, m.x + charts.RADIUS, m.y + charts.RADIUS
         )
         for m in c.marks

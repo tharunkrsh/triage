@@ -225,3 +225,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Per-request simulate results hold model answers to real requests
+triage-simulate-outcomes.jsonl

@@ -7,6 +7,15 @@
 <title>triage simulation report</title>
 <style>
 {% include "_base.css.j2" %}
+.steps { display: grid; gap: 10px; margin: 8px 0 4px; }
+.step { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
+.step h3 { margin: 0 0 4px; font-size: 1rem; }
+.step p { margin: 0; }
+.step pre { margin: 8px 0 0; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+.step.switch { border-left-color: var(--good); }
+.step.borderline { border-left-color: var(--warn); }
+.step.keep { border-left-color: var(--series-8); }
+.step.cache, .step.batch { border-left-color: var(--accent); }
 .tile .value.muted { color: var(--muted); }
 .tile .value small.period { display: block; margin: 2px 0 0; font-size: 0.5em; }
 .tile .value.name { font-size: 1.25rem; line-height: 1.35; padding-top: 4px; }
@@ -36,6 +45,9 @@ details.more > summary { margin: 14px 0 10px; }
 .nums .value.save { color: var(--good); }
 .nums .value.warn { color: var(--warn); }
 .warn-text { color: var(--warn); }
+.floor { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.floor li { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
+.floor li.self { border-left-color: var(--warn); }
 .save-text { color: var(--good); font-weight: 600; }
 .sub-inline { color: var(--muted); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
@@ -143,9 +155,20 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% include "_logo.svg.j2" %}
 </header>
 <nav class="toc" aria-label="Sections">
-<a href="#summary">Summary</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}<button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
+{% if v.next %}<a href="#next">What to do next</a>{% endif %}<a href="#summary">Summary</a>{% if v.noise_floor %}<a href="#noise-floor">Noise floor</a>{% endif %}<a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}<button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
 </nav>
 <p class="intro">{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (<code>{{ r.source }}</code>){% endif %}. Each answer was compared with the one your current model gave. {% if r.judge_model %}An independent AI judge reviews every answer blind, never knowing which model wrote it. {% endif %}"Passed" counts the answers judged as good as your original.</p>
+
+{% if v.next %}
+<details class="part" id="next" open>
+<summary><h2>What to do next</h2></summary>
+<div class="steps">
+{% for step in v.next %}
+<div class="step {{ step.kind }}"><h3>{{ step.title }}</h3><p>{{ step.body }}</p>{% for c in step.commands %}<pre><code>{{ c }}</code></pre>{% endfor %}</div>
+{% endfor %}
+</div>
+</details>
+{% endif %}
 
 <details class="part" id="summary" open>
 <summary><h2>Summary</h2></summary>
@@ -156,8 +179,15 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
     <div><div class="label">Biggest safe saving, quality held</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (p.tested.traffic_saving * h.monthly_factor) | usd }} a month{% endif %}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
     <div><div class="label">Biggest safe saving · {{ p.feature.feature }}</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
   </div>
+{% elif h.biggest_borderline %}
+{% set p = h.biggest_borderline %}
+{% set step = v.step("borderline", p.feature.tag) %}
+  <div class="tile risky double">
+    <div><div class="label">Biggest borderline saving: your call</div><div class="value">{% if step and step.monthly is not none %}{{ step.monthly | usd }} <small>a month at {{ step.volume_note }}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
+    <div><div class="label">{{ p.feature.feature }} · {{ passed(p.tested.summary) }} passed, likely range {{ p.tested.summary.pass_rate.low | pct }} to {{ p.tested.summary.pass_rate.high | pct }}</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
+  </div>
 {% else %}
-  <div class="tile"><div class="label">Biggest safe saving</div><div class="value muted">None yet</div></div>
+  <div class="tile"><div class="label">Biggest safe model switch</div><div class="value muted">Keep the current model</div></div>
 {% endif %}
 {% if h.biggest_any %}
 {% set p = h.biggest_any %}
@@ -171,8 +201,18 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% if h.raw %}
   <div class="tile savings"><div class="label">With all safe downgrades</div><div class="value">{{ h.total_safe | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (h.total_safe * h.monthly_factor) | usd }} a month{% endif %}</small></div></div>
 {% endif %}
+{% set cache = v.step("cache") %}
+{% if cache and cache.monthly is not none %}
+  <div class="tile savings"><div class="label">Prompt caching, quality unchanged</div><div class="value">{{ cache.monthly | usd }} <small>a month at {{ cache.volume_note }}</small></div></div>
+{% endif %}
   <div class="tile savings"><div class="label">Features with a safe switch</div><div class="value">{{ h.safe_features }} <small>of {{ h.features }}</small></div></div>
-  <div class="tile savings"><div class="label">Typical safe saving</div><div class="value">{% if h.typical_safe_share is not none %}{{ "%.0f%%" | format(h.typical_safe_share * 100) }}{% else %}–{% endif %}</div></div>
+{% if h.typical_safe_share is not none %}
+  <div class="tile savings"><div class="label">Typical safe saving</div><div class="value">{{ "%.0f%%" | format(h.typical_safe_share * 100) }}</div></div>
+{% elif h.typical_any_share is not none %}
+  <div class="tile risky"><div class="label">Typical saving if you switch</div><div class="value">{{ "%.0f%%" | format(h.typical_any_share * 100) }} <small>not proven safe</small></div></div>
+{% else %}
+  <div class="tile"><div class="label">Typical saving</div><div class="value muted">–</div></div>
+{% endif %}
   <div class="tile"><div class="label">Requests tested</div><div class="value">{{ h.requests | tokens }}</div></div>
 </div>
 <div class="help">
@@ -196,6 +236,21 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 </div>
 </details>
 
+{% if v.noise_floor %}
+<details class="part" id="noise-floor" open>
+<summary><h2>Noise floor: your current model against itself</h2></summary>
+<ul class="floor">
+{% for nf in v.noise_floor %}
+<li{% if nf.flag %} class="self"{% endif %}><strong>{{ nf.feature }}</strong>{% if nf.prompt_version %} <span class="sub">{{ nf.prompt_version }}</span>{% endif %}: {{ nf.text }}{% if nf.flag %} <span class="warn-text">{{ nf.flag }}</span>{% endif %}</li>
+{% endfor %}
+</ul>
+<div class="help">
+<h3>What the noise floor is</h3>
+<p>Your current model answered the same requests again and the <strong>same judge</strong> graded it, exactly like the cheaper models. Models don't give the same answer twice, so even the original rarely scores 100%. No cheaper model can be expected to beat this figure. It is <strong>context only</strong>: it is never offered as a switch and the {{ v.bar | pct }} bar does not move.</p>
+</div>
+</details>
+
+{% endif %}
 <details class="part" id="savings" open>
 <summary><h2>Savings by feature</h2></summary>
 {% if v.features %}
@@ -219,7 +274,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <h3>Features and versions</h3>
 <p>A <strong>feature</strong> is the tag in your logs for the part of your product that sent the request, such as a ticket classifier or a code-review bot. The <strong>version</strong> (v3, v5) is the prompt version you logged, so a new prompt is judged on its own. Features are sorted by saving; past the first six, the rest fold away.</p>
 <h3>Costs</h3>
-<p>{% if v.raw %}The headline dollars apply each switch's saving to what that feature really spent in your usage log over <strong>{{ h.period }}</strong>. {% endif %}Costs are <strong>per 1,000 requests</strong> at standard API prices, from the tokens each model actually used. Your current model's cost comes from the token counts in your logs. Running this test used the Batch API (half price) and cost {{ r.total_sim_cost | usd }}.</p>
+<p>{% if v.raw %}The headline dollars apply each switch's saving to what that feature really spent in your usage log over <strong>{{ h.period }}</strong>. {% endif %}Costs are <strong>per 1,000 requests</strong> at standard API prices, from the tokens each model actually used. Your current model's cost comes from the token counts in your logs. Running this test {% if r.realtime %}used the Messages API in realtime (standard price){% else %}used the Batch API (half price){% endif %} and cost {{ r.total_sim_cost | usd }}.</p>
 </div>
 </details>
 

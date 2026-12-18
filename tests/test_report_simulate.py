@@ -2,6 +2,7 @@
 
 import math
 import re
+from datetime import UTC, datetime
 from decimal import Decimal
 from xml.etree import ElementTree
 
@@ -248,6 +249,46 @@ def _visible(html: str) -> str:
     return re.sub(r"<[^>]+>", "", html)
 
 
+def test_write_reports_still_takes_the_v1_arguments(tmp_path):
+    """`(result, outcomes, out_dir, tasks=..., volumes=...)` worked in v1.2.0 and still does."""
+    outcomes = _graded(HAIKU, 3, 4)
+    result = summarize_simulation(outcomes, targets=[HAIKU])
+    v1, v2 = tmp_path / "v1", tmp_path / "v2"
+    v1.mkdir()
+    v2.mkdir()
+    when = datetime(2026, 12, 17, tzinfo=UTC)
+    bundle = sim_report.SimulateReportInput(
+        result=result, outcomes=outcomes, volumes={"summarise": 40_000}, min_pass_rate=0.5
+    )
+
+    old = sim_report.write_simulation_reports(
+        result,
+        outcomes,
+        v1,
+        source="replay.jsonl",
+        json_output=False,
+        tasks=[],
+        volumes={"summarise": 40_000},
+        min_pass_rate=0.5,
+        generated_at=when,
+    )
+    new = sim_report.write_simulation_reports(bundle, v2, json_output=False, generated_at=when)
+
+    assert old.json is None
+    assert old.md.read_text(encoding="utf-8") == new.md.read_text(encoding="utf-8")
+    assert old.html.read_text(encoding="utf-8") == new.html.read_text(encoding="utf-8")
+
+
+def test_write_reports_refuses_a_bundle_plus_loose_arguments(tmp_path):
+    result = summarize_simulation(_graded(HAIKU, 3, 4), targets=[HAIKU])
+    bundle = sim_report.SimulateReportInput(result=result)
+
+    with pytest.raises(TypeError, match="not both"):
+        sim_report.write_simulation_reports(bundle, tmp_path, min_pass_rate=0.5)
+    with pytest.raises(TypeError, match="out_dir"):
+        sim_report.write_simulation_reports(result, [])
+
+
 def _render_both(result, outcomes=()):
     return (
         sim_report.render_html(result, outcomes),
@@ -365,8 +406,9 @@ def test_no_safe_switch_says_so():
 
     html = sim_report.render_html(result, outcomes)
 
-    assert "None yet" in html
+    assert "Keep the current model" in html  # 3/10 isn't even borderline
     assert "Biggest safe saving:" not in html
+    assert "Typical saving if you switch" in html  # a number, labelled not proven safe
 
 
 def test_likely_range_and_agreement_are_hidden_until_asked_for():
@@ -490,7 +532,8 @@ def test_write_simulation_reports_writes_markdown_html_and_json(tmp_path):
     outcomes = [make_outcome("t1", det=True)]
     result = summarize_simulation(outcomes, targets=[SONNET], source="replay.jsonl")
 
-    written = sim_report.write_simulation_reports(result, outcomes, tmp_path)
+    report = sim_report.SimulateReportInput(result=result, outcomes=outcomes)
+    written = sim_report.write_simulation_reports(report, tmp_path)
 
     assert written.md == tmp_path / "triage-simulate.md"
     assert written.html == tmp_path / "triage-simulate.html"
@@ -505,9 +548,8 @@ def test_write_simulation_reports_can_skip_json(tmp_path):
     outcomes = [make_outcome("t1", det=True)]
     result = summarize_simulation(outcomes, targets=[SONNET])
 
-    *_, json_path = sim_report.write_simulation_reports(
-        result, outcomes, tmp_path, json_output=False
-    )
+    report = sim_report.SimulateReportInput(result=result, outcomes=outcomes)
+    *_, json_path = sim_report.write_simulation_reports(report, tmp_path, json_output=False)
 
     assert json_path is None
     assert not (tmp_path / "triage-simulate.json").exists()
@@ -573,7 +615,8 @@ def test_how_to_read_is_hidden_help_under_each_section():
 
     assert 'class="help-toggle"' in html
     assert html.count('<div class="help">') == 5  # summary, savings, results, insights, failures
-    assert html.count('<details class="part"') == 5
+    # + "What to do next", which has no help box: it is the plain-language part already
+    assert html.count('<details class="part"') == 6
     assert '<p class="intro">' in html
 
 

@@ -38,12 +38,15 @@ class Tested(_View):
 
 
 class FeatureView(_View):
-    feature: str
+    feature: str  # display label: the tag, or "All requests" / "Untagged requests"
+    tag: str | None  # the outcomes' raw feature tag; None for untagged requests
     prompt_version: str | None
     current: str | None  # production model id, MIXED_MODELS or None
     current_cost: Decimal | None
     tested: list[Tested]  # biggest saving first
     chart: SliceChart | None
+    # `--noise-floor`: the original model replayed on these requests. Context, not a switch.
+    noise_floor: CandidateSummary | None = None
 
     @property
     def best_saving(self) -> Decimal:
