@@ -46,7 +46,6 @@ details.more > summary { margin: 14px 0 10px; }
 .warn-text { color: var(--warn); }
 .floor { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
 .floor li { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
-.floor li.self { border-left-color: var(--warn); }
 .save-text { color: var(--good); font-weight: 600; }
 .sub-inline { color: var(--muted); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
@@ -240,7 +239,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <summary><h2>Noise floor: your current model against itself</h2></summary>
 <ul class="floor">
 {% for nf in v.noise_floor %}
-<li{% if nf.flag %} class="self"{% endif %}><strong>{{ nf.feature }}</strong>{% if nf.prompt_version %} <span class="sub">{{ nf.prompt_version }}</span>{% endif %}: {{ nf.text }}{% if nf.flag %} <span class="warn-text">{{ nf.flag }}</span>{% endif %}</li>
+<li><strong>{{ nf.feature }}</strong>{% if nf.prompt_version %} <span class="sub">{{ nf.prompt_version }}</span>{% endif %}: {{ nf.text }}</li>
 {% endfor %}
 </ul>
 <div class="help">

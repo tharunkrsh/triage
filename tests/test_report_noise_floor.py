@@ -70,7 +70,7 @@ def test_the_plain_english_line_matches_the_agreed_wording():
         "Opus 5.5 agrees with itself 88% of the time [likely 76–94%]. "
         "Haiku 5.5's 70% is about 80% of what's achievable."
     )
-    assert nf.flag is None and not nf.self_graded
+    assert not nf.self_graded
 
 
 def test_a_candidate_at_or_above_the_floor_matches_it():
@@ -86,15 +86,12 @@ def test_mixed_and_ungraded_floors_are_worded_plainly():
     assert "could not be graded" in floor_text(_summary(OPUS, 0, n=0), [])
 
 
-def test_the_judge_grading_its_own_model_is_flagged():
+def test_the_judge_grading_its_own_model_is_recorded_not_worded():
     view = _run(haiku_passes=35, opus_passes=44, judge=OPUS).view()
 
     (nf,) = view.noise_floor
     assert nf.self_graded
-    assert nf.flag == (
-        "The judge is Opus 5.5 too, so here it graded its own model's answers: "
-        "this figure may be lenient."
-    )
+    assert "lenient" not in nf.text
 
 
 # --------------------------------------------------------------------------- next steps
@@ -166,7 +163,7 @@ def test_noise_floor_failures_never_become_failure_examples():
 # --------------------------------------------------------------------------- rendering
 
 
-def test_reports_show_the_noise_floor_section_and_the_flag():
+def test_reports_show_the_noise_floor_section():
     report = _run(haiku_passes=35, opus_passes=44, judge=OPUS)
     view = report.view()
 
@@ -176,7 +173,7 @@ def test_reports_show_the_noise_floor_section_and_the_flag():
     line = "Opus 5.5 agrees with itself 88% of the time [likely 76–94%]."
     for text in (markdown, html):
         assert line in text
-        assert "may be lenient" in text
+        assert "may be lenient" not in text
     assert "## Noise floor: your current model against itself" in markdown
     assert markdown.index("## Summary") < markdown.index("## Noise floor")
     assert markdown.index("## Noise floor") < markdown.index("## Savings by feature")

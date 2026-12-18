@@ -410,8 +410,7 @@ itself 85% of the time, no cheaper model can be expected to hit 100%.
 
 It costs one extra run of the original model, plus grading it; the estimate shows it on its own
 "noise floor" lines. It adds context without lowering the bar: it is never offered as a switch
-and the quality bar stays where it was. If the judge is the original model, the report flags
-that it graded its own model's answers.
+and the quality bar stays where it was.
 
 ```text
 $ triage simulate replay.jsonl -t haiku-5-5 --noise-floor

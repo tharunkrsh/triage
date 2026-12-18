@@ -61,7 +61,7 @@
 Your current model answered the same requests again and the same judge graded it. No cheaper model can be expected to beat this. It is context only: the {{ v.bar | pct }} bar does not move.
 
 {% for nf in v.noise_floor %}
-- **{{ nf.feature | md }}{% if nf.prompt_version %} ({{ nf.prompt_version | md }}){% endif %}:** {{ nf.text | md }}{% if nf.flag %} **Note:** {{ nf.flag | md }}{% endif %}
+- **{{ nf.feature | md }}{% if nf.prompt_version %} ({{ nf.prompt_version | md }}){% endif %}:** {{ nf.text | md }}
 
 {% endfor %}
 {% endif %}
