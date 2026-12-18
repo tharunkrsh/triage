@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en" data-gbp-per-usd="0.7566">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>triage route report</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d1d9e0;
+  --panel: #f6f8fa; --accent: #0969da; --good: #1a7f37; --warn: #9a6700;
+  --series-0: #8c8c8c; --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
+  --series-8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+    --panel: #151b23; --accent: #4493f8; --good: #3fb950; --warn: #d29922;
+    --series-0: #6e6e6e; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
+    --series-8: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; padding: 0 16px 56px; background: var(--bg); color: var(--fg);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1080px; margin: 0 auto; }
+header.top {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 24px 0 16px; border-bottom: 1px solid var(--border);
+}
+header.top .logo { flex: none; width: 128px; height: auto; }
+.logo .lg-line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.logo .lg-bar1 { fill: var(--border); }
+.logo .lg-bar2 { fill: var(--accent); }
+.logo .lg-bar3 { fill: var(--fg); }
+svg.logo text.lg-text { fill: var(--fg); font-size: 38px; font-weight: 600; letter-spacing: -0.5px; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+nav.toc {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border);
+}
+nav.toc a {
+  color: var(--muted); text-decoration: none; font-size: 0.85rem; padding: 3px 10px;
+  border: 1px solid var(--border); border-radius: 999px;
+}
+nav.toc a:hover { color: var(--accent); border-color: var(--accent); }
+section.part { scroll-margin-top: 56px; }
+h1 { font-size: 1.9rem; font-weight: 700; line-height: 1.2; margin: 0; letter-spacing: -0.02em; }
+footer.foot { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; }
+footer.foot p { margin: 0 0 6px; }
+h2 { font-size: 1.2rem; margin: 36px 0 10px; letter-spacing: -0.01em; }
+h3 { font-size: 1rem; margin: 22px 0 6px; }
+.meta, .note, .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
+.sub { display: block; font-size: 0.8rem; margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.tile .label { color: var(--muted); font-size: 0.85rem; }
+.tile .value { font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.tile .value small { font-size: 0.55em; font-weight: 500; color: var(--muted); margin-right: 4px; }
+.tile.savings { border-left: 4px solid var(--good); }
+.tile.savings .value { color: var(--good); }
+.tile.switch { border-left: 4px solid var(--accent); }
+.tile.switch .value { color: var(--accent); }
+.callout { border-left: 4px solid var(--accent); background: var(--panel); padding: 10px 14px; border-radius: 4px; }
+.clean { color: var(--good); font-weight: 600; }
+.scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin: 6px 0 12px; }
+.scroll table { margin: 0; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 0.9rem; }
+th, td { border-bottom: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; font-size: 0.8rem; color: var(--muted); }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: var(--panel); }
+td.save { color: var(--good); font-weight: 600; }
+td.save.maybe { color: var(--accent); }
+.badge {
+  vertical-align: middle;
+  display: inline-block; margin-top: 3px; padding: 0 8px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 500; border: 1px solid currentColor;
+}
+.b-uncached_repeat { color: var(--accent); }
+.b-haiku_cliff { color: var(--warn); }
+.b-bloated_max_tokens { color: var(--muted); }
+.b-model_switch { color: var(--series-7); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.model { white-space: nowrap; }
+td.when { min-width: 150px; }
+code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.85em; word-break: break-all; }
+details { margin: 0 0 16px; }
+summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
+.charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 16px 24px; align-items: start; }
+@media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.card h3 { margin: 0 0 8px; font-size: 0.95rem; }
+svg { display: block; width: 100%; height: auto; }
+svg.pie { max-width: 220px; margin: 0 auto 8px; }
+svg text { fill: var(--fg); font-size: 12px; }
+svg text.tick { fill: var(--muted); font-size: 11px; }
+svg text.slice-label { font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid { stroke: var(--border); stroke-opacity: 0.7; }
+svg .axis { stroke: var(--muted); stroke-opacity: 0.6; }
+svg .hit { fill: transparent; }
+svg .hit:hover { fill: var(--border); fill-opacity: 0.35; }
+svg .mark:hover { opacity: 0.8; }
+.slice { stroke: var(--panel); stroke-width: 2; }
+.s0 { fill: var(--series-0); background: var(--series-0); }
+.s1 { fill: var(--series-1); background: var(--series-1); }
+.s2 { fill: var(--series-2); background: var(--series-2); }
+.s3 { fill: var(--series-3); background: var(--series-3); }
+.s4 { fill: var(--series-4); background: var(--series-4); }
+.s5 { fill: var(--series-5); background: var(--series-5); }
+.s6 { fill: var(--series-6); background: var(--series-6); }
+.s7 { fill: var(--series-7); background: var(--series-7); }
+.s8 { fill: var(--series-8); background: var(--series-8); }
+.legend { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend .chip { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.legend .val { color: var(--muted); font-variant-numeric: tabular-nums; }
+.legend.stacked { flex-direction: column; }
+details.part { scroll-margin-top: 56px; margin: 0; }
+details.part > summary { list-style: none; color: inherit; font-size: inherit; }
+details.part > summary::-webkit-details-marker { display: none; }
+details.part > summary h2 { display: inline-block; }
+details.part > summary h2::after { content: "▾"; color: var(--muted); font-size: 0.8em; margin-left: 8px; }
+details.part:not([open]) > summary h2::after { content: "▸"; }
+.intro { margin: 18px 0 0; }
+.intro code { word-break: normal; white-space: nowrap; }
+.help { display: none; border-left: 4px solid var(--accent); background: var(--panel); border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+body.show-help .help { display: block; }
+.help h3 { margin: 4px 0 6px; font-size: 0.95rem; }
+.help p { margin: 0 0 8px; }
+.help strong { color: var(--accent); }
+button.help-toggle { font: inherit; font-size: 0.85rem; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: transparent; cursor: pointer; }
+button.help-toggle[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.nav-right { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.currency { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.currency button { font: inherit; font-size: 0.85rem; padding: 3px 10px; border: none; background: transparent; color: var(--muted); cursor: pointer; }
+.currency button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.headline { font-size: 1.15rem; font-weight: 600; margin: 18px 0 10px; }
+.callout.warn { border-left-color: var(--warn); }
+.card > svg { max-width: 600px; margin: 0 auto; display: block; }
+pre.code { margin: 8px 0; padding: 10px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow-x: auto; font-size: 0.85rem; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+svg .safe { fill: var(--good); fill-opacity: 0.09; }
+svg text.safe-text { fill: var(--good); font-size: 11px; }
+svg .axis { stroke: var(--muted); stroke-opacity: 0.9; stroke-width: 1.5; }
+svg .arrowhead { fill: var(--muted); }
+svg text.axis-title { fill: var(--muted); font-size: 12px; font-weight: 600; }
+svg .curve { fill: none; stroke: var(--accent); stroke-width: 2; }
+svg .noskill { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .whisker line { stroke: var(--accent); stroke-width: 1.5; }
+svg text.label { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+svg circle.dot { stroke-width: 2; }
+svg circle.r-router { fill: var(--accent); stroke: var(--accent); }
+svg circle.r-oracle { fill: var(--good); stroke: var(--good); }
+svg circle.r-all { fill: var(--warn); stroke: var(--warn); }
+svg circle.r-none { fill: var(--muted); stroke: var(--muted); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 z"/></marker></defs></svg>
+<main>
+<header class="top">
+<div>
+<h1>Which requests can go to Sonnet 5.5?</h1>
+</div>
+<svg class="logo" viewBox="4 2 186 58" role="img" aria-label="triage">
+  <path class="lg-line" d="M8 6 H23 V22 H41 V38 H56"/>
+  <rect class="lg-bar1" x="8" y="13" width="12" height="43" rx="2"/>
+  <rect class="lg-bar2" x="26" y="29" width="12" height="27" rx="2"/>
+  <rect class="lg-bar3" x="44" y="45" width="12" height="11" rx="2"/>
+  <text class="lg-text" x="70" y="50" font-size="38" font-weight="600" letter-spacing="-0.5">triage</text>
+</svg>
+</header>
+<nav class="toc" aria-label="Sections">
+<a href="#summary">Summary</a><a href="#curve">Curve</a><a href="#compare">Compared</a><a href="#data">The data</a><a href="#use">How to use it</a><a href="#limits">Limits</a><span class="nav-right"><span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span></span></nav>
+
+<section class="part" id="summary">
+<p class="headline">Send 36% of ticket-routing requests to Sonnet 5.5: held-out quality 92% [88–94%], cost per 1,000 $16.33 → $13.38, saves 18%.</p>
+<p class="callout warn">The likely range reaches down to 88%, below your 90% bar: more labelled requests would narrow it.</p><div class="tiles">
+  <div class="tile switch"><div class="label">Sent to Sonnet 5.5, held out</div><div class="value">36% <small>108 of 300</small></div></div>
+  <div class="tile"><div class="label">Held-out quality, 95% range</div><div class="value">92% <small>88–94%</small></div></div>
+  <div class="tile"><div class="label">Cost per 1,000 requests</div><div class="value"><span class="money" data-usd="13.377340000">$13.38</span> <small>was <span class="money" data-usd="16.328960000">$16.33</span></small></div></div>
+  <div class="tile savings"><div class="label">Saving</div><div class="value">18%</div></div>
+</div>
+<p class="intro">A learned router reads each ticket-routing request and predicts whether Sonnet 5.5 would answer it as well as Opus 5.5. Every figure here is measured on requests the router never trained on: 5-fold cross-validation, with each fold's threshold chosen on its training folds only.</p>
+</section>
+
+<section class="part" id="curve">
+<h2>Share routed vs quality (held out)</h2>
+<div class="card">
+<svg viewBox="0 0 560 300" role="img" aria-label="Quality against the share of requests sent to Sonnet 5.5">
+  <rect class="safe" x="56" y="28" width="480" height="54.0"/>
+  <text class="safe-text" x="536" y="18" text-anchor="end">Quality bar: 90%+</text>
+  <line class="grid" x1="56" y1="244.0" x2="536" y2="244.0"/>
+  <text class="tick" x="48" y="248.0" text-anchor="end">60%</text>
+  <line class="grid" x1="56" y1="190.0" x2="536" y2="190.0"/>
+  <text class="tick" x="48" y="194.0" text-anchor="end">70%</text>
+  <line class="grid" x1="56" y1="136.0" x2="536" y2="136.0"/>
+  <text class="tick" x="48" y="140.0" text-anchor="end">80%</text>
+  <line class="grid" x1="56" y1="82.0" x2="536" y2="82.0"/>
+  <text class="tick" x="48" y="86.0" text-anchor="end">90%</text>
+  <line class="grid" x1="56" y1="28.0" x2="536" y2="28.0"/>
+  <text class="tick" x="48" y="32.0" text-anchor="end">100%</text>
+  <line class="axis" x1="56" y1="244" x2="56" y2="12" marker-end="url(#arrow)"/>
+  <line class="axis" x1="56" y1="244" x2="552" y2="244" marker-end="url(#arrow)"/>
+  <text class="axis-title" x="66" y="18">Higher-quality answers</text>
+  <text class="axis-title" x="550" y="282" text-anchor="end">More requests sent to Sonnet 5.5</text>
+  <text class="tick" x="70.0" y="261" text-anchor="middle">0%</text>
+  <text class="tick" x="183.0" y="261" text-anchor="middle">25%</text>
+  <text class="tick" x="296.0" y="261" text-anchor="middle">50%</text>
+  <text class="tick" x="409.0" y="261" text-anchor="middle">75%</text>
+  <text class="tick" x="522.0" y="261" text-anchor="middle">100%</text>
+  <line class="noskill" x1="70.0" y1="28.0" x2="522.0" y2="218.8"/>
+  <polyline class="curve" points="70.0,28.0 70.0,28.0 70.0,28.0 70.0,28.0 71.51,28.0 71.51,28.0 80.55,29.8 97.12,35.2 130.27,47.8 190.53,65.8 280.93,92.8 342.71,118.0 415.03,152.2 467.76,184.6 509.95,211.6 522.0,218.8 522.0,218.8 522.0,218.8 522.0,218.8 522.0,218.8 522.0,218.8 522.0,218.8"/>
+  <g class="whisker">
+    <line x1="232.72" y1="58.82" x2="232.72" y2="92.87"/>
+    <line x1="227.72" y1="58.82" x2="237.72" y2="58.82"/>
+    <line x1="227.72" y1="92.87" x2="237.72" y2="92.87"/>
+  </g>
+  <circle class="dot r-router" cx="232.72" cy="73.0" r="6"><title>Router 36%</title></circle>
+  <text class="label" x="242.72" y="77.0" text-anchor="start">Router 36%</text>
+  <circle class="dot r-oracle" cx="362.29" cy="28.0" r="6"><title>Perfect router</title></circle>
+  <text class="label" x="352.29" y="48.0" text-anchor="end">Perfect router</text>
+  <circle class="dot r-all" cx="522.0" cy="218.8" r="6"><title>Route everything</title></circle>
+  <text class="label" x="512.0" y="238.8" text-anchor="end">Route everything</text>
+  <circle class="dot r-none" cx="70.0" cy="28.0" r="6"><title>Route nothing</title></circle>
+  <text class="label" x="80.0" y="96.0" text-anchor="start">Route nothing</text>
+</svg>
+<p class="note">The line sweeps one threshold from 0 to 1 over the held-out scores. The router's dot uses each fold's own threshold, so it can sit just off the line; its bar is the 95% range. The dashed line is random routing (no skill): a useful router sits above it.</p>
+</div>
+</section>
+
+<section class="part" id="compare">
+<h2>Routing compared</h2>
+<table>
+<thead><tr><th>Routing</th><th>Sent to Sonnet 5.5</th><th>Quality [95% range]</th><th>Cost per 1,000</th><th>Saving</th></tr></thead>
+<tbody>
+<tr><td>Always the original</td><td class="num">0%</td><td>100% (the reference)</td><td class="num"><span class="money" data-usd="16.328960000">$16.33</span></td><td class="num">–</td></tr>
+<tr><td>This router</td><td class="num">36% <span class="sub-inline">(108/300)</span></td><td>91.7% [88.0%–94.3%], n=300</td><td class="num"><span class="money" data-usd="13.377340000">$13.38</span></td><td class="num">18%</td></tr>
+<tr><td>Random, same share</td><td class="num">36%</td><td>87% (expected)</td><td class="num"><span class="money" data-usd="13.09829120000">$13.10</span></td><td class="num">20%</td></tr>
+<tr><td>Perfect router</td><td class="num">65% <span class="sub-inline">(194/300)</span></td><td>100.0% [98.7%–100.0%], n=300</td><td class="num"><span class="money" data-usd="10.82053333333333333333333333">$10.82</span></td><td class="num">34%</td></tr>
+<tr><td>Route everything</td><td class="num">100% <span class="sub-inline">(300/300)</span></td><td>64.7% [59.1%–69.9%], n=300</td><td class="num"><span class="money" data-usd="7.354880000">$7.35</span></td><td class="num">55%</td></tr>
+</tbody>
+</table>
+<p class="note">"Quality" counts a request as passing when it stayed on Opus 5.5 (its answer is the reference) or went to Sonnet 5.5 and passed. The perfect router knows the answers in advance; no real router gets there. "Random, same share" sends the router's share at random: a router is only worth shipping when it beats that.</p>
+</section>
+
+<section class="part" id="data">
+<h2>The data</h2>
+<ul>
+<li>Prompt version: v3 (a router learns from one prompt version only).</li>
+<li>Labelled requests: <strong>300</strong> (194 passed, 106 failed on Sonnet 5.5).</li>
+<li>Left out: 0 errored or ungraded, 0 not found in the replay file.</li>
+<li>Signal check: Held-out AUC 0.63 (0.50 is guessing). Sending a random 36% would keep quality at 87% on average. The chance that a random pick of that size fails as rarely as the router&#39;s did is p = 0.001 (one-sided hypergeometric test; below 0.05 counts as a learned signal): better than random.</li>
+<li>Shipped: route.json sends 48% of the 300 labelled requests to Sonnet 5.5 at threshold 0.5616 (held out: 36%). Per-fold thresholds: 0.582, 0.560, 0.573, 0.569, 0.583.</li>
+<li>Quality bar 90%, seed 0. Costs use the 300 requests with logged usage, at standard rates.</li>
+</ul>
+</section>
+
+<section class="part" id="use">
+<h2>How to use it</h2>
+<p><code>route.json</code> holds the whole router. Load it once and call <code>choose</code> per request; it needs no scikit-learn (copy <code>triage/route/runtime.py</code> into your app if you'd rather not install triage):</p>
+<pre class="code"><code>from triage.route import choose, load_route, request_text
+
+route = load_route(&#34;route.json&#34;)  # once, at startup
+model = choose(request_text(messages), route)  # &#34;claude-sonnet-5-5&#34; or &#34;claude-opus-5-5&#34;
+response = client.messages.create(model=model, max_tokens=1024, messages=messages)</code></pre>
+</section>
+
+<section class="part" id="limits">
+<h2>Limits</h2>
+<p>This router is only valid for traffic like the logs it learned from. Retrain it when your prompts, your request mix or either model changes, and re-check it with a fresh <code>triage simulate</code> run. It reads only the text of the last user message (plus its length and shape), not the system prompt, tools or earlier turns. A 95% range is still a range: roughly one time in twenty the true quality sits outside it.</p>
+</section>
+
+<footer class="foot">
+<p>£ figures use 0.7566 GBP per USD (mid-market, 2026-11-16); costs are computed in USD.</p><p>Source: <code>support-tickets\report</code> · triage 1.2.0 · Generated 2026-12-18 00:25 UTC</p>
+</footer>
+</main>
+<script>
+// Inline and offline: collapsible sections, the "How to read" toggle and table sorting.
+(function () {
+  var parts = Array.prototype.slice.call(document.querySelectorAll("details.part"));
+  function current() {
+    var here = parts[0];
+    parts.forEach(function (p) { if (p.getBoundingClientRect().top <= 120) here = p; });
+    return here;
+  }
+  document.querySelectorAll('nav.toc a[href^="#"]').forEach(function (a) {
+    a.addEventListener("click", function () {
+      var target = document.querySelector(a.getAttribute("href"));
+      if (target && target.tagName === "DETAILS") target.open = true;
+    });
+  });
+  var toggle = document.querySelector("button.help-toggle");
+  if (toggle) {
+    toggle.addEventListener("click", function () {
+      var on = document.body.classList.toggle("show-help");
+      toggle.setAttribute("aria-pressed", on ? "true" : "false");
+      var here = current();
+      if (on && here) {
+        here.open = true;
+        var help = here.querySelector(".help");
+        if (help) help.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    });
+  }
+  document.querySelectorAll("[data-sort]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var key = button.getAttribute("data-sort");
+      var body = document.querySelector(button.getAttribute("data-table") + " tbody");
+      var value = function (row) {
+        var n = parseFloat(row.getAttribute("data-" + key));
+        return isNaN(n) ? -Infinity : n;
+      };
+      Array.prototype.slice.call(body.rows)
+        .sort(function (a, b) { return value(b) - value(a) || 0; })
+        .forEach(function (row) { body.appendChild(row); });
+      document.querySelectorAll("[data-sort]").forEach(function (other) {
+        other.setAttribute("aria-pressed", other === button ? "true" : "false");
+      });
+    });
+  });
+})();
+// The $/£ switch: amounts carry their USD value; the rate comes from pricing.yaml.
+(function () {
+  var rate = parseFloat(document.documentElement.getAttribute("data-gbp-per-usd"));
+  var buttons = document.querySelectorAll("[data-currency]");
+  if (!rate || !buttons.length) return;
+  function format(usd, currency, tick) {
+    var value = currency === "GBP" ? usd * rate : usd;
+    var symbol = currency === "GBP" ? "\u00a3" : "$";
+    var sign = value < 0 ? "-" : "";
+    var size = Math.abs(value);
+    if (tick) {
+      if (size === 0) return symbol + "0";
+      if (size >= 10) return sign + symbol + Math.round(size).toLocaleString("en-US");
+      return sign + symbol + (size >= 0.1 ? size.toFixed(2) : size.toPrecision(3));
+    }
+    if (size > 0 && size < 0.005) return sign + "<" + symbol + "0.01";
+    var text = size.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return symbol + sign + text;
+  }
+  function show(currency) {
+    document.querySelectorAll(".money").forEach(function (el) {
+      el.textContent = format(parseFloat(el.getAttribute("data-usd")), currency, el.getAttribute("data-fmt") === "tick");
+    });
+    buttons.forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-currency") === currency ? "true" : "false");
+    });
+    try { localStorage.setItem("triage-currency", currency); } catch (e) { /* storage blocked */ }
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () { show(b.getAttribute("data-currency")); });
+  });
+  var saved = null;
+  try { saved = localStorage.getItem("triage-currency"); } catch (e) { /* storage blocked */ }
+  if (saved === "GBP") show("GBP");
+})();
+</script>
+</body>
+</html>

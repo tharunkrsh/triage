@@ -8,7 +8,7 @@ address, tax ID), IBAN, currency, line items and totals, with European decimals 
 
 | File | Contents |
 |---|---|
-| `inputs.jsonl` | 50 invoices as text. |
+| `inputs.jsonl` | 300 invoices as text. |
 | `replay.jsonl` | The production log: each invoice's real request to **Claude Sonnet 5.5** and Sonnet's real answer and token usage, recorded 17 Dec 2026. |
 | `report/` | `triage simulate` output for this log. |
 
@@ -21,7 +21,7 @@ people appear.
 **What we changed:** the original PDFs couldn't be downloaded without a browser, and the mirror
 holds images plus each invoice's field values. So each invoice's text is **rebuilt from those
 field values in the invoice's printed layout**, the way a PDF text layer reads (two columns run
-together, comma decimals). These are the first 50 rows of the mirror's train split with the
-standard header/items/summary fields (rows 0–51; two rows with a different layout were skipped).
+together, comma decimals). These are the first 300 rows of the mirror's train split with the
+standard header/items/summary fields (rows 0–303; four rows with a different layout were skipped).
 
-None of the 50 requests errored or was dropped.
+None of the 300 requests errored or was dropped.

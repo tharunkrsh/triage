@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "kind": "simulate",
-  "triage_version": "0.1.0",
+  "triage_version": "1.2.0",
   "source": "replay.jsonl",
-  "generated_at": "2026-12-17T14:15:31.925372Z",
+  "generated_at": "2026-12-17T23:58:49.451635Z",
   "result": {
     "source": "replay.jsonl",
     "targets": [
@@ -17,25 +17,25 @@
         "prompt_version": "v1",
         "model": "claude-sonnet-5-5",
         "n": 50,
-        "passes": 42,
+        "passes": 39,
         "errored": 0,
         "pass_rate": {
-          "successes": 42,
+          "successes": 39,
           "n": 50,
-          "p_hat": 0.84,
-          "low": 0.7148551903823401,
-          "high": 0.9166267863791231,
+          "p_hat": 0.78,
+          "low": 0.6475818431054045,
+          "high": 0.8724621377569771,
           "z": 1.96
         },
-        "sim_cost": "1.572907000000",
-        "projected_cost_per_task": "0.062916280000",
-        "cost_per_success": "0.074900333333",
+        "sim_cost": "1.576717000000",
+        "projected_cost_per_task": "0.063068680000",
+        "cost_per_success": "0.080857282051",
         "agreement": {
-          "successes": 42,
+          "successes": 39,
           "n": 50,
-          "p_hat": 0.84,
-          "low": 0.7148551903823401,
-          "high": 0.9166267863791231,
+          "p_hat": 0.78,
+          "low": 0.6475818431054045,
+          "high": 0.8724621377569771,
           "z": 1.96
         },
         "on_frontier": true,
@@ -47,25 +47,25 @@
         "prompt_version": "v1",
         "model": "claude-haiku-5-5",
         "n": 50,
-        "passes": 10,
+        "passes": 8,
         "errored": 0,
         "pass_rate": {
-          "successes": 10,
+          "successes": 8,
           "n": 50,
-          "p_hat": 0.2,
-          "low": 0.11243629945973886,
-          "high": 0.3303737210448524,
+          "p_hat": 0.16,
+          "low": 0.08337321362087696,
+          "high": 0.2851448096176598,
           "z": 1.96
         },
-        "sim_cost": "0.081992350000",
-        "projected_cost_per_task": "0.003279694000",
-        "cost_per_success": "0.016398470000",
+        "sim_cost": "0.080599350000",
+        "projected_cost_per_task": "0.003223974000",
+        "cost_per_success": "0.020149837500",
         "agreement": {
-          "successes": 10,
+          "successes": 8,
           "n": 50,
-          "p_hat": 0.2,
-          "low": 0.11243629945973886,
-          "high": 0.3303737210448524,
+          "p_hat": 0.16,
+          "low": 0.08337321362087696,
+          "high": 0.2851448096176598,
           "z": 1.96
         },
         "on_frontier": true,
@@ -79,25 +79,25 @@
         "prompt_version": null,
         "model": "claude-sonnet-5-5",
         "n": 50,
-        "passes": 42,
+        "passes": 39,
         "errored": 0,
         "pass_rate": {
-          "successes": 42,
+          "successes": 39,
           "n": 50,
-          "p_hat": 0.84,
-          "low": 0.7148551903823401,
-          "high": 0.9166267863791231,
+          "p_hat": 0.78,
+          "low": 0.6475818431054045,
+          "high": 0.8724621377569771,
           "z": 1.96
         },
-        "sim_cost": "1.572907000000",
-        "projected_cost_per_task": "0.062916280000",
-        "cost_per_success": "0.074900333333",
+        "sim_cost": "1.576717000000",
+        "projected_cost_per_task": "0.063068680000",
+        "cost_per_success": "0.080857282051",
         "agreement": {
-          "successes": 42,
+          "successes": 39,
           "n": 50,
-          "p_hat": 0.84,
-          "low": 0.7148551903823401,
-          "high": 0.9166267863791231,
+          "p_hat": 0.78,
+          "low": 0.6475818431054045,
+          "high": 0.8724621377569771,
           "z": 1.96
         },
         "on_frontier": true,
@@ -109,25 +109,25 @@
         "prompt_version": null,
         "model": "claude-haiku-5-5",
         "n": 50,
-        "passes": 10,
+        "passes": 8,
         "errored": 0,
         "pass_rate": {
-          "successes": 10,
+          "successes": 8,
           "n": 50,
-          "p_hat": 0.2,
-          "low": 0.11243629945973886,
-          "high": 0.3303737210448524,
+          "p_hat": 0.16,
+          "low": 0.08337321362087696,
+          "high": 0.2851448096176598,
           "z": 1.96
         },
-        "sim_cost": "0.081992350000",
-        "projected_cost_per_task": "0.003279694000",
-        "cost_per_success": "0.016398470000",
+        "sim_cost": "0.080599350000",
+        "projected_cost_per_task": "0.003223974000",
+        "cost_per_success": "0.020149837500",
         "agreement": {
-          "successes": 10,
+          "successes": 8,
           "n": 50,
-          "p_hat": 0.2,
-          "low": 0.11243629945973886,
-          "high": 0.3303737210448524,
+          "p_hat": 0.16,
+          "low": 0.08337321362087696,
+          "high": 0.2851448096176598,
           "z": 1.96
         },
         "on_frontier": true,
@@ -136,14 +136,14 @@
       }
     ],
     "agreement": {
-      "successes": 52,
+      "successes": 47,
       "n": 100,
-      "p_hat": 0.52,
-      "low": 0.4231640509017654,
-      "high": 0.6153561567991945,
+      "p_hat": 0.47,
+      "low": 0.3751065198210374,
+      "high": 0.5671131686275227,
       "z": 1.96
     },
-    "total_sim_cost": "4.756095350000",
+    "total_sim_cost": "8.782258350000",
     "realtime": false,
     "insights": [
       {
@@ -154,20 +154,20 @@
         "system_prompt_tokens": 337,
         "avg_output_tokens": 3499,
         "max_tokens": 8192,
-        "largest_output_tokens": 6813,
+        "largest_output_tokens": 6958,
         "suggested_max_tokens": null,
         "baseline_refusals": 0,
         "models": [
           {
             "model": "claude-haiku-5-5",
             "answers": 50,
-            "avg_output_tokens": 5020,
+            "avg_output_tokens": 4909,
             "refusals": 0
           },
           {
             "model": "claude-sonnet-5-5",
             "answers": 50,
-            "avg_output_tokens": 4753,
+            "avg_output_tokens": 4768,
             "refusals": 0
           }
         ],
@@ -208,6 +208,38 @@
             "request": "WALABOT-HOME RESELLER AGREEMENT This Walabot-HOME Reseller Agreement (\"Agreement\") is made and entered into as of this 31 day of July 2019 (\"Effective Date\") by…"
           }
         ]
+      }
+    ],
+    "noise_floor": [
+      {
+        "feature": "contract-review",
+        "prompt_version": "v1",
+        "model": "claude-opus-5-5",
+        "n": 50,
+        "passes": 43,
+        "errored": 0,
+        "pass_rate": {
+          "successes": 43,
+          "n": 50,
+          "p_hat": 0.86,
+          "low": 0.738135428014719,
+          "high": 0.9304925473797714,
+          "z": 1.96
+        },
+        "sim_cost": "2.514894000000",
+        "projected_cost_per_task": "0.100595760000",
+        "cost_per_success": "0.116971813953",
+        "agreement": {
+          "successes": 43,
+          "n": 50,
+          "p_hat": 0.86,
+          "low": 0.738135428014719,
+          "high": 0.9304925473797714,
+          "z": 1.96
+        },
+        "on_frontier": false,
+        "logged_model": "claude-opus-5-5",
+        "baseline_cost_per_task": null
       }
     ]
   }

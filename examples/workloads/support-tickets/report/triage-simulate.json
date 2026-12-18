@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "kind": "simulate",
-  "triage_version": "0.1.0",
-  "source": "tickets.jsonl",
-  "generated_at": "2026-12-17T14:30:47.445549Z",
+  "triage_version": "1.2.0",
+  "source": "replay.jsonl",
+  "generated_at": "2026-12-18T00:00:23.040990Z",
   "result": {
-    "source": "tickets.jsonl",
+    "source": "replay.jsonl",
     "targets": [
       "claude-haiku-5-5",
       "claude-sonnet-5-5"
@@ -16,61 +16,61 @@
         "feature": "ticket-routing",
         "prompt_version": "v3",
         "model": "claude-haiku-5-5",
-        "n": 60,
-        "passes": 42,
+        "n": 300,
+        "passes": 182,
         "errored": 0,
         "pass_rate": {
-          "successes": 42,
-          "n": 60,
-          "p_hat": 0.7,
-          "low": 0.5749105303360957,
-          "high": 0.801019897472731,
+          "successes": 182,
+          "n": 300,
+          "p_hat": 0.6066666666666667,
+          "low": 0.5503742249074199,
+          "high": 0.6602618433597298,
           "z": 1.96
         },
-        "sim_cost": "0.026937000000",
-        "projected_cost_per_task": "0.000448950000",
-        "cost_per_success": "0.000641357143",
+        "sim_cost": "0.067682600000",
+        "projected_cost_per_task": "0.000451217333",
+        "cost_per_success": "0.000743764835",
         "agreement": {
-          "successes": 42,
-          "n": 60,
-          "p_hat": 0.7,
-          "low": 0.5749105303360957,
-          "high": 0.801019897472731,
+          "successes": 182,
+          "n": 300,
+          "p_hat": 0.6066666666666667,
+          "low": 0.5503742249074199,
+          "high": 0.6602618433597298,
           "z": 1.96
         },
         "on_frontier": true,
         "logged_model": "claude-opus-5-5",
-        "baseline_cost_per_task": "0.016538666667"
+        "baseline_cost_per_task": "0.016328960000"
       },
       {
         "feature": "ticket-routing",
         "prompt_version": "v3",
         "model": "claude-sonnet-5-5",
-        "n": 60,
-        "passes": 36,
+        "n": 300,
+        "passes": 194,
         "errored": 0,
         "pass_rate": {
-          "successes": 36,
-          "n": 60,
-          "p_hat": 0.6,
-          "low": 0.47365824394206846,
-          "high": 0.714306969962345,
+          "successes": 194,
+          "n": 300,
+          "p_hat": 0.6466666666666666,
+          "low": 0.5910319849316535,
+          "high": 0.6985926089356772,
           "z": 1.96
         },
-        "sim_cost": "0.435140000000",
-        "projected_cost_per_task": "0.007252333333",
-        "cost_per_success": "0.012087222222",
+        "sim_cost": "1.103232000000",
+        "projected_cost_per_task": "0.007354880000",
+        "cost_per_success": "0.011373525773",
         "agreement": {
-          "successes": 36,
-          "n": 60,
-          "p_hat": 0.6,
-          "low": 0.47365824394206846,
-          "high": 0.714306969962345,
+          "successes": 194,
+          "n": 300,
+          "p_hat": 0.6466666666666666,
+          "low": 0.5910319849316535,
+          "high": 0.6985926089356772,
           "z": 1.96
         },
-        "on_frontier": false,
+        "on_frontier": true,
         "logged_model": "claude-opus-5-5",
-        "baseline_cost_per_task": "0.016538666667"
+        "baseline_cost_per_task": "0.016328960000"
       }
     ],
     "overall": [
@@ -78,96 +78,96 @@
         "feature": null,
         "prompt_version": null,
         "model": "claude-haiku-5-5",
-        "n": 60,
-        "passes": 42,
+        "n": 300,
+        "passes": 182,
         "errored": 0,
         "pass_rate": {
-          "successes": 42,
-          "n": 60,
-          "p_hat": 0.7,
-          "low": 0.5749105303360957,
-          "high": 0.801019897472731,
+          "successes": 182,
+          "n": 300,
+          "p_hat": 0.6066666666666667,
+          "low": 0.5503742249074199,
+          "high": 0.6602618433597298,
           "z": 1.96
         },
-        "sim_cost": "0.026937000000",
-        "projected_cost_per_task": "0.000448950000",
-        "cost_per_success": "0.000641357143",
+        "sim_cost": "0.067682600000",
+        "projected_cost_per_task": "0.000451217333",
+        "cost_per_success": "0.000743764835",
         "agreement": {
-          "successes": 42,
-          "n": 60,
-          "p_hat": 0.7,
-          "low": 0.5749105303360957,
-          "high": 0.801019897472731,
+          "successes": 182,
+          "n": 300,
+          "p_hat": 0.6066666666666667,
+          "low": 0.5503742249074199,
+          "high": 0.6602618433597298,
           "z": 1.96
         },
         "on_frontier": true,
         "logged_model": null,
-        "baseline_cost_per_task": "0.016538666667"
+        "baseline_cost_per_task": "0.016328960000"
       },
       {
         "feature": null,
         "prompt_version": null,
         "model": "claude-sonnet-5-5",
-        "n": 60,
-        "passes": 36,
+        "n": 300,
+        "passes": 194,
         "errored": 0,
         "pass_rate": {
-          "successes": 36,
-          "n": 60,
-          "p_hat": 0.6,
-          "low": 0.47365824394206846,
-          "high": 0.714306969962345,
+          "successes": 194,
+          "n": 300,
+          "p_hat": 0.6466666666666666,
+          "low": 0.5910319849316535,
+          "high": 0.6985926089356772,
           "z": 1.96
         },
-        "sim_cost": "0.435140000000",
-        "projected_cost_per_task": "0.007252333333",
-        "cost_per_success": "0.012087222222",
+        "sim_cost": "1.103232000000",
+        "projected_cost_per_task": "0.007354880000",
+        "cost_per_success": "0.011373525773",
         "agreement": {
-          "successes": 36,
-          "n": 60,
-          "p_hat": 0.6,
-          "low": 0.47365824394206846,
-          "high": 0.714306969962345,
+          "successes": 194,
+          "n": 300,
+          "p_hat": 0.6466666666666666,
+          "low": 0.5910319849316535,
+          "high": 0.6985926089356772,
           "z": 1.96
         },
-        "on_frontier": false,
+        "on_frontier": true,
         "logged_model": null,
-        "baseline_cost_per_task": "0.016538666667"
+        "baseline_cost_per_task": "0.016328960000"
       }
     ],
     "agreement": {
-      "successes": 78,
-      "n": 120,
-      "p_hat": 0.65,
-      "low": 0.5612115776488139,
-      "high": 0.7294823410344072,
+      "successes": 376,
+      "n": 600,
+      "p_hat": 0.6266666666666667,
+      "low": 0.5872724941106875,
+      "high": 0.664449149446166,
       "z": 1.96
     },
-    "total_sim_cost": "2.655449000000",
-    "realtime": true,
+    "total_sim_cost": "11.752176600000",
+    "realtime": false,
     "insights": [
       {
         "feature": "ticket-routing",
         "prompt_version": "v3",
-        "requests": 60,
-        "avg_input_tokens": 2877,
+        "requests": 300,
+        "avg_input_tokens": 2873,
         "system_prompt_tokens": 1574,
-        "avg_output_tokens": 252,
+        "avg_output_tokens": 242,
         "max_tokens": 1024,
-        "largest_output_tokens": 742,
+        "largest_output_tokens": 928,
         "suggested_max_tokens": null,
         "baseline_refusals": 0,
         "models": [
           {
             "model": "claude-haiku-5-5",
-            "answers": 60,
-            "avg_output_tokens": 323,
+            "answers": 300,
+            "avg_output_tokens": 328,
             "refusals": 0
           },
           {
             "model": "claude-sonnet-5-5",
-            "answers": 60,
-            "avg_output_tokens": 150,
+            "answers": 300,
+            "avg_output_tokens": 161,
             "refusals": 0
           }
         ],
@@ -180,34 +180,66 @@
             "request": "Subject: Legal hold / retention on Enterprise Our counsel has asked us to put a legal hold on all documents belonging to three former employees, so nothing can …"
           },
           {
-            "task_id": "ticket-015",
-            "cost": "0.021508000000",
-            "input_tokens": 2897,
-            "output_tokens": 496,
-            "request": "Subject: WebDAV mount fails with 'bad credentials' Trying to mount our Acme storage as a network drive via WebDAV from a Linux server for a nightly script. I ge…"
+            "task_id": "ticket-210",
+            "cost": "0.025500000000",
+            "input_tokens": 2885,
+            "output_tokens": 698,
+            "request": "Subject: 4th time writing - nobody answers This is my fourth email in two weeks about the same thing (see tickets from the 3rd, 7th and 12th). I asked to have t…"
           },
           {
-            "task_id": "ticket-029",
-            "cost": "0.021088000000",
-            "input_tokens": 2867,
-            "output_tokens": 481,
-            "request": "Subject: Subject access request Hello, I would like a copy of all the personal data Acme Cloud holds about me, as per my right of access. This includes account …"
+            "task_id": "ticket-290",
+            "cost": "0.023520000000",
+            "input_tokens": 2855,
+            "output_tokens": 605,
+            "request": "Subject: Notification emails arriving hours late Share notifications and comment alerts are reaching us 3 to 5 hours after the action. It was fine until Monday.…"
           },
           {
-            "task_id": "ticket-033",
-            "cost": "0.020988000000",
-            "input_tokens": 2857,
-            "output_tokens": 478,
-            "request": "Subject: Update company name and contact on account Hi, we've rebranded. Could you update the company name on our account and change the main contact from Tom t…"
+            "task_id": "ticket-063",
+            "cost": "0.023444000000",
+            "input_tokens": 2876,
+            "output_tokens": 597,
+            "request": "Subject: HEIC photos have no thumbnails Our marketing team uploads lots of iPhone photos (HEIC) and in the web app they all show a grey box instead of a thumbna…"
           },
           {
-            "task_id": "ticket-036",
-            "cost": "0.020088000000",
-            "input_tokens": 2907,
-            "output_tokens": 423,
-            "request": "Subject: SCIM provisioning with Azure AD not creating users I set up SCIM provisioning from Azure AD (Enterprise plan) but nothing is created in Acme. The Azure…"
+            "task_id": "ticket-105",
+            "cost": "0.022480000000",
+            "input_tokens": 2860,
+            "output_tokens": 552,
+            "request": "Subject: Credit note for cancelled add-on We cancelled the extra 2TB storage add-on on the 12th but were billed for the full month. Support said by chat that a …"
           }
         ]
+      }
+    ],
+    "noise_floor": [
+      {
+        "feature": "ticket-routing",
+        "prompt_version": "v3",
+        "model": "claude-opus-5-5",
+        "n": 300,
+        "passes": 270,
+        "errored": 0,
+        "pass_rate": {
+          "successes": 270,
+          "n": 300,
+          "p_hat": 0.9,
+          "low": 0.8608327216490343,
+          "high": 0.9290525343527771,
+          "z": 1.96
+        },
+        "sim_cost": "2.437224000000",
+        "projected_cost_per_task": "0.016248160000",
+        "cost_per_success": "0.018053511111",
+        "agreement": {
+          "successes": 270,
+          "n": 300,
+          "p_hat": 0.9,
+          "low": 0.8608327216490343,
+          "high": 0.9290525343527771,
+          "z": 1.96
+        },
+        "on_frontier": false,
+        "logged_model": "claude-opus-5-5",
+        "baseline_cost_per_task": null
       }
     ]
   }

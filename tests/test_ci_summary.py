@@ -28,7 +28,7 @@ def test_passed_gate_leads_with_the_verdict_then_next_steps_and_summary():
     assert lines[2].startswith("**Gate passed.**")
     assert text.index("#### What to do next") < text.index("#### Summary")
     assert "- **Keep ticket-routing on Opus 5.5.** The cheaper models didn't hold up:" in text
-    assert "| Requests tested | 60 |" in text
+    assert "| Requests tested | 300 |" in text
     assert "`triage-pr-check` artifact" in text
 
 
