@@ -102,8 +102,8 @@ def test_next_steps_explain_a_gap_that_is_mostly_the_originals_inconsistency():
 
     (step,) = [s for s in view.next if s.kind == "keep"]
     assert (
-        "Haiku 5.5's 84% sits inside the range Opus 5.5 reaches against itself (76–94%), so "
-        "most of the gap to the original is Opus 5.5's own inconsistency." in step.body
+        "Even Opus 5.5 only agrees with itself 76–94% of the time, so most of the gap is the "
+        "original's own inconsistency." in step.body
     )
 
 
@@ -119,15 +119,17 @@ def test_floor_note_needs_a_gap_and_a_graded_floor():
     candidate = make_tested(_summary(HAIKU, 40), OPUS, 0.9)
     assert floor_note(candidate, None) == ""
     assert floor_note(candidate, _summary(OPUS, 0, n=0)) == ""
-    assert "sits inside" in floor_note(candidate, _summary(OPUS, 42))
+    assert "inconsistency" in floor_note(candidate, _summary(OPUS, 42))
 
 
-def test_a_safe_switch_close_to_the_floor_gets_the_sentence_before_the_how_to():
+def test_a_passing_switch_close_to_the_floor_gets_the_sentence_then_the_how_to():
     report = _run(haiku_passes=46, opus_passes=47)  # 92% clears an 80% bar, inside 84–98%
     view = report.model_copy(update={"min_pass_rate": 0.8}).view()
 
+    kinds = [s.kind for s in view.next]
     (step,) = [s for s in view.next if s.kind == "switch"]
-    assert step.body.index("inconsistency") < step.body.index("To switch")
+    assert "inconsistency" in step.body
+    assert kinds.index("switch") < kinds.index("howto")
 
 
 # --------------------------------------------------------------------------- never a switch
@@ -141,7 +143,7 @@ def test_a_perfect_noise_floor_is_never_a_switch_or_a_saving():
     assert [r.tested.summary.model for r in view.rows] == [HAIKU]
     top, plain_top = view.headline, plain_view.headline
     assert top.safe_features == plain_top.safe_features == 0
-    assert top.biggest_safe is None and top.biggest_borderline is None
+    assert top.biggest_safe is None
     assert top.biggest_any is not None and plain_top.biggest_any is not None
     assert top.biggest_any.tested == plain_top.biggest_any.tested  # Haiku, not the original
     assert top.typical_any_share == plain_top.typical_any_share
@@ -174,7 +176,7 @@ def test_reports_show_the_noise_floor_section():
     for text in (markdown, html):
         assert line in text
         assert "may be lenient" not in text
-    assert "## Noise floor: your current model against itself" in markdown
+    assert "## Noise floor\n" in markdown
     assert markdown.index("## Summary") < markdown.index("## Noise floor")
     assert markdown.index("## Noise floor") < markdown.index("## Savings by feature")
     assert "- **Noise floor:**" in markdown

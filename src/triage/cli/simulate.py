@@ -114,7 +114,7 @@ def simulate(
             "--min-pass-rate",
             min=0.0,
             max=1.0,
-            help="Exit 1 if any target's 95% lower bound is below this proportion.",
+            help="Exit 1 if any target's pass rate is below this proportion.",
         ),
     ] = None,
     output_dir: OutputDirOption = None,
@@ -259,8 +259,8 @@ def simulate(
     below = simulation.below_pass_rate(result, min_pass_rate)
     for row in below:
         console.print(
-            f"[red]below --min-pass-rate:[/red] {escape(row.model)} lower bound "
-            f"{row.pass_rate.low:.3f} < {min_pass_rate:g}"
+            f"[red]below --min-pass-rate:[/red] {escape(row.model)} pass rate "
+            f"{row.pass_rate.p_hat or 0:.3f} < {min_pass_rate:g}"
         )
     if below:
         raise typer.Exit(1)

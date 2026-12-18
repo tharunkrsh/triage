@@ -51,40 +51,47 @@ def _steps(per_model, volumes=None, tasks=(), **kw):
     return build_view(result, outcomes, None, tasks, None, volumes).next
 
 
-def test_a_safe_switch_names_both_models_in_words_and_the_monthly_saving():
+def test_a_passing_switch_is_short_and_the_howto_names_both_model_ids():
     (switch, howto) = _steps({HAIKU: 60})
 
     assert switch.kind == "switch"
-    assert switch.title == "Switch summarise: Opus 5.5 → Haiku 5.5"
+    assert switch.title == "Switch summarise to Haiku 5.5"
+    assert "passed 60 of 60 (100%, your bar 90%)" in switch.body
     # $9.00 saved per 1,000 requests at the assumed 1,000 a month
     assert "$9.00 a month" in switch.body and "assumed" in switch.body
-    assert switch.commands[0] == f'model="{HAIKU}"'
-    assert "--min-pass-rate 0.9" in switch.commands[1]
-    assert howto.kind == "howto" and "LiteLLM, OpenRouter or Portkey" in howto.body
+    assert howto.kind == "howto" and howto.title == "How to switch"
+    assert f'Change model="{OPUS}" to model="{HAIKU}"' in howto.points[1]
+    assert any("LiteLLM, OpenRouter, Portkey" in p for p in howto.points)
 
 
 def test_volume_scales_the_monthly_figure_and_says_it_is_yours():
     (switch, _) = _steps({HAIKU: 60}, volumes={"summarise": 40_000})
 
-    assert "$360.00 a month at 40,000 requests a month (your --volume)" in switch.body
+    assert "$360.00 a month at 40,000 requests a month." in switch.body
 
 
-def test_the_cheapest_safe_option_wins_and_a_cheaper_unsafe_one_is_mentioned():
+def test_the_cheapest_passing_option_wins_and_a_cheaper_failing_one_is_mentioned():
     (switch, _) = _steps({SONNET: 60, HAIKU: 20})
 
-    assert switch.title.endswith("→ Sonnet 5.5")
-    assert "Haiku 5.5 would save more but didn't hold up (20 of 60 passed)" in switch.body
+    assert switch.title == "Switch summarise to Sonnet 5.5"
+    assert "(Haiku 5.5 is cheaper but failed: 20 of 60 passed.)" in switch.body
 
 
-def test_borderline_says_so_and_offers_switch_or_stay():
-    # 56/60 = 93%, but the 95% range dips below 90%
+def test_a_measured_rate_at_the_bar_passes_even_when_the_range_dips_under():
+    # 56/60 = 93%: the 95% range dips below 90%, but the measured rate reaches the bar
     (step, howto) = _steps({HAIKU: 56})
 
-    assert step.kind == "borderline"
-    assert "Switch if top quality isn't critical" in step.body
-    assert "stay on Opus 5.5, with no savings" in step.body
-    assert "Sonnet 5.5 sits in between" in step.body
+    assert step.kind == "switch"
+    assert "passed 56 of 60 (93%, your bar 90%)" in step.body
     assert howto.kind == "howto"
+
+
+def test_a_measured_rate_under_the_bar_fails():
+    (step,) = _steps({HAIKU: 53})  # 88%
+
+    assert step.kind == "keep"
+    assert "No cheaper model reached your 90% bar: Haiku 5.5 passed 53 of 60" in step.body
+    assert "Try Sonnet 5.5 next" in step.body
 
 
 def test_not_safe_keeps_the_model_and_names_the_format_fix():
@@ -92,13 +99,13 @@ def test_not_safe_keeps_the_model_and_names_the_format_fix():
 
     assert [s.kind for s in steps] == ["keep"]
     assert steps[0].title == "Keep summarise on Opus 5.5"
-    assert "Structured outputs" in steps[0].body
+    assert "broken JSON: turn on structured outputs" in steps[0].body
 
 
 def test_quality_failures_suggest_examples_not_structured_outputs():
     (keep,) = _steps({HAIKU: 10}, judge_fail=True)
 
-    assert "worked examples" in keep.body and "Structured outputs" not in keep.body
+    assert "add 2–3 examples to the prompt" in keep.body and "structured outputs" not in keep.body
 
 
 def _tasks(n=3, *, system="Route tickets. " * 400, cached=False, batch=False):
@@ -115,7 +122,8 @@ def test_repeated_uncached_instructions_get_a_caching_tip():
     steps = _steps({HAIKU: 10}, tasks=_tasks())
 
     (cache,) = [s for s in steps if s.kind == "cache"]
-    assert "same instructions" in cache.body and "cache_control" in cache.commands[0]
+    assert cache.title == "Cache summarise's instructions"
+    assert "same" in cache.body and "cache_control" in cache.commands[0]
 
 
 @pytest.mark.parametrize(
@@ -127,7 +135,7 @@ def test_no_caching_tip_when_already_cached_not_repeated_or_too_short(tasks):
 
 def test_the_batch_tip_is_conditional_and_skipped_when_already_batched():
     (batch,) = [s for s in _steps({HAIKU: 10}, tasks=_tasks()) if s.kind == "batch"]
-    assert batch.title.startswith("If summarise can wait")
+    assert batch.title == "Batch summarise if it can wait"
     assert "$5.00 a month" in batch.body  # half of $10 per 1,000 at 1,000 a month
 
     assert all(s.kind != "batch" for s in _steps({HAIKU: 10}, tasks=_tasks(batch=True)))
@@ -140,7 +148,7 @@ def test_reports_put_the_next_steps_right_after_the_summary():
     markdown = sim_report.render_markdown(result, outcomes)
 
     assert html.index('id="summary"') < html.index('id="next"') < html.index('id="savings"')
-    assert "Switch summarise: Opus 5.5 → Haiku 5.5" in html
+    assert "Switch summarise to Haiku 5.5" in html
     assert (
         markdown.index("## Summary")
         < markdown.index("## What to do next")
@@ -157,16 +165,15 @@ def test_parse_volumes_accepts_commas_and_rejects_junk():
     assert DEFAULT_MONTHLY_REQUESTS == 1000
 
 
-def test_summary_leads_with_the_borderline_saving_when_nothing_is_safe():
-    result, outcomes = _run({HAIKU: 56})  # 93%, range dips under 90%
+def test_reports_never_say_borderline():
+    result, outcomes = _run({HAIKU: 56})  # 93%: passes, though the range dips under 90%
 
     html = sim_report.render_html(result, outcomes, volumes={"summarise": 8000})
     markdown = sim_report.render_markdown(result, outcomes, volumes={"summarise": 8000})
 
-    assert "Biggest borderline saving: your call" in html
-    assert "$72.00" in html  # $9 per 1,000 at 8,000 a month
-    assert "Biggest borderline saving, your call | $72.00 a month" in markdown
-    assert "Biggest saving, quality not held" not in html  # not shown twice
+    for text in (html, markdown):
+        assert "borderline" not in text.lower()
+        assert "Biggest saving that passed" in text
 
 
 def test_summary_shows_the_caching_saving_as_quality_unchanged():
@@ -199,7 +206,7 @@ def test_terminal_steps_follow_the_report_order_with_usage(monkeypatch):
     cli_simulate.print_next_steps(view)
 
     switches = [s.title for s in view.next if s.kind == "switch"]
-    assert [t.split(":")[0] for t in switches] == ["Switch beta", "Switch alpha"]
+    assert switches == ["Switch beta to Haiku 5.5", "Switch alpha to Haiku 5.5"]
     printed = [line.removeprefix("  - ") for line in out.getvalue().splitlines()[1:]]
     assert printed == [s.title for s in view.next if s.kind != "howto"]
     markdown = sim_report.render_markdown(report, view=view)
@@ -224,13 +231,13 @@ def test_steps_carry_the_raw_tag_and_step_lookup_matches_it_exactly():
 
     assert {f.tag for f in view.features} == {"summary of calls", "summary", None}
     assert next(f for f in view.features if f.tag is None).feature == "Untagged requests"
-    borderline = [s for s in view.next if s.kind == "borderline"]
-    assert {s.tag for s in borderline} == {"summary of calls", "summary", None}
+    switches = [s for s in view.next if s.kind == "switch"]
+    assert {s.tag for s in switches} == {"summary of calls", "summary", None}
     for tag in ("summary", "summary of calls", None):
-        step = view.step("borderline", tag)
+        step = view.step("switch", tag)
         assert step is not None and step.tag == tag
-    assert view.step("borderline") is borderline[0]
-    assert view.step("borderline", "missing") is None
+    assert view.step("switch") is switches[0]
+    assert view.step("switch", "missing") is None
 
 
 def test_build_view_prices_tips_with_the_table_it_is_given():

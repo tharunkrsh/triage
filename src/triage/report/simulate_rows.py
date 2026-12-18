@@ -1,8 +1,8 @@
 """One tested switch, as the simulate report shows it: cost, saving and verdict.
 
 Costs are per 1,000 requests at standard API rates, so they read as money rather than
-fractions of a cent. A switch is "safe" when the low end of its 95% likely range reaches the
-quality bar.
+fractions of a cent. A switch passes when its measured pass rate reaches the quality bar;
+the 95% likely range is shown beside it.
 """
 
 from __future__ import annotations
@@ -63,7 +63,8 @@ def verdict_of(row: CandidateSummary, current: str | None, bar: float) -> Verdic
         return "current"
     if not row.n:
         return "unrated"
-    return "holds" if row.pass_rate.low >= bar else "below"
+    # PASS when the measured pass rate reaches the bar; the likely range is shown beside it.
+    return "holds" if (row.pass_rate.p_hat or 0.0) >= bar else "below"
 
 
 def make_tested(row: CandidateSummary, current: str | None, bar: float) -> Tested:

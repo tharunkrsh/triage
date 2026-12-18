@@ -244,7 +244,7 @@ def test_logged_models_reports_a_slice_with_several_models_as_mixed(pricing, oth
     assert sim_result.logged_models(tasks, pricing) == {("summarise", "v1"): "mixed"}
 
 
-def test_below_pass_rate_compares_the_lower_bound_strictly():
+def test_below_pass_rate_compares_the_measured_rate_strictly():
     result = summarize_simulation(
         [
             make_outcome("t1", SONNET, det=True),
@@ -254,9 +254,9 @@ def test_below_pass_rate_compares_the_lower_bound_strictly():
     )
     sonnet, haiku = result.overall
 
-    assert run.below_pass_rate(result, haiku.pass_rate.low) == []
-    assert run.below_pass_rate(result, sonnet.pass_rate.low) == [haiku]
-    assert run.below_pass_rate(result, 1.0) == [sonnet, haiku]
+    assert run.below_pass_rate(result, 0.0) == []
+    assert run.below_pass_rate(result, 0.5) == [haiku]
+    assert run.below_pass_rate(result, 1.0) == [haiku]  # Sonnet's 100% meets it
 
 
 def test_baseline_cost_is_the_mean_logged_cost_per_slice(pricing):

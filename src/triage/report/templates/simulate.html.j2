@@ -10,9 +10,10 @@
 .step { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
 .step h3 { margin: 0 0 4px; font-size: 1rem; }
 .step p { margin: 0; }
+.step ol { margin: 4px 0 0; padding-left: 1.3em; }
+.step ol li { margin: 2px 0; }
 .step pre { margin: 8px 0 0; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
 .step.switch { border-left-color: var(--good); }
-.step.borderline { border-left-color: var(--warn); }
 .step.keep { border-left-color: var(--series-8); }
 .step.cache, .step.batch { border-left-color: var(--accent); }
 .tile .value.muted { color: var(--muted); }
@@ -61,7 +62,9 @@ math { font-size: 1.05em; }
 .fail { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin: 0 0 12px; }
 .fail-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
 .fail-head .count { color: var(--warn); font-weight: 650; }
-.fail-head .why { flex-basis: 100%; }
+.fail-head .what { flex-basis: 100%; font-weight: 500; }
+.fail-head .score { color: var(--muted); }
+.fail .grader { color: var(--muted); margin: 8px 0 0; font-size: 0.9rem; }
 .fail details { margin: 8px 0 0; }
 .example { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; margin: 10px 0; padding-top: 10px; border-top: 1px dashed var(--border); }
 .example .label { color: var(--muted); font-size: 0.78rem; margin-bottom: 2px; }
@@ -89,13 +92,14 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <body>
 <svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 z"/></marker></defs></svg>
 {% set h = v.headline %}
-{% macro verdict_badge(verdict) %}<span class="badge b-{{ verdict }}">{{ {"holds": "Safe", "below": "Not safe", "unrated": "Not graded", "current": "Current"}[verdict] }}</span>{% endmacro %}
+{% macro verdict_badge(verdict) %}<span class="badge b-{{ verdict }}">{{ {"holds": "Pass", "below": "Fail", "unrated": "Not graded", "current": "Current"}[verdict] }}</span>{% endmacro %}
 {% macro passed(s) %}{% if s.n %}{{ s.passes | tokens }}/{{ s.n | tokens }}{% else %}–{% endif %}{% endmacro %}
 {% macro rate(s) %}{% if s.pass_rate.p_hat is not none %}{{ "%.0f%%" | format(s.pass_rate.p_hat * 100) }}{% else %}–{% endif %}{% endmacro %}
 {% macro range(s) %}{% if s.n %}{{ s.pass_rate.low | pct }} to {{ s.pass_rate.high | pct }}{% else %}–{% endif %}{% endmacro %}
 {% macro saving(t) %}{% if t.saving_share is not none %}{{ "%.0f%%" | format(t.saving_share * 100) }}{% else %}–{% endif %}{% endmacro %}
 {% macro switch(feature, t) %}{{ feature.current | model_name }} → {{ t.summary.model | model_name }}{% endmacro %}
 {% macro ci_math(i) %}{% if i is none or i.p_hat is none %}–{% else %}<math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>{{ i.p_hat | pct }}</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>{{ i.low | pct }}</mn><mo>,</mo><mn>{{ i.high | pct }}</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>{{ i.n }}</mn></math>{% endif %}{% endmacro %}
+{% macro q() %}<button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button>{% endmacro %}
 {% macro chart(c) %}
 {% set fr = c.frame %}
 <svg viewBox="0 0 {{ fr.width }} {{ fr.height }}" role="img" aria-label="Pass rate against cost per 1,000 requests">
@@ -155,56 +159,51 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <nav class="toc" aria-label="Sections">
 <a href="#summary">Summary</a>{% if v.next %}<a href="#next">What to do next</a>{% endif %}{% if v.noise_floor %}<a href="#noise-floor">Noise floor</a>{% endif %}<a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}<button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
 </nav>
-<p class="intro">{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (<code>{{ r.source }}</code>){% endif %}. Each answer was compared with the one your current model gave. {% if r.judge_model %}An independent AI judge reviews every answer blind, never knowing which model wrote it. {% endif %}"Passed" counts the answers judged as good as your original.</p>
+{% set tested_names = v.overall | map(attribute="summary.model") | map("model_name") | unique | list %}
+{% set current_names = v.features | map(attribute="current") | select | map("model_name") | unique | list %}
+<p class="intro">The cheaper model{{ "s" if tested_names | length != 1 }} (<strong>{{ tested_names | join(" and ") }}</strong>) answered the same {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} your app sent to <strong>{{ current_names | join(" and ") or "your current model" }}</strong>{% if r.source %} (<code>{{ r.source }}</code>){% endif %}. Each answer was then checked against your original model's answer{% if r.judge_model %} by an AI judge ({{ r.judge_model | model_name }}) that didn't know which model wrote it{% endif %}. <strong>Passed</strong> means it was as good as the original.</p>
 
 <details class="part" id="summary" open>
-<summary><h2>Summary</h2></summary>
+<summary><h2>Summary {{ q() }}</h2></summary>
 <div class="tiles hero">
 {% if h.biggest_safe %}
 {% set p = h.biggest_safe %}
   <div class="tile savings double">
-    <div><div class="label">Biggest safe saving, quality held</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (p.tested.traffic_saving * h.monthly_factor) | usd }} a month{% endif %}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
-    <div><div class="label">Biggest safe saving · {{ p.feature.feature }}</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
-  </div>
-{% elif h.biggest_borderline %}
-{% set p = h.biggest_borderline %}
-{% set step = v.step("borderline", p.feature.tag) %}
-  <div class="tile risky double">
-    <div><div class="label">Biggest borderline saving: your call</div><div class="value">{% if step and step.monthly is not none %}{{ step.monthly | usd }} <small>a month at {{ step.volume_note }}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
-    <div><div class="label">{{ p.feature.feature }} · {{ passed(p.tested.summary) }} passed, likely range {{ p.tested.summary.pass_rate.low | pct }} to {{ p.tested.summary.pass_rate.high | pct }}</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
+    <div><div class="label">Biggest saving that passed</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (p.tested.traffic_saving * h.monthly_factor) | usd }} a month{% endif %}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
+    <div><div class="label">Switch · {{ p.feature.feature }}</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
   </div>
 {% else %}
-  <div class="tile"><div class="label">Biggest safe model switch</div><div class="value muted">Keep the current model</div></div>
+  <div class="tile"><div class="label">Passing switch</div><div class="value muted">Keep the current model</div></div>
 {% endif %}
 {% if h.biggest_any %}
 {% set p = h.biggest_any %}
   <div class="tile risky double">
-    <div><div class="label">Biggest saving, quality not held</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (p.tested.traffic_saving * h.monthly_factor) | usd }} a month{% endif %}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
+    <div><div class="label">Biggest saving, but it failed</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (p.tested.traffic_saving * h.monthly_factor) | usd }} a month{% endif %}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
     <div><div class="label">{{ p.feature.feature }} · {{ passed(p.tested.summary) }} passed</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
   </div>
 {% endif %}
 </div>
 <div class="tiles">
 {% if h.raw %}
-  <div class="tile savings"><div class="label">With all safe downgrades</div><div class="value">{{ h.total_safe | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (h.total_safe * h.monthly_factor) | usd }} a month{% endif %}</small></div></div>
+  <div class="tile savings"><div class="label">With every passing switch</div><div class="value">{{ h.total_safe | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (h.total_safe * h.monthly_factor) | usd }} a month{% endif %}</small></div></div>
 {% endif %}
 {% set cache = v.step("cache") %}
 {% if cache and cache.monthly is not none %}
   <div class="tile savings"><div class="label">Prompt caching, quality unchanged</div><div class="value">{{ cache.monthly | usd }} <small>a month at {{ cache.volume_note }}</small></div></div>
 {% endif %}
-  <div class="tile savings"><div class="label">Features with a safe switch</div><div class="value">{{ h.safe_features }} <small>of {{ h.features }}</small></div></div>
+  <div class="tile savings"><div class="label">Features that can switch</div><div class="value">{{ h.safe_features }} <small>of {{ h.features }}</small></div></div>
 {% if h.typical_safe_share is not none %}
-  <div class="tile savings"><div class="label">Typical safe saving</div><div class="value">{{ "%.0f%%" | format(h.typical_safe_share * 100) }}</div></div>
+  <div class="tile savings"><div class="label">Typical saving, passed</div><div class="value">{{ "%.0f%%" | format(h.typical_safe_share * 100) }}</div></div>
 {% elif h.typical_any_share is not none %}
-  <div class="tile risky"><div class="label">Typical saving if you switch</div><div class="value">{{ "%.0f%%" | format(h.typical_any_share * 100) }} <small>not proven safe</small></div></div>
+  <div class="tile risky"><div class="label">Typical saving if you switch anyway</div><div class="value">{{ "%.0f%%" | format(h.typical_any_share * 100) }} <small>failed the bar</small></div></div>
 {% else %}
   <div class="tile"><div class="label">Typical saving</div><div class="value muted">–</div></div>
 {% endif %}
   <div class="tile"><div class="label">Requests tested</div><div class="value">{{ h.requests | tokens }}</div></div>
 </div>
 <div class="help">
-<h3>Safe to switch</h3>
-<p>A handful of answers can pass by luck, so every pass rate has a <strong>likely range</strong>: the true rate is very likely (95%) inside it. A switch is <strong>safe</strong> when even the low end of that range is at least {{ v.bar | pct }}. Testing more requests narrows the range. Set your own bar with <code>--min-pass-rate</code>.</p>
+<h3>Pass or fail</h3>
+<p>A switch <strong>passes</strong> when the cheaper model's pass rate is at least <strong>{{ v.bar | pct }}</strong> (set your own bar with <code>--min-pass-rate</code>). The <strong>likely range</strong> next to it shows how much that rate could move on other requests (95% confidence). Testing more requests narrows it.</p>
 <svg viewBox="0 0 420 110" role="img" aria-label="Example: 23 of 30 passed, likely range 59% to 88%">
   <rect class="safe" x="362" y="30" width="38" height="28"/>
   <line class="grid" x1="20" y1="44" x2="400" y2="44"/>
@@ -217,26 +216,30 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
   <text class="tick" x="355" y="74" text-anchor="middle">88%</text>
   <text class="tick" x="400" y="74" text-anchor="end">100%</text>
   <text class="tick" x="244" y="100">likely range</text>
-  <text class="safe-text" x="400" y="100" text-anchor="end">safe: 90%+</text>
+  <text class="safe-text" x="400" y="100" text-anchor="end">pass: 90%+</text>
 </svg>
-<p>Example: 23 of 30 passed (77%). The true rate is likely between 59% and 88%, so it is <strong>not safe</strong> yet at a 90% bar. The <strong>biggest saving, quality not held</strong> tile shows where the most money is if you accept that risk, or want to test it on more requests.</p>
+<p>Example: 23 of 30 passed (77%), under a 90% bar, so it <strong>fails</strong>. On other requests it would likely score 59% to 88%.</p>
 </div>
 </details>
 
 {% if v.next %}
 <details class="part" id="next" open>
-<summary><h2>What to do next</h2></summary>
+<summary><h2>What to do next {{ q() }}</h2></summary>
 <div class="steps">
 {% for step in v.next %}
-<div class="step {{ step.kind }}"><h3>{{ step.title }}</h3><p>{{ step.body }}</p>{% for c in step.commands %}<pre><code>{{ c }}</code></pre>{% endfor %}</div>
+<div class="step {{ step.kind }}"><h3>{{ step.title }}</h3>{% if step.body %}<p>{{ step.body }}</p>{% endif %}{% if step.points %}<ol>{% for p in step.points %}<li>{{ p }}</li>{% endfor %}</ol>{% endif %}{% for c in step.commands %}<pre><code>{{ c }}</code></pre>{% endfor %}</div>
 {% endfor %}
+</div>
+<div class="help">
+<h3>Reading the steps</h3>
+<p>One card per action, biggest first. <strong>Green</strong>: switch, the cheaper model passed. <strong>Grey</strong>: keep your current model. <strong>Blue</strong>: savings that don't change the model. Monthly figures use the request count you gave with <code>--volume</code>, or assume 1,000 a month.</p>
 </div>
 </details>
 {% endif %}
 
 {% if v.noise_floor %}
 <details class="part" id="noise-floor" open>
-<summary><h2>Noise floor: your current model against itself</h2></summary>
+<summary><h2>Noise floor {{ q() }}</h2></summary>
 <ul class="floor">
 {% for nf in v.noise_floor %}
 <li><strong>{{ nf.feature }}</strong>{% if nf.prompt_version %} <span class="sub">{{ nf.prompt_version }}</span>{% endif %}: {{ nf.text }}</li>
@@ -250,7 +253,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 
 {% endif %}
 <details class="part" id="savings" open>
-<summary><h2>Savings by feature</h2></summary>
+<summary><h2>Savings by feature {{ q() }}</h2></summary>
 {% if v.features %}
 <div class="features">
 {% for f in v.cards %}{{ card(f) }}{% endfor %}
@@ -268,7 +271,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% endif %}
 <div class="help">
 <h3>Reading the charts</h3>
-<p>Each dot is a cheaper model you could switch to. <strong>Up</strong> means more of its answers passed; <strong>right</strong> means it costs more. The bar through the dot is its <strong>likely range</strong>, and the shaded band is the <strong>safe zone</strong>. The dashed line is what your <strong>current model</strong> costs. Green is safe to switch; amber needs more evidence or a better prompt.</p>
+<p>Each dot is a cheaper model you could switch to. <strong>Up</strong> means more of its answers passed; <strong>right</strong> means it costs more. The bar through the dot is its <strong>likely range</strong>, and the shaded band is the <strong>pass zone</strong>. The dashed line is what your <strong>current model</strong> costs. A green dot passed; amber failed.</p>
 <h3>Features and versions</h3>
 <p>A <strong>feature</strong> is the tag in your logs for the part of your product that sent the request, such as a ticket classifier or a code-review bot. The <strong>version</strong> (v3, v5) is the prompt version you logged, so a new prompt is judged on its own. Features are sorted by saving; past the first six, the rest fold away.</p>
 <h3>Costs</h3>
@@ -277,22 +280,23 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 </details>
 
 <details class="part" id="results" open>
-<summary><h2>All results</h2></summary>
+<summary><h2>All results {{ q() }}</h2></summary>
 <div class="controls">
 <span>Sort by</span><button type="button" data-sort="saving" data-table="#results-table" aria-pressed="true">$ saved</button><button type="button" data-sort="share" data-table="#results-table" aria-pressed="false">% saved</button>
-<label><input type="checkbox" id="only-safe"> Only safe switches</label>
+<label><input type="checkbox" id="only-safe"> Only passing switches</label>
 <label><input type="checkbox" id="show-stats"> Show likely ranges{% if r.judge_model %} and grader agreement{% endif %}</label>
 </div>
 <div class="scroll"><table id="results-table">
-<thead><tr><th>Feature</th><th>Now</th><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th>{% if r.judge_model %}<th class="stat">Grader agreement</th>{% endif %}<th class="num">Cost per 1,000</th>{% if v.raw %}<th class="num">$ saved, {{ h.period }}</th>{% endif %}<th class="num">$ saved per 1,000</th><th class="num">% saved</th><th>Verdict</th>{% if v.any_errored %}<th class="num">Errored</th>{% endif %}</tr></thead>
+<thead><tr><th>Feature</th><th>Now</th><th>Tested</th><th class="stat">Likely range</th>{% if r.judge_model %}<th class="stat">Grader agreement</th>{% endif %}{% if v.raw %}<th class="num">$ saved, {{ h.period }}</th>{% endif %}<th class="num">$ saved per 1,000</th><th class="num">% saved</th><th>Verdict</th>{% if v.any_errored %}<th class="num">Errored</th>{% endif %}</tr></thead>
 <tbody>
 {% for row in v.rows %}
 {% set f, t = row.feature, row.tested %}
-<tr class="v-row-{{ t.verdict }}" data-saving="{% set amount = t.traffic_saving if v.raw else t.saving %}{{ amount if amount is not none else '' }}" data-share="{{ t.saving_share if t.saving_share is not none else '' }}"><td>{{ f.feature }}{% if f.prompt_version %} <span class="sub">{{ f.prompt_version }}</span>{% endif %}</td><td class="from">{{ f.current | model_name }}</td><td class="to">{{ t.summary.model | model_name }}</td><td class="num">{{ passed(t.summary) }}</td><td class="num">{{ rate(t.summary) }}</td><td class="stat">{{ range(t.summary) }}</td>{% if r.judge_model %}<td class="stat">{{ ci_math(t.summary.agreement) }}</td>{% endif %}<td class="num">{{ t.cost | usd }}</td>{% if v.raw %}<td class="num{% if t.traffic_saving and t.traffic_saving > 0 %} save{% endif %}">{% if t.traffic_saving is not none %}{{ t.traffic_saving | usd }}{% else %}–{% endif %}</td>{% endif %}<td class="num{% if t.saving and t.saving > 0 %} save{% endif %}">{% if t.saving is not none %}{{ t.saving | usd }}{% else %}–{% endif %}</td><td class="num{% if t.saving_share and t.saving_share > 0 %} save{% endif %}">{{ saving(t) }}</td><td>{{ verdict_badge(t.verdict) }}</td>{% if v.any_errored %}<td class="num">{{ t.summary.errored | tokens }}</td>{% endif %}</tr>
+<tr class="v-row-{{ t.verdict }}" data-saving="{% set amount = t.traffic_saving if v.raw else t.saving %}{{ amount if amount is not none else '' }}" data-share="{{ t.saving_share if t.saving_share is not none else '' }}"><td>{{ f.feature }}{% if f.prompt_version %} <span class="sub">{{ f.prompt_version }}</span>{% endif %}</td><td class="from">{{ f.current | model_name }}</td><td class="to">{{ t.summary.model | model_name }}</td><td class="stat">{{ range(t.summary) }}</td>{% if r.judge_model %}<td class="stat">{{ ci_math(t.summary.agreement) }}</td>{% endif %}{% if v.raw %}<td class="num{% if t.traffic_saving and t.traffic_saving > 0 %} save{% endif %}">{% if t.traffic_saving is not none %}{{ t.traffic_saving | usd }}{% else %}–{% endif %}</td>{% endif %}<td class="num{% if t.saving and t.saving > 0 %} save{% endif %}">{% if t.saving is not none %}{{ t.saving | usd }}{% else %}–{% endif %}</td><td class="num{% if t.saving_share and t.saving_share > 0 %} save{% endif %}">{{ saving(t) }}</td><td>{{ verdict_badge(t.verdict) }}</td>{% if v.any_errored %}<td class="num">{{ t.summary.errored | tokens }}</td>{% endif %}</tr>
 {% endfor %}
 </tbody>
 </table></div>
-<h3>All features combined</h3>
+{% if v.features | length > 1 %}
+<h3>Each model across all features</h3>
 <div class="scroll"><table>
 <thead><tr><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th><th class="num">Cost per 1,000</th>{% if v.any_errored %}<th class="num">Errored</th>{% endif %}</tr></thead>
 <tbody>
@@ -301,7 +305,10 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% endfor %}
 </tbody>
 </table></div>
+{% endif %}
 <div class="help">
+<h3>What these tables are</h3>
+<p><strong>All results</strong> has one row per feature and cheaper model: what it would save and whether it passed. {% if v.features | length > 1 %}<strong>Each model across all features</strong> pools every feature, to show which cheaper model does best overall. {% endif %}Pass rates are in the cards above.</p>
 <h3>Likely range</h3>
 <p>With a limited number of requests, the pass rate you measured could be off by luck. The <strong>likely range</strong> is where the true rate very likely (95%) sits. Tick <strong>Show likely ranges</strong> to see it.</p>
 {% if r.judge_model %}
@@ -312,17 +319,8 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 </details>
 
 <details class="part" id="insights" open>
-<summary><h2>Insights</h2></summary>
+<summary><h2>Insights {{ q() }}</h2></summary>
 {% if r.insights %}
-<h3>Prompt and answer size</h3>
-<div class="scroll"><table>
-<thead><tr><th>Feature</th><th class="num">Avg prompt</th><th class="num">Fixed instructions</th><th class="num">Answer now</th><th>Answer on tested models</th><th class="num">Refusals</th><th class="num">max_tokens</th></tr></thead>
-<tbody>
-{% for f in r.insights %}
-<tr><td>{{ f.feature or v.untagged }}{% if f.prompt_version %} <span class="sub">{{ f.prompt_version }}</span>{% endif %}</td><td class="num">{{ f.avg_input_tokens | tokens if f.avg_input_tokens is not none else "–" }}</td><td class="num">{% if f.system_prompt_tokens %}≈{{ f.system_prompt_tokens | tokens }}{% if f.avg_input_tokens %} <span class="sub">{{ "%.0f%%" | format(100 * f.system_prompt_tokens / f.avg_input_tokens) }} of prompt</span>{% endif %}{% else %}–{% endif %}</td><td class="num">{{ f.avg_output_tokens | tokens if f.avg_output_tokens is not none else "–" }}</td><td>{% for m in f.models %}<div><strong>{{ m.model | model_name }}</strong> {% if m.avg_output_tokens is not none %}{{ m.avg_output_tokens | tokens }}{% if f.avg_output_tokens %}{% set change = m.avg_output_tokens / f.avg_output_tokens - 1 %} <span class="{{ 'warn-text' if change > 0.1 else 'sub-inline' }}">({{ "%+.0f%%" | format(change * 100) }})</span>{% endif %}{% else %}–{% endif %}</div>{% endfor %}</td><td class="num">{% set tested_refusals = f.models | sum(attribute="refusals") %}{% if f.baseline_refusals or tested_refusals %}<span class="warn-text">{{ f.baseline_refusals }} now · {{ tested_refusals }} tested</span>{% else %}0{% endif %}</td><td class="num">{% if f.max_tokens %}{{ f.max_tokens | tokens }}{% if f.suggested_max_tokens %} → <span class="save-text">{{ f.suggested_max_tokens | tokens }}</span>{% endif %}{% else %}–{% endif %}</td></tr>
-{% endfor %}
-</tbody>
-</table></div>
 <h3>Most expensive requests</h3>
 {% for f in r.insights if f.priciest %}
 <details class="more">
@@ -342,19 +340,20 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% endif %}
 <div class="help">
 <h3>Reading the insights</h3>
-<p><strong>Avg prompt</strong> is what each request sent, in tokens, and <strong>Fixed instructions</strong> is how much of that is the same instruction text (the system prompt) sent with every request of that feature (estimated). A large share is a candidate for prompt caching or trimming. <strong>Answer now</strong> is your current model's average answer length; a tested model that writes much more (amber) gives back some of its saving. <strong>Refusals</strong> are answers a model declined to give. <strong>max_tokens</strong> shows the limit you set and, in green, a safer, tighter limit: twice the longest answer seen. <strong>Most expensive requests</strong> lists each feature's priciest calls, the first place to look for oversized prompts.</p>
+<p><strong>Most expensive requests</strong> lists each feature's priciest calls on your current model: the first place to look for oversized prompts or answers.</p>
 </div>
 </details>
 
 <details class="part" id="failures" open>
-<summary><h2>Failures</h2></summary>
+<summary><h2>Failures {{ q() }}</h2></summary>
 {% if v.failures %}
 {% for g in v.failures %}
 <div class="fail">
-<div class="fail-head"><span><strong>{{ g.model | model_name }}</strong></span><span>{{ g.feature }}</span><span class="count">{{ g.task_ids | length }} request{{ "s" if g.task_ids | length != 1 }}</span><span class="why">{{ g.reason }}</span></div>
+<div class="fail-head"><span><strong>{{ g.model | model_name }}</strong></span><span>{{ g.feature }}</span><span class="count">{{ g.task_ids | length }} request{{ "s" if g.task_ids | length != 1 }}</span>{% if g.score is not none %}<span class="score">scored {{ g.score }}/5</span>{% endif %}<span class="what">{{ g.headline }}</span></div>
 {% if g.examples %}
 <details>
-<summary>Show {{ g.examples | length }} example{{ "s" if g.examples | length != 1 }}</summary>
+<summary>Why, and the example{{ "s" if g.examples | length != 1 }}</summary>
+<p class="grader">{{ g.reason }}</p>
 {% for ex in g.examples %}
 <div class="example">
 <div><div class="label">Request <code>{{ ex.task_id }}</code></div><pre>{{ ex.request or "(not in the replay file)" }}</pre></div>
@@ -372,7 +371,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% endif %}
 <div class="help">
 <h3>What counts as a failure</h3>
-<p>An answer <strong>fails</strong> when it is not as good as your original{% if r.judge_model %}: the <strong>grader</strong> ({{ r.judge_model | model_name }}) marked it down{% endif %}, or it broke the format your app relies on. Identical failures are grouped; open a group to see the <strong>request</strong>, <strong>your original answer</strong> and the <strong>cheaper model's answer</strong> side by side.</p>
+<p>Each line is one failed answer: <strong>what was different</strong> from your original (field: original → cheaper model), or what broke. Open it for the {% if r.judge_model %}grader's reason and the {% endif %}request and both answers side by side.</p>
 <h3>Errors</h3>
 <p>Requests that errored, expired or were canceled have no answer to grade. They are counted separately, never as failures.</p>
 </div>

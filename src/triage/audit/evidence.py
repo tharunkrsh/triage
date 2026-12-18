@@ -59,12 +59,12 @@ ORDER BY idx
 """
 
 
-def _verdict(low: float, min_pass_rate: float | None) -> Verdict:
-    # Judge on the Wilson 95% lower bound, not the point estimate: a small sample with a
-    # high observed rate must not read as "quality holds" until the evidence supports it.
+def _verdict(rate: float | None, min_pass_rate: float | None) -> Verdict:
+    # PASS when the measured pass rate reaches the bar, as in `triage simulate`; the 95%
+    # likely range travels with it as information.
     if min_pass_rate is None:
         return "unrated"
-    return "holds" if low >= min_pass_rate else "below"
+    return "holds" if (rate or 0.0) >= min_pass_rate else "below"
 
 
 def _evidence(row: Row, min_pass_rate: float | None) -> SwitchEvidence:
@@ -76,7 +76,7 @@ def _evidence(row: Row, min_pass_rate: float | None) -> SwitchEvidence:
         n=n,
         passes=passes,
         cost_per_task=cost,
-        verdict=_verdict(interval.low, min_pass_rate),
+        verdict=_verdict(interval.p_hat, min_pass_rate),
         prompt_versions=int(row["slices"]),
         match="feature_model" if row["exact"] else "feature",
     )

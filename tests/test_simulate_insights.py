@@ -96,6 +96,6 @@ def test_report_shows_the_insights_section(pricing):
     html = sim_report.render_html(result, outcomes)
     markdown = sim_report.render_markdown(result, outcomes)
 
-    assert 'id="insights"' in html and "Prompt and answer size" in html
+    assert 'id="insights"' in html and "Prompt and answer size" not in html
     assert "Most expensive requests" in html and "<code>t2</code>" in html
-    assert "## Insights" in markdown and "| summarise (v1) |" in markdown
+    assert "## Insights" in markdown and "| summarise | `t2`" in markdown

@@ -20,7 +20,7 @@ using the logs you already have.
   Message Batches API at half price, or in minutes with `--realtime`), grades the answers, and
   compares cost with pass rate. Pass rates always come with a 95% confidence interval (Wilson
   score) and sample size, and can gate a CI job. The report opens with plain-English next
-  steps: which switches are safe, what each saves a month, and how to make the change.
+  steps: which switches pass, what each saves a month, and how to make the change.
 
 - **`triage route`** learns from a saved simulate run which individual requests the cheaper
   model handles, measured on held-out requests, and writes a `route.json` your app can load
@@ -133,9 +133,9 @@ Wilson 95% interval and the number of graded tasks (`95.0% (CI 83.5%–98.6%, n=
   `feature-only match`. Prompt versions are pooled: tasks and passes are summed and the
   interval is recomputed. Rows for other target models are ignored.
 - **Verdict.** With `--min-pass-rate` (0 to 1, only valid with `--with-simulation`), a
-  candidate **holds** when the interval's *lower bound* reaches the threshold and is **below
-  threshold** otherwise, so a high rate on a few tasks does not count as holding. Without it,
-  the verdict is `unrated` and only the interval is shown.
+  candidate **holds** when its measured pass rate reaches the threshold and is **below
+  threshold** otherwise; the 95% interval is shown beside it. Without it, the verdict is
+  `unrated` and only the interval is shown.
 - **Top actions.** A switch that holds loses its untested flag. A switch below threshold
   stays flagged and moves after every non-switch action.
 - **Feature labels must match exactly.** The audit compares the `feature` values in the
@@ -329,7 +329,7 @@ before submitting. **Without a terminal (CI, pipes) it proceeds without asking**
 | `--volume FEATURE=N` | Requests a month for a feature (repeatable), for the monthly savings in "What to do next". Default 1,000 a month |
 | `--sample N`, `--seed S` | Replay a reproducible random subset |
 | `--yes`, `-y` | Skip the spend confirmation |
-| `--min-pass-rate P` | Exit 1 if any target's 95% lower bound is below `P` (0 to 1); also the report's "safe" bar (default 0.9) |
+| `--min-pass-rate P` | Exit 1 if any target's pass rate is below `P` (0 to 1); also the report's pass bar (default 0.9) |
 | `--usage PATH` | Usage log or Console export: the report's headline savings become real dollars over its period |
 | `--output-dir`, `-o` | Where to write `triage-simulate.md`, `.html`, `.json` and `-outcomes.jsonl` |
 | `--no-json` | Skip `triage-simulate.json` |
@@ -381,15 +381,17 @@ tokens, so treat it as a range, not a promise.
 
 The simulate report opens with one plain-English step per feature:
 
-- **Switch**: the cheaper model passed and even the low end of its likely range clears the bar.
-  The step says what it saves a month, gives the one-line change (`model="claude-haiku-5-5"`)
-  and a CI check that keeps the switch honest.
-- **Borderline**: most answers held, but the likely range dips under the bar. It says so, and
-  that you can switch if top quality isn't critical for that feature, or stay on the current
-  model with no savings. Testing more requests narrows the range.
-- **Keep**: the cheaper models didn't hold up. The step names the main way they failed and the
+- **Switch**: the cheaper model's pass rate reached the bar (90% by default). The step says
+  what it saves a month, and a numbered **How to switch** follows: the exact one-line change
+  (`model="claude-sonnet-5-5"` to `model="claude-haiku-5-5"`) and re-testing after prompt
+  changes.
+- **Keep**: no cheaper model reached the bar. The step names the main way they failed and the
   usual fix: structured outputs for formatting failures, worked examples in the prompt for
   quality failures.
+
+A switch **passes** or **fails** on its measured pass rate. The 95% likely range is shown next
+to it as information: it says how much the rate could move on other requests, and testing more
+requests narrows it.
 
 Then, only when the data supports them: a **caching** tip when a feature resends the same long
 instructions uncached, a **Batch API** tip when your logs show a feature isn't batched (worded
@@ -435,13 +437,12 @@ client (not real model results):
 │ claude-haiku-5-5  │ 100.0% [43.8%–100.0%], n=3 │       1 │     $0.000020 │
 │ claude-sonnet-5-5 │ 100.0% [51.0%–100.0%], n=4 │       0 │     $0.000400 │
 └───────────────────┴────────────────────────────┴─────────┴───────────────┘
-below --min-pass-rate: claude-haiku-5-5 lower bound 0.438 < 0.8
-below --min-pass-rate: claude-sonnet-5-5 lower bound 0.510 < 0.8
+below --min-pass-rate: claude-haiku-5-5 pass rate 0.750 < 0.8
 ```
 
-The gate compares the **lower bound**, not the observed rate, so a perfect score on a handful
-of tasks still fails. With every task passing, clearing 0.8 takes at least 16 graded tasks, and
-clearing 0.95 takes at least 73. Reports are written before the command exits non-zero. A dry
+The gate compares each target's **measured pass rate** with the bar. On a small sample that
+rate can move a lot, so check the likely range in the report before trusting a pass on a
+handful of requests. Reports are written before the command exits non-zero. A dry
 run never applies the gate. Errored requests are counted separately and excluded from the pass
 rate, so check that column too.
 
@@ -503,7 +504,7 @@ judged run on the Batch API every Monday and on manual dispatch.
 - **Every pull request:** `realtime: true` and `no-judge: true` on a `sample`. It catches a
   broken format (invalid JSON, schema, tool calls) in a minute or two, for about twice the
   Batch API price per request but no judge. It is not a quality verdict, and a feature with no
-  format checks has nothing graded, so its lower bound is 0 and the gate fails: run the judge
+  format checks has nothing graded, so its pass rate is 0 and the gate fails: run the judge
   for those.
 - **On a schedule or before a release:** the full judged run on the Batch API (the default:
   half price). It usually finishes in under 2 hours, but it sends two batches one after the
@@ -527,7 +528,7 @@ requests (0.8 takes 16, 0.95 takes 73), so a smaller `sample` fails however good
 | `replay` | required | Replay JSONL: a file, folder or glob |
 | `targets` | required | Models to test, separated by spaces or newlines |
 | `anthropic-api-key` | required | Pass `${{ secrets.ANTHROPIC_API_KEY }}`, never a literal key |
-| `min-pass-rate` | `0.9` | Fail when a target's 95% lower bound is below this |
+| `min-pass-rate` | `0.9` | Fail when a target's pass rate is below this |
 | `judge-model` | triage's default | Grading model |
 | `no-judge` | `false` | Format checks only |
 | `realtime` | `false` | Messages API (minutes, standard price) instead of the Batch API |
@@ -541,7 +542,7 @@ requests (0.8 takes 16, 0.95 takes 73), so a smaller `sample` fails however good
 By default the action installs triage from its own checked-out source with the dependency
 versions in its `uv.lock`, so the action and the CLI are always the same version.
 
-**Exit behaviour.** The step exits 1 when any target's lower bound is under `min-pass-rate`
+**Exit behaviour.** The step exits 1 when any target's pass rate is under `min-pass-rate`
 (after the reports are written), 1 when the run itself fails (for example a bad API key), and 2
 for an invalid input. An empty key fails at once with a note that pull requests from forks get
 no secrets. The key reaches triage only as an environment variable and is never printed.

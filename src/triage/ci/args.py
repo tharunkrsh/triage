@@ -9,7 +9,7 @@ installed:
 
 The run's output is shown in the job log and copied to `triage-ci.log` in the output folder,
 which the job summary step reads and the artifact keeps. The exit code is triage's own: 1 when
-any target's lower bound is under `min-pass-rate` (after the reports are written), 2 for bad
+any target's pass rate is under `min-pass-rate` (after the reports are written), 2 for bad
 inputs.
 """
 

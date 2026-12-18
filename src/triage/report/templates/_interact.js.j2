@@ -25,6 +25,20 @@
       }
     });
   }
+  // A "?" beside a section heading opens that section's help only.
+  document.querySelectorAll("button.help-q").forEach(function (q) {
+    q.addEventListener("click", function (event) {
+      event.preventDefault(); // inside <summary>: don't fold the section
+      event.stopPropagation();
+      var part = q.closest("details.part");
+      if (!part) return;
+      part.open = true;
+      var on = part.classList.toggle("help-open");
+      q.setAttribute("aria-pressed", on ? "true" : "false");
+      var help = part.querySelector(".help");
+      if (on && help) help.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  });
   document.querySelectorAll("[data-sort]").forEach(function (button) {
     button.addEventListener("click", function () {
       var key = button.getAttribute("data-sort");

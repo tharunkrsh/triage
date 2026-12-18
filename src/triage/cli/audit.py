@@ -106,7 +106,7 @@ def audit(
             "--min-pass-rate",
             min=0.0,
             max=1.0,
-            help="With --with-simulation: a switch holds if its 95% lower bound reaches this.",
+            help="With --with-simulation: a switch holds if its pass rate reaches this.",
         ),
     ] = None,
     since: SinceOption = None,

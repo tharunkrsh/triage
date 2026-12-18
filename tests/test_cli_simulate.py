@@ -277,12 +277,11 @@ _LOW_2_OF_2 = wilson_interval(2, 2).low
     [
         (None, 0),
         (0.0, 0),
-        (_LOW_2_OF_2, 0),  # equal does not exceed
-        (_LOW_2_OF_2 + 0.001, 1),
-        (1.0, 1),  # a perfect point estimate is not enough: the lower bound gates
+        (_LOW_2_OF_2, 0),
+        (1.0, 0),  # 2 of 2 passed: the measured rate (100%) meets any bar
     ],
 )
-def test_min_pass_rate_gates_on_the_wilson_lower_bound(monkeypatch, tmp_path, minimum, code):
+def test_min_pass_rate_gates_on_the_measured_pass_rate(monkeypatch, tmp_path, minimum, code):
     _client(monkeypatch)
     args = [] if minimum is None else ["--min-pass-rate", repr(minimum)]
 

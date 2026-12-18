@@ -79,14 +79,12 @@ def floor_note(t: Tested, floor: CandidateSummary | None) -> str:
     if not floor.pass_rate.low <= p <= floor.pass_rate.high:
         return ""
     if floor.model == MIXED_MODELS:
-        who, reaches, original = "your original models", "reach against themselves", "their"
+        who, agrees, self_ = "your original models", "agree", "themselves"
     else:
-        name = model_name(floor.model)
-        who, reaches, original = name, "reaches against itself", f"{name}'s"
+        who, agrees, self_ = model_name(floor.model), "agrees", "itself"
     return (
-        f" {model_name(t.summary.model)}'s {_pct(p)} sits inside the range {who} {reaches} "
-        f"({_range(floor)}), so most of the gap to the original is {original} own "
-        "inconsistency."
+        f" Even {who} only {agrees} with {self_} {_range(floor)} of the time, so most of the "
+        "gap is the original's own inconsistency."
     )
 
 

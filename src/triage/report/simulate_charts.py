@@ -1,6 +1,6 @@
 """SVG geometry for the simulate report: one quality-vs-cost chart per feature.
 
-Each chart answers one question: which cheaper model still lands in the safe zone? Cost runs
+Each chart answers one question: which cheaper model still lands in the pass zone? Cost runs
 left to right ("more expensive"), pass rate bottom to top ("higher quality"). The current
 production model is a dashed line at its cost, because the replay doesn't grade it.
 Everything is computed here in viewBox units; `templates/simulate.html.j2` only draws it.
@@ -84,7 +84,7 @@ class SliceChart(_Model):
     marks: list[Mark]
     grid: list[Tick]  # y: pass-rate gridlines
     x_ticks: list[Tick]
-    safe_y: float  # top of the plot down to here is the safe zone
+    safe_y: float  # top of the plot down to here is the pass zone
     safe_text: str
     current_x: float | None  # the production model's cost, if known
     current_text: str
@@ -213,7 +213,7 @@ def build_chart(
             for k in range(3)
         ],
         safe_y=frame.y(bar),
-        safe_text=f"Safe zone: {bar:.0%}+",
+        safe_text=f"Pass: {bar:.0%}+",
         current_x=current_x,
         current_text=current_text,
     )

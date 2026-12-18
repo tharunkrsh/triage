@@ -1,8 +1,8 @@
 """What the simulate report shows, worked out once: savings, verdicts, charts, failure groups.
 
 The templates only lay this out. Costs are per 1,000 requests at standard API rates, so they
-read as money rather than fractions of a cent. A switch is "safe" when the low end of its
-95% likely range reaches the quality bar.
+read as money rather than fractions of a cent. A switch passes when its measured pass rate
+reaches the quality bar; the 95% likely range is shown beside it.
 """
 
 from __future__ import annotations

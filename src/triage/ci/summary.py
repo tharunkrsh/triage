@@ -60,10 +60,10 @@ def below_lines(log: str) -> list[str]:
 
 def verdict(outcome: str, bar: str, below: list[str]) -> list[str]:
     if outcome == "success":
-        return [f"**Gate passed.** Every tested model's 95% lower bound is at least {bar}."]
+        return [f"**Gate passed.** Every tested model's pass rate is at least {bar}."]
     if outcome == "failure" and below:
         return [
-            f"**Gate failed.** Below the {bar} bar (95% lower bound):",
+            f"**Gate failed.** Below the {bar} bar:",
             "",
             *(f"- `{line}`" for line in below),
         ]

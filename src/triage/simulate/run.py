@@ -233,5 +233,5 @@ def execute(
 
 
 def below_pass_rate(result: SimulationResult, minimum: float) -> list[CandidateSummary]:
-    """Targets whose 95% Wilson lower bound falls short of `minimum`."""
-    return [row for row in result.overall if minimum > row.pass_rate.low]
+    """Targets whose measured pass rate falls short of `minimum`."""
+    return [row for row in result.overall if minimum > (row.pass_rate.p_hat or 0.0)]
