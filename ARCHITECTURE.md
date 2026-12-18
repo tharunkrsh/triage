@@ -84,6 +84,7 @@ triage/
 │           ├── simulate_charts.py # Inline SVG cost vs pass-rate charts
 │           ├── route.py         # Route report: headline, caution, Markdown/HTML writers
 │           ├── route_charts.py  # Inline SVG share-routed vs quality curve
+│           ├── saved_run.py     # open_run / run_tasks: a saved simulate run folder (report, route)
 │           ├── json_out.py      # Versioned JSON envelopes (write and load)
 │           ├── paths.py         # ReportPaths: the files one run writes
 │           └── templates/

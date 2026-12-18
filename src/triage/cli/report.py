@@ -19,78 +19,19 @@ from triage.cli.simulate import parse_volumes, print_next_steps, print_noise_flo
 from triage.ingest import load
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import pct
-from triage.report.json_out import SIMULATE_JSON, SimulateEnvelope, load_simulation_envelope
-from triage.report.outcomes_out import (
-    OUTCOMES_JSONL,
-    OutcomesFile,
-    ReportSettings,
-    load_outcomes_file,
-    saved_replay_path,
-)
+from triage.report.json_out import SIMULATE_JSON
+from triage.report.outcomes_out import OUTCOMES_JSONL, ReportSettings
+from triage.report.saved_run import RunTasks, open_run, run_tasks
 from triage.report.simulate import SimulateReportInput, write_simulation_reports
 from triage.simulate.models import ReplayTask
-from triage.simulate.replay_load import load_replays
 from triage.simulate.volume import UsageVolume, usage_volume
 
 
-def check_same_run(envelope: SimulateEnvelope, saved: OutcomesFile) -> None:
-    """Refuse an outcomes file that belongs to a different run than the summary JSON."""
-    result, header = envelope.result, saved.header
-    if header.generated_at != envelope.generated_at or (
-        header.source is not None and header.source != envelope.source
-    ):
-        raise ValueError(
-            f"{OUTCOMES_JSONL} was written at {header.generated_at:%Y-%m-%d %H:%M:%S} but "
-            f"{SIMULATE_JSON} at {envelope.generated_at:%Y-%m-%d %H:%M:%S} UTC: files from "
-            "different runs (did a later run in this folder use --no-json or --no-outcomes?)"
-        )
-    if saved.header.judge_model != result.judge_model:
-        raise ValueError(
-            f"{OUTCOMES_JSONL} was graded by {saved.header.judge_model or 'no judge'} but "
-            f"{SIMULATE_JSON} by {result.judge_model or 'no judge'}: files from different runs"
-        )
-    extra = sorted({o.model for o in saved.outcomes if not o.noise_floor} - set(result.targets))
-    if extra:
-        raise ValueError(
-            f"{OUTCOMES_JSONL} has models {', '.join(extra)} that {SIMULATE_JSON} did not "
-            "test: files from different runs"
-        )
-    if any(o.noise_floor for o in saved.outcomes) != bool(result.noise_floor):
-        raise ValueError(
-            f"only one of {OUTCOMES_JSONL} and {SIMULATE_JSON} has a noise floor: "
-            "files from different runs"
-        )
-
-
-def _saved_replay_tasks(saved: OutcomesFile, folder: Path) -> list[ReplayTask]:
-    """The run's own replay file, if it is still where the run read it."""
-    spec = saved.header.settings.replay
-    if spec is None:
-        return []
-    spec = saved_replay_path(folder, spec)
-    try:
-        return _replay_tasks(spec, saved)
-    except (OSError, ValueError) as exc:  # IngestError included
-        console.print(
-            f"[yellow]warning:[/yellow] cannot read the run's replay file ({escape(str(exc))}); "
-            "failure examples show no request text. Pass --replay to point at it."
-        )
-        return []
-
-
-def _replay_tasks(spec: str, saved: OutcomesFile) -> list[ReplayTask]:
-    """The replayed tasks, in file order, limited to the ones this run actually sent."""
-    replays = load_replays(spec)
-    print_issues(replays.issues)
-    wanted = {o.task_id for o in saved.outcomes}
-    tasks = [t for t in replays.tasks if t.task_id in wanted]
-    missing = len(wanted - {t.task_id for t in tasks})
-    if missing:
-        console.print(
-            f"[yellow]warning:[/yellow] {missing:,} replayed task(s) are not in "
-            f"{escape(replays.source)}; their failure examples show no request text"
-        )
-    return tasks
+def _say(found: RunTasks) -> list[ReplayTask]:
+    print_issues(found.issues)
+    for warning in found.warnings:
+        console.print(f"[yellow]warning:[/yellow] {escape(warning)}")
+    return found.tasks
 
 
 def _print_settings(
@@ -159,20 +100,12 @@ def report(
 ) -> None:
     """Rebuild the simulate reports from a saved run: no API key, no network, no cost."""
     given_volumes = None if volume is None else parse_volumes(volume)
-    folder = folder.expanduser()
-    if folder.is_file():
-        folder = folder.parent
-    if not folder.is_dir():
-        raise fail(f"no such folder: {folder}")
     try:
-        envelope = load_simulation_envelope(folder)
-        saved = load_outcomes_file(folder)
-        check_same_run(envelope, saved)
+        run = open_run(folder)
+        folder, envelope, saved = run.folder, run.envelope, run.saved
         pricing = PricingTable.load()
         saved_settings: ReportSettings = saved.header.settings
-        tasks = (
-            _saved_replay_tasks(saved, folder) if replay is None else _replay_tasks(replay, saved)
-        )
+        tasks = _say(run_tasks(run, replay))
         usage_spend = saved_settings.usage
         if usage is not None:
             ingested = load(usage)

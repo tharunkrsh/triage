@@ -19,15 +19,14 @@ from rich.markup import escape
 
 from triage.cli._app import app
 from triage.cli._common import console, echo_written, fail, print_issues
-from triage.cli.report import check_same_run
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import model_name
-from triage.report.json_out import SIMULATE_JSON, load_simulation_envelope
-from triage.report.outcomes_out import OUTCOMES_JSONL, load_outcomes_file, saved_replay_path
+from triage.report.json_out import SIMULATE_JSON
+from triage.report.outcomes_out import OUTCOMES_JSONL
 from triage.report.route import caution, headline, shipped_line, write_route_reports
+from triage.report.saved_run import open_run, run_tasks
 from triage.route.data import RouteData, build_route_data, too_few_labels
 from triage.route.models import write_route_json
-from triage.simulate.replay_load import load_replays
 
 EXIT_TOO_FEW = 2
 INSTALL_HINT = (
@@ -63,19 +62,12 @@ def _load(
     feature: str | None,
     prompt_version: str | None,
 ) -> RouteData:
-    envelope = load_simulation_envelope(folder)
-    saved = load_outcomes_file(folder)
-    check_same_run(envelope, saved)
-    spec = replay if replay is not None else saved.header.settings.replay
-    if spec is None:
-        raise ValueError("the run did not record its replay file: pass --replay")
-    if replay is None:
-        spec = saved_replay_path(folder, spec)
-    replays = load_replays(spec)
-    print_issues(replays.issues)
+    run = open_run(folder)
+    found = run_tasks(run, replay, required=True)
+    print_issues(found.issues)
     return build_route_data(
-        saved.outcomes,
-        replays.tasks,
+        run.outcomes,
+        found.tasks,
         pricing=PricingTable.load(),
         candidate=candidate,
         feature=feature,
@@ -139,11 +131,6 @@ def route(
 ) -> None:
     """Learn which requests the cheaper model handles: free, offline, honest about the data."""
     trainer = _trainer()
-    folder = folder.expanduser()
-    if folder.is_file():
-        folder = folder.parent
-    if not folder.is_dir():
-        raise fail(f"no such folder: {folder}")
     try:
         data = _load(folder, replay, candidate, feature, prompt_version)
     except (OSError, UnknownModelError, ValueError) as exc:  # IngestError included
