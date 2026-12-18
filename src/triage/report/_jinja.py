@@ -56,8 +56,23 @@ def _money(tag: str):
     return render
 
 
-def currency() -> CurrencyRates | None:
-    """The display exchange rate from pricing.yaml, or None to hide the switch."""
+class _Bundled:
+    """Marker: use the rate in the bundled pricing.yaml (or $TRIAGE_PRICING)."""
+
+    def __repr__(self) -> str:
+        return "BUNDLED"
+
+
+BUNDLED = _Bundled()
+
+# What the HTML writers accept for the $/£ switch: a rate, None to hide it, or BUNDLED.
+Currency = CurrencyRates | None | _Bundled
+
+
+def resolve_currency(currency: Currency) -> CurrencyRates | None:
+    """The rate to show: the one given, or the bundled table's (None hides the switch)."""
+    if not isinstance(currency, _Bundled):
+        return currency
     try:
         return PricingTable.load().config.currency
     except (OSError, ValueError):
@@ -81,7 +96,6 @@ def environment(*, html: bool) -> Environment:
     env.globals["detector_label"] = DETECTOR_LABELS.get
     env.globals["verdict_label"] = VERDICT_LABELS.get
     env.globals["max_detail_rows"] = MAX_DETAIL_ROWS
-    env.globals["currency"] = currency
     if html:  # HTML amounts carry their USD value; <tspan> inside SVG, where <span> breaks out
         env.filters.update(usd=_money("span"), usd_svg=_money("tspan"))
     else:

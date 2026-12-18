@@ -15,6 +15,7 @@ from triage.cli._common import (
 )
 from triage.cli.tables import ingest_table
 from triage.ingest import load
+from triage.pricing import PricingTable
 
 
 @app.command()
@@ -28,7 +29,7 @@ def ingest(
     """Parse usage logs and preview what triage sees in them."""
     time_window = window(since, until)
     try:
-        result = load(path, fmt=fmt, strict=strict)
+        result = load(path, fmt=fmt, strict=strict, pricing=PricingTable.load())
     except ValueError as exc:  # IngestError included
         raise fail(str(exc)) from exc
 

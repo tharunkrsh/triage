@@ -61,6 +61,7 @@ def _load(
     candidate: str | None,
     feature: str | None,
     prompt_version: str | None,
+    pricing: PricingTable,
 ) -> RouteData:
     run = open_run(folder)
     found = run_tasks(run, replay, required=True)
@@ -68,7 +69,7 @@ def _load(
     return build_route_data(
         run.outcomes,
         found.tasks,
-        pricing=PricingTable.load(),
+        pricing=pricing,
         candidate=candidate,
         feature=feature,
         prompt_version=prompt_version,
@@ -132,7 +133,8 @@ def route(
     """Learn which requests the cheaper model handles: free, offline, honest about the data."""
     trainer = _trainer()
     try:
-        data = _load(folder, replay, candidate, feature, prompt_version)
+        pricing = PricingTable.load()
+        data = _load(folder, replay, candidate, feature, prompt_version, pricing)
     except (OSError, UnknownModelError, ValueError) as exc:  # IngestError included
         raise fail(str(exc)) from exc
     _print_counts(data)
@@ -150,7 +152,7 @@ def route(
     try:
         out.mkdir(parents=True, exist_ok=True)
         json_path = write_route_json(envelope, out)
-        written = write_route_reports(envelope, out)
+        written = write_route_reports(envelope, out, currency=pricing.config.currency)
     except OSError as exc:
         raise fail(f"cannot write the route files: {exc}") from exc
     console.print(f"[bold]{escape(headline(envelope, plain=True))}.[/bold]")

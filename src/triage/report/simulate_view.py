@@ -152,6 +152,7 @@ def build_view(
     Noise-floor outcomes never reach the failures or the next steps' failure analysis: they
     are the original model, not a cheaper one.
     """
+    pricing = pricing if pricing is not None else PricingTable.load()
     floor = [o for o in outcomes if o.noise_floor]
     outcomes = [o for o in outcomes if not o.noise_floor]
     level = DEFAULT_BAR if bar is None else bar

@@ -65,3 +65,16 @@ def test_markdown_stays_plain_dollars():
 def test_shipped_pricing_yaml_has_the_currency_block():
     text = (Path(__file__).parents[1] / "pricing.yaml").read_text(encoding="utf-8")
     assert "currency:" in text and "gbp_per_usd:" in text
+
+
+def test_the_writer_uses_the_rate_it_is_given_not_the_pricing_file(monkeypatch):
+    monkeypatch.setenv(PRICING_ENV_VAR, str(M3_PRICING))  # this file has no rate at all
+    outcomes = [make_outcome(f"t{i}", det=True, projected="0.002") for i in range(3)]
+    result = summarize_simulation(outcomes, targets=["claude-sonnet-5-5"])
+    rate = PricingTable.load(Path(__file__).resolve().parents[1] / "pricing.yaml").config.currency
+
+    shown = sim_report.render_html(result, currency=rate)
+    hidden = sim_report.render_html(result, currency=None)
+
+    assert f'data-gbp-per-usd="{rate.gbp_per_usd}"' in shown
+    assert 'data-currency="GBP"' not in hidden

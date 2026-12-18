@@ -108,7 +108,7 @@ def report(
         tasks = _say(run_tasks(run, replay))
         usage_spend = saved_settings.usage
         if usage is not None:
-            ingested = load(usage)
+            ingested = load(usage, pricing=pricing)
             print_issues(ingested.issues)
             usage_spend = usage_volume(ingested.records, pricing)
     except (OSError, UnknownModelError, ValueError) as exc:  # IngestError included
@@ -130,7 +130,12 @@ def report(
     try:
         out.mkdir(parents=True, exist_ok=True)
         written = write_simulation_reports(
-            data, out, view=view, json_output=False, generated_at=envelope.generated_at
+            data,
+            out,
+            view=view,
+            json_output=False,
+            generated_at=envelope.generated_at,
+            currency=pricing.config.currency,
         )
     except OSError as exc:
         raise fail(f"cannot write the reports: {exc}") from exc

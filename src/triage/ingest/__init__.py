@@ -16,6 +16,7 @@ from triage.ingest.base import (
 from triage.ingest.claude_code import ClaudeCodeAdapter
 from triage.ingest.jsonl import JsonlAdapter
 from triage.ingest.paths import InputSet, resolve_inputs
+from triage.pricing import PricingTable
 
 # Detection order matters: session logs can look like plain JSONL, so they are checked first.
 ADAPTERS: dict[str, IngestAdapter] = {
@@ -46,13 +47,24 @@ def detect_format(path: Path) -> str:
     raise IngestError(f"can't tell the format of {path.name}; pass --format")
 
 
-def load(path: Path | str, *, fmt: str | None = None, strict: bool = False) -> IngestResult:
-    """Read a file, directory or glob. `fmt` is an ADAPTERS key, or None to auto-detect."""
+def load(
+    path: Path | str,
+    *,
+    fmt: str | None = None,
+    strict: bool = False,
+    pricing: PricingTable | None = None,
+) -> IngestResult:
+    """Read a file, directory or glob. `fmt` is an ADAPTERS key, or None to auto-detect.
+
+    `pricing` is the table formats that price while reading use (Claude Code logs skip
+    responses from unpriceable models); pass the one the caller prices with.
+    """
     if fmt is not None and fmt not in ADAPTERS:
         raise IngestError(f"unknown format {fmt!r}; choose from {', '.join(ADAPTERS)}")
     inputs = resolve_inputs(path)
     if inputs.single:
-        return ADAPTERS[fmt or detect_format(inputs.files[0])].read_set(inputs, strict=strict)
+        adapter = ADAPTERS[fmt or detect_format(inputs.files[0])]
+        return adapter.read_set(inputs, strict=strict, pricing=pricing)
 
     groups: dict[str, list[Path]] = {}
     undetected: list[IngestIssue] = []
@@ -63,7 +75,7 @@ def load(path: Path | str, *, fmt: str | None = None, strict: bool = False) -> I
             reason = skip_reason(exc)
             undetected.append(skipped_file(inputs.display(file), reason, strict=strict))
     results = [
-        ADAPTERS[name].read_set(inputs.subset(files), strict=strict)
+        ADAPTERS[name].read_set(inputs.subset(files), strict=strict, pricing=pricing)
         for name, files in groups.items()
     ]
     return _combine(inputs, results, undetected)

@@ -291,11 +291,12 @@ def next_steps(
     bar: float,
     outcomes: Sequence[CandidateOutcome],
     tasks: Sequence[ReplayTask],
-    volumes: Mapping[str, int] | None = None,
-    pricing: PricingTable | None = None,
+    volumes: Mapping[str, int] | None,
+    pricing: PricingTable,
 ) -> list[NextStep]:
+    """One step per feature, then the caching and Batch API tips `pricing` puts a price on."""
     vols = volumes or {}
-    table = pricing or PricingTable.load()
+    table = pricing
     steps = [
         step
         for f in features

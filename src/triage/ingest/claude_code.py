@@ -111,9 +111,9 @@ def _merge(kept: UsageRecord, new: UsageRecord) -> UsageRecord:
 class _Reader:
     """Deduplicates responses across every file of one set; issues are reported per file."""
 
-    def __init__(self, *, strict: bool) -> None:
+    def __init__(self, *, strict: bool, pricing: PricingTable) -> None:
         self.strict = strict
-        self.pricing = PricingTable.load()
+        self.pricing = pricing
         self.responses: dict[_Key, UsageRecord] = {}
         self.unkeyed: list[UsageRecord] = []
         self.unknown_models: dict[str, set[object]] = {}
@@ -229,7 +229,14 @@ class ClaudeCodeAdapter(IngestAdapter):
     def read(self, path: Path, *, strict: bool = False) -> IngestResult:
         return self.read_set(InputSet(label=path.name, files=[path]), strict=strict)
 
-    def read_set(self, inputs: InputSet, *, strict: bool = False) -> IngestResult:
-        """Read the logs as one set, so a response split across files is counted once."""
-        reader = _Reader(strict=strict)
+    def read_set(
+        self, inputs: InputSet, *, strict: bool = False, pricing: PricingTable | None = None
+    ) -> IngestResult:
+        """Read the logs as one set, so a response split across files is counted once.
+
+        Responses from models `pricing` can't price are skipped with one warning per model
+        (default: the bundled pricing.yaml, or $TRIAGE_PRICING).
+        """
+        table = pricing if pricing is not None else PricingTable.load()
+        reader = _Reader(strict=strict, pricing=table)
         return reader.result(read_each(NAME, inputs, reader.read_file, strict=strict))
