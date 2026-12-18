@@ -43,7 +43,7 @@ triage/
 │       │   ├── paths.py         # Resolves a path argument into a set of input files
 │       │   ├── jsonl.py         # Canonical JSONL usage reader (map_line)
 │       │   ├── anthropic_csv.py # Anthropic Console export adapters (CSV and JSON)
-│       │   ├── claude_code.py   # Claude Code session logs, deduplicated across files
+│       │   └── claude_code.py   # Claude Code session logs, deduplicated across files
 │       ├── audit/
 │       │   ├── bleed.py         # run_audit: runs each finding over the usage table, assembles AuditResult
 │       │   ├── caching.py       # Uncached repeated system prompts (SQL + mapping)
@@ -99,3 +99,16 @@ triage/
     ├── fixtures/                # Sample JSONL + Console CSV files
     └── ...
 ```
+
+## 3. Layering
+
+Imports only point down a layer, so packages never import each other in a circle:
+
+```text
+core (triage/*.py)  <-  ingest  <-  simulate  <-  audit, route  <-  report  <-  cli
+ci: imports nothing from triage (the GitHub Action runs it by path)
+```
+
+- `ingest` reads usage logs only; the replay format belongs to `simulate` (`simulate/replay_load.py`).
+- The priced usage table that `audit` and `simulate --usage` both query is core (`usage_table.py`).
+- `tests/test_layering.py` enforces this, counting imports inside functions too.
