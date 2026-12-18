@@ -154,7 +154,7 @@ class RowCollector:
         try:
             self.records.append(UsageRecord.model_validate(row))
         except ValidationError as exc:
-            self.issue(location, _summarise(exc))
+            self.issue(location, summarise_errors(exc))
 
     def result(self) -> IngestResult:
         issues = list(self.issues)
@@ -169,7 +169,7 @@ class RowCollector:
         )
 
 
-def _summarise(exc: ValidationError) -> str:
+def summarise_errors(exc: ValidationError) -> str:
     parts = []
     for err in exc.errors():
         loc = ".".join(str(p) for p in err["loc"]) or "record"

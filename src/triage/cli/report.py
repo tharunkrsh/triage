@@ -17,7 +17,6 @@ from triage.cli._app import app
 from triage.cli._common import console, echo_written, fail, print_issues
 from triage.cli.simulate import parse_volumes, print_next_steps, print_noise_floor
 from triage.ingest import load
-from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import pct
 from triage.report.json_out import SIMULATE_JSON, SimulateEnvelope, load_simulation_envelope
@@ -30,6 +29,7 @@ from triage.report.outcomes_out import (
 )
 from triage.report.simulate import SimulateReportInput, write_simulation_reports
 from triage.simulate.models import ReplayTask
+from triage.simulate.replay_load import load_replays
 from triage.simulate.volume import UsageVolume, usage_volume
 
 

@@ -14,7 +14,6 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict
 
 from triage.ingest.base import IngestIssue
-from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
 from triage.simulate.batch import (
     baseline_model,
@@ -31,6 +30,7 @@ from triage.simulate.models import (
     ReplayTask,
     SimulationResult,
 )
+from triage.simulate.replay_load import load_replays
 from triage.simulate.result import summarise_run
 
 # (kind, batch_id), with kind "replay" or "judge"; called as soon as a batch is submitted.

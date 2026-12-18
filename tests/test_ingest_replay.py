@@ -4,14 +4,15 @@ import pytest
 
 from tests.conftest import FIXTURES
 from triage.ingest import IngestError
-from triage.ingest.jsonl import (
-    ReplayIngestResult,
-    _map_replay,
-    map_line,
-    map_replay,
-    read_replays,
-)
+from triage.ingest.jsonl import map_line
 from triage.simulate.models import ReplayTask, ToolCall
+from triage.simulate.replay_load import ReplayIngestResult, parse_replay_row, read_replays
+
+
+def map_replay(obj, *, loc):
+    """The task alone, for tests that don't look at ignored fields."""
+    return parse_replay_row(obj, loc)[0]
+
 
 REPLAY = FIXTURES / "simulate" / "replay.jsonl"
 
@@ -171,7 +172,7 @@ def _replay_row(**extra):
 
 def test_output_config_format_is_kept_and_model_specific_keys_dropped():
     fmt = {"type": "json_schema", "schema": {"type": "object"}}
-    task, unknown = _map_replay(
+    task, unknown = parse_replay_row(
         _replay_row(output_config={"format": fmt, "effort": "high"}), "line 1"
     )
     assert task.output_format == fmt
@@ -179,7 +180,7 @@ def test_output_config_format_is_kept_and_model_specific_keys_dropped():
 
 
 def test_output_config_without_format_replays_without_one():
-    task, unknown = _map_replay(_replay_row(output_config={"effort": "low"}), "line 1")
+    task, unknown = parse_replay_row(_replay_row(output_config={"effort": "low"}), "line 1")
     assert task.output_format is None
     assert unknown == {"output_config.effort"}
 

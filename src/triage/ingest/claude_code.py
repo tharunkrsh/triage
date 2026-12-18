@@ -21,8 +21,8 @@ from triage.ingest.base import (
     IngestIssue,
     IngestResult,
     RowCollector,
-    _summarise,
     read_each,
+    summarise_errors,
 )
 from triage.ingest.jsonl import from_usage, iter_objects
 from triage.ingest.paths import InputSet
@@ -151,7 +151,7 @@ class _Reader:
                     }
                 )
             except ValidationError as exc:
-                rows.issue(location, _summarise(exc))
+                rows.issue(location, summarise_errors(exc))
                 continue
             except (TypeError, AttributeError):
                 rows.issue(location, "malformed token usage")

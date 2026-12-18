@@ -20,7 +20,6 @@ from rich.markup import escape
 from triage.cli._app import app
 from triage.cli._common import console, echo_written, fail, print_issues
 from triage.cli.report import check_same_run
-from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import model_name
 from triage.report.json_out import SIMULATE_JSON, load_simulation_envelope
@@ -28,6 +27,7 @@ from triage.report.outcomes_out import OUTCOMES_JSONL, load_outcomes_file, saved
 from triage.report.route import caution, headline, shipped_line, write_route_reports
 from triage.route.data import RouteData, build_route_data, too_few_labels
 from triage.route.models import write_route_json
+from triage.simulate.replay_load import load_replays
 
 EXIT_TOO_FEW = 2
 INSTALL_HINT = (

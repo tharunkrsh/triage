@@ -36,16 +36,16 @@ triage/
 │       ├── models.py            # Canonical Pydantic schemas
 │       ├── pricing.py           # Loads pricing.yaml + cost calculation logic
 │       ├── db.py                # UsageDb: in-memory DuckDB rows, USD and timestamp helpers
+│       ├── usage_table.py       # load_usage: the priced `usage` table (audit + simulate --usage)
 │       ├── ingest/
 │       │   ├── __init__.py      # Format detection and `load` (file, folder or glob)
 │       │   ├── base.py          # Adapter interface, result models and shared helpers
 │       │   ├── paths.py         # Resolves a path argument into a set of input files
-│       │   ├── jsonl.py         # Canonical JSONL reader + replay-task mapping
+│       │   ├── jsonl.py         # Canonical JSONL usage reader (map_line)
 │       │   ├── anthropic_csv.py # Anthropic Console export adapters (CSV and JSON)
 │       │   ├── claude_code.py   # Claude Code session logs, deduplicated across files
-│       │   └── replay.py        # Loads replay tasks for `simulate`
 │       ├── audit/
-│       │   ├── bleed.py         # Builds the priced `usage` table, runs each finding, assembles AuditResult
+│       │   ├── bleed.py         # run_audit: runs each finding over the usage table, assembles AuditResult
 │       │   ├── caching.py       # Uncached repeated system prompts (SQL + mapping)
 │       │   ├── cliff.py         # Long-context price cliff, per request and per feature
 │       │   ├── max_tokens.py    # Bloated max_tokens, per request and per setting
@@ -56,6 +56,7 @@ triage/
 │       ├── simulate/
 │       │   ├── estimate.py      # Batch API spend estimate (shown before any paid call)
 │       │   ├── batch.py         # Anthropic Batch API submission & polling
+│       │   ├── replay_load.py   # Loads replay tasks (the simulate log format)
 │       │   ├── eval_det.py      # Deterministic JSON/schema/tool-call checks
 │       │   ├── eval_judge.py    # LLM-as-a-judge scorer
 │       │   ├── stats.py         # Wilson score 95% confidence intervals

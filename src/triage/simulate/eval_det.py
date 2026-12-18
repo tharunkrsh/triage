@@ -98,6 +98,26 @@ def validate_schema(schema: Mapping[str, Any]) -> None:
     _check_schema_once(_SchemaKey(schema))
 
 
+def schema_cache_stats() -> dict[str, int]:
+    """How the schema caches are doing: meta-check hits, misses and size, validator reuse.
+
+    Large replay files repeat one schema thousands of times, so it must be checked once.
+    """
+    info, compiled = _check_schema_once.cache_info(), _compiled_validator.cache_info()
+    return {
+        "hits": info.hits,
+        "misses": info.misses,
+        "size": info.currsize,
+        "validator_hits": compiled.hits,
+    }
+
+
+def clear_schema_caches() -> None:
+    """Forget every cached schema check and compiled validator (for benchmarks and tests)."""
+    _check_schema_once.cache_clear()
+    _compiled_validator.cache_clear()
+
+
 def _path(error: Any) -> str:
     return "/".join(str(p) for p in error.absolute_path) or "$"
 

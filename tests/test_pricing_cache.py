@@ -8,11 +8,11 @@ import pytest
 
 from tests.conftest import AUDIT_FIXTURES, FIXTURES, M3_PRICING
 from triage.ingest import load
-from triage.ingest.replay import load_replays
 from triage.models import UsageRecord
 from triage.pricing import PricingTable, UnsupportedSpeedError
 from triage.pricing_cache import RateCache, RateKey
 from triage.simulate.estimate import estimate_cost
+from triage.simulate.replay_load import load_replays
 
 TOL = 1e-9
 

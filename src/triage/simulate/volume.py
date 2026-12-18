@@ -13,11 +13,11 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
 
-from triage.audit.bleed import load_usage
 from triage.db import to_datetime, usd
 from triage.models import UsageRecord
 from triage.pricing import PricingTable
 from triage.simulate.models import MIXED_MODELS
+from triage.usage_table import load_usage
 
 _SPEND = """
 SELECT feature, model, SUM(cost) AS spend
