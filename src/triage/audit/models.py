@@ -208,6 +208,8 @@ class AuditResult(_Result):
     window: TimeWindow | None = None  # --since/--until; None audits every row
     excluded_untimed: int = 0  # rows dropped by `window` for having no timestamp
     excluded_outside: int = 0  # timed rows dropped by `window`
+    # Requests behind any uncached-prompt, cliff or max_tokens finding, each counted once.
+    flagged_requests: int = 0
 
     @property
     def finding_count(self) -> int:

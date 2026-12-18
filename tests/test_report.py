@@ -136,7 +136,7 @@ def test_markdown_contents(bleed_result):
 def test_markdown_empty_is_clean(empty_result):
     md = render_markdown(empty_result)
     assert "$0.00" in md
-    assert "No bleed findings" in md
+    assert "Nothing flagged" in md
     assert not re.search(r"(nan|inf|infinity)", md, re.I)  # no 0/0 artefacts
     assert_valid_markdown_tables(md)
 
@@ -175,7 +175,7 @@ def test_html_empty_is_clean(empty_result):
     html = render_html(empty_result)
     assert_valid_html(html)
     assert_self_contained(html)
-    assert "No bleed findings" in html
+    assert "Nothing flagged" in html
     assert "$0.00" in html
 
 

@@ -25,7 +25,7 @@
 {% include "_logo.svg.j2" %}
 </header>
 <nav class="toc" aria-label="Sections">
-<a href="#summary">Summary</a><a href="#actions">Top actions</a><a href="#findings">Bleed findings</a>{% if r.switch_candidates %}<a href="#switch">Cheaper models</a>{% endif %}<a href="#spend">Spend</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}</span>
+<a href="#summary">Summary</a><a href="#actions">Top actions</a><a href="#findings">Flagged requests</a>{% if r.switch_candidates %}<a href="#switch">Cheaper models</a>{% endif %}<a href="#spend">Spend</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}</span>
 </nav>
 
 <details class="part" id="summary" open>
@@ -37,7 +37,7 @@
   <div class="tile switch"><div class="label">Switch to cheaper models</div><div class="value"><small>up to</small>{{ r.total_switch_savings | usd }}</div></div>
   {% endif %}
   <div class="tile"><div class="label">Usage rows</div><div class="value">{{ r.rows | tokens }}</div></div>
-  <div class="tile"><div class="label">Bleed findings</div><div class="value">{{ r.finding_count | tokens }}</div></div>
+  <div class="tile"><div class="label">Flagged requests</div><div class="value">{{ r.flagged_requests | tokens }} <small>of {{ r.rows | tokens }}</small></div></div>
 </div>
 
 </details>
@@ -60,9 +60,9 @@
 </details>
 
 <details class="part" id="findings" open>
-<summary><h2>Bleed findings</h2></summary>
+<summary><h2>Flagged requests</h2></summary>
 {% if not r.finding_count %}
-<p class="clean">No bleed findings.</p>
+<p class="clean">Nothing flagged.</p>
 {% endif %}
 {% if r.uncached_repeats %}
 <h3>Uncached repeated prompts</h3>

@@ -13,7 +13,10 @@ from typing import NamedTuple
 from triage.audit.models import CliffFinding, CliffGroup
 from triage.db import SEEN_COLUMNS, UNKNOWN_KEY, UsageDb
 
-_CLIFF = """
+# A request past its model's long-context price cliff (`usage u JOIN cliffs c USING (model)`).
+CLIFF_WHERE = "NOT u.aggregated AND u.prompt_tokens > c.threshold"
+
+_CLIFF = f"""
 SELECT
     u.request_id,
     u.model,
@@ -27,8 +30,7 @@ SELECT
     u.cost - u.base_cost          AS savings
 FROM usage u
 JOIN cliffs c USING (model)
-WHERE NOT u.aggregated
-  AND u.prompt_tokens > c.threshold
+WHERE {CLIFF_WHERE}
 ORDER BY savings DESC, u.idx
 """
 

@@ -14,7 +14,10 @@ from triage.audit.models import BloatedMaxTokens, MaxTokensGroup
 from triage.db import UNKNOWN_KEY, UsageDb
 from triage.models import AuditThresholds
 
-_BLOATED_MAX_TOKENS = """
+# A request whose max_tokens is more than `$ratio` times its output (`usage`, no alias).
+BLOATED_WHERE = "NOT aggregated AND max_tokens IS NOT NULL AND max_tokens > $ratio * output_tokens"
+
+_BLOATED_MAX_TOKENS = f"""
 SELECT
     request_id,
     model,
@@ -25,9 +28,7 @@ SELECT
     greatest(max_tokens - output_tokens, 0)                     AS unused_tokens,
     CASE WHEN output_tokens > 0 THEN max_tokens / output_tokens END AS ratio
 FROM usage
-WHERE NOT aggregated
-  AND max_tokens IS NOT NULL
-  AND max_tokens > $ratio * output_tokens
+WHERE {BLOATED_WHERE}
 ORDER BY unused_tokens DESC, idx
 """
 

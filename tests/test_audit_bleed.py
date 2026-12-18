@@ -473,3 +473,20 @@ def test_empty_window_gives_empty_result(m3_table):
     assert result.finding_count == 0 and result.top_actions == []
     assert result.spend_over_time == []
     assert result.excluded_untimed + result.excluded_outside == len(records)
+
+
+# ================================================================ flagged requests
+
+
+def test_flagged_requests_counts_each_request_once(m3_table):
+    """An uncached prompt is one finding covering many requests; a request that is also
+    oversized is still one flagged request. Clean requests aren't counted."""
+    uncached = repeats(3, max_tokens=50_000)  # 3 uncached repeats, every one also oversized
+    oversized_only = [rec(input_tokens=10, output_tokens=10, max_tokens=50_000)]
+    clean = [rec(input_tokens=10, output_tokens=10, max_tokens=20)]
+
+    result = run_audit(uncached + oversized_only + clean, m3_table)
+
+    assert len(result.uncached_repeats) == 1 and len(result.bloated_max_tokens) == 4
+    assert result.finding_count == 5  # findings, in mixed units
+    assert result.flagged_requests == 4  # requests, each once; the clean one isn't flagged

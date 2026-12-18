@@ -67,7 +67,7 @@ def test_audit_defaults_to_cwd(tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     assert (tmp_path / MD).is_file()
     assert (tmp_path / HTML).is_file()
-    assert "No bleed findings" in (tmp_path / MD).read_text(encoding="utf-8")
+    assert "Nothing flagged" in (tmp_path / MD).read_text(encoding="utf-8")
 
 
 def test_audit_console_export(tmp_path):
@@ -84,7 +84,7 @@ def test_audit_empty_file(tmp_path):
     assert result.exit_code == 0, result.output
     md = (tmp_path / MD).read_text(encoding="utf-8")
     assert "$0.00" in md
-    assert "No bleed findings" in md
+    assert "Nothing flagged" in md
     assert (tmp_path / HTML).is_file()
 
 
@@ -247,7 +247,7 @@ def test_audit_future_since_gives_empty_report(tmp_path):
     result = audit(bleed, "--output-dir", str(tmp_path), "--since", "2999-01-01")
     assert result.exit_code == 0, result.output
     md = (tmp_path / MD).read_text(encoding="utf-8")
-    assert "$0.00" in md and "No bleed findings" in md
+    assert "$0.00" in md and "Nothing flagged" in md
     assert load_audit(tmp_path).rows == 0
 
 

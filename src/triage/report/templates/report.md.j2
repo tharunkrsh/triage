@@ -17,7 +17,7 @@ _{{ r.excluded_untimed | tokens }} row{{ "s" if r.excluded_untimed != 1 }} witho
 | Switch to cheaper models | up to {{ r.total_switch_savings | usd }} |
 {% endif %}
 | Usage rows | {{ r.rows | tokens }} |
-| Bleed findings | {{ r.finding_count | tokens }} |
+| Flagged requests | {{ r.flagged_requests | tokens }} of {{ r.rows | tokens }} |
 
 ## Top actions
 
@@ -31,10 +31,10 @@ _{{ r.excluded_untimed | tokens }} row{{ "s" if r.excluded_untimed != 1 }} witho
 No fixes with estimated savings.
 {% endif %}
 
-## Bleed findings
+## Flagged requests
 
 {% if not r.finding_count %}
-No bleed findings.
+Nothing flagged.
 {% endif %}
 {% if r.uncached_repeats %}
 ### Uncached repeated prompts
