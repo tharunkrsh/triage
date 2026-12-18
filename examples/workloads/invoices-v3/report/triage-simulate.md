@@ -9,9 +9,9 @@ The cheaper model (**Haiku 5.5**) answered the same 300 real invoice-extraction 
 | | |
 |---|---:|
 | Passing switch | Keep the current model |
-| Biggest saving, but it failed | $9.39 per 1,000 requests: invoice-extraction: Sonnet 5.5 → Haiku 5.5 (142/300 passed) |
+| Biggest saving, but quality fell short | $9.39 per 1,000 requests: invoice-extraction: Sonnet 5.5 → Haiku 5.5 (142/300 passed) |
 | Features that can switch | 0 of 1 |
-| Typical saving if you switch anyway (failed the bar) | 92% |
+| Typical saving if you switch anyway | 92% cheaper, but quality fell short |
 | Requests tested | 300 |
 
 ## What to do next

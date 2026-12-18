@@ -573,11 +573,11 @@ def test_biggest_unproven_saving_gets_its_own_tile():
 
     html, markdown = _render_both(result, outcomes)
 
-    assert "Biggest saving, but it failed" in html
+    assert "Biggest saving, but quality fell short" in html
     assert "summarise · 30/60 passed" in html
     safe = "$6.00 per 1,000 requests: summarise: Opus 5.5 → Sonnet 5.5"
     assert f"| Biggest saving that passed | {safe} |" in markdown
-    assert "| Biggest saving, but it failed | $9.00 per 1,000 requests" in markdown
+    assert "| Biggest saving, but quality fell short | $9.00 per 1,000 requests" in markdown
 
 
 def test_no_unproven_tile_when_the_biggest_saving_is_safe():

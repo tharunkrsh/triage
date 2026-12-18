@@ -26,7 +26,7 @@ The cheaper model{{ "s" if tested_names | length != 1 }} (**{{ tested_names | jo
 | Passing switch | Keep the current model |
 {% endif %}
 {% if h.biggest_any %}
-| Biggest saving, but it failed | {% if h.raw %}{{ h.biggest_any.tested.traffic_saving | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.biggest_any.tested.traffic_saving * h.monthly_factor) | usd }} a month){% endif %}{% else %}{{ h.biggest_any.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_any) }} ({{ passed(h.biggest_any.tested.summary) }} passed) |
+| Biggest saving, but quality fell short | {% if h.raw %}{{ h.biggest_any.tested.traffic_saving | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.biggest_any.tested.traffic_saving * h.monthly_factor) | usd }} a month){% endif %}{% else %}{{ h.biggest_any.tested.saving | usd }} per 1,000 requests{% endif %}: {{ switch(h.biggest_any) }} ({{ passed(h.biggest_any.tested.summary) }} passed) |
 {% endif %}
 {% if h.raw %}
 | With every passing switch | {{ h.total_safe | usd }} saved over {{ h.period }}{% if h.monthly_factor %} (about {{ (h.total_safe * h.monthly_factor) | usd }} a month){% endif %} |
@@ -37,9 +37,9 @@ The cheaper model{{ "s" if tested_names | length != 1 }} (**{{ tested_names | jo
 | Prompt caching, quality unchanged | {{ cache.monthly | usd }} a month at {{ cache.volume_note | md }} |
 {% endif %}
 {% if h.typical_safe_share is not none %}
-| Typical saving, passed | {{ "%.0f%%" | format(h.typical_safe_share * 100) }} |
+| Typical saving, quality passed | {{ "%.0f%%" | format(h.typical_safe_share * 100) }} cheaper |
 {% elif h.typical_any_share is not none %}
-| Typical saving if you switch anyway (failed the bar) | {{ "%.0f%%" | format(h.typical_any_share * 100) }} |
+| Typical saving if you switch anyway | {{ "%.0f%%" | format(h.typical_any_share * 100) }} cheaper, but quality fell short |
 {% else %}
 | Typical saving | – |
 {% endif %}

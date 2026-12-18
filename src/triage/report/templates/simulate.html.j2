@@ -200,7 +200,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% if h.biggest_any %}
 {% set p = h.biggest_any %}
   <div class="tile risky double">
-    <div><div class="label">Biggest saving, but it failed</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (p.tested.traffic_saving * h.monthly_factor) | usd }} a month{% endif %}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
+    <div><div class="label">Biggest saving, but quality fell short</div><div class="value">{% if h.raw %}{{ p.tested.traffic_saving | usd }} <small class="period">saved over {{ h.period }}{% if h.monthly_factor %} · about {{ (p.tested.traffic_saving * h.monthly_factor) | usd }} a month{% endif %}</small>{% else %}{{ p.tested.saving | usd }} <small>per 1,000 requests</small>{% endif %}</div></div>
     <div><div class="label">{{ p.feature.feature }} · {{ passed(p.tested.summary) }} passed</div><div class="value name">{{ switch(p.feature, p.tested) }}</div></div>
   </div>
 {% endif %}
@@ -215,9 +215,9 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% endif %}
   <div class="tile savings"><div class="label">Features that can switch</div><div class="value">{{ h.safe_features }} <small>of {{ h.features }}</small></div></div>
 {% if h.typical_safe_share is not none %}
-  <div class="tile savings"><div class="label">Typical saving, passed</div><div class="value">{{ "%.0f%%" | format(h.typical_safe_share * 100) }}</div></div>
+  <div class="tile savings"><div class="label">Typical saving, quality passed</div><div class="value">{{ "%.0f%%" | format(h.typical_safe_share * 100) }} <small>cheaper</small></div></div>
 {% elif h.typical_any_share is not none %}
-  <div class="tile risky"><div class="label">Typical saving if you switch anyway</div><div class="value">{{ "%.0f%%" | format(h.typical_any_share * 100) }} <small>failed the bar</small></div></div>
+  <div class="tile risky"><div class="label">Typical saving if you switch anyway</div><div class="value">{{ "%.0f%%" | format(h.typical_any_share * 100) }} <small>cheaper, but quality fell short</small></div></div>
 {% else %}
   <div class="tile"><div class="label">Typical saving</div><div class="value muted">–</div></div>
 {% endif %}

@@ -9,9 +9,9 @@ The cheaper models (**Sonnet 5.5 and Haiku 5.5**) answered the same 50 real cont
 | | |
 |---|---:|
 | Passing switch | Keep the current model |
-| Biggest saving, but it failed | $97.53 per 1,000 requests: contract-review: Opus 5.5 → Haiku 5.5 (8/50 passed) |
+| Biggest saving, but quality fell short | $97.53 per 1,000 requests: contract-review: Opus 5.5 → Haiku 5.5 (8/50 passed) |
 | Features that can switch | 0 of 1 |
-| Typical saving if you switch anyway (failed the bar) | 97% |
+| Typical saving if you switch anyway | 97% cheaper, but quality fell short |
 | Requests tested | 50 |
 
 ## What to do next

@@ -9,10 +9,10 @@ The cheaper models (**Haiku 5.5 and Sonnet 5.5**) answered the same 300 real tic
 | | |
 |---|---:|
 | Passing switch | Keep the current model |
-| Biggest saving, but it failed | $15.88 per 1,000 requests: ticket-routing: Opus 5.5 → Haiku 5.5 (182/300 passed) |
+| Biggest saving, but quality fell short | $15.88 per 1,000 requests: ticket-routing: Opus 5.5 → Haiku 5.5 (182/300 passed) |
 | Features that can switch | 0 of 1 |
 | Prompt caching, quality unchanged | $239.25 a month at 40,000 requests a month |
-| Typical saving if you switch anyway (failed the bar) | 97% |
+| Typical saving if you switch anyway | 97% cheaper, but quality fell short |
 | Requests tested | 300 |
 
 ## What to do next

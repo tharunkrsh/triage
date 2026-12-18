@@ -10,7 +10,7 @@ The cheaper model (**Haiku 5.5**) answered the same 300 real invoice-extraction 
 |---|---:|
 | Biggest saving that passed | $9.24 per 1,000 requests: invoice-extraction: Sonnet 5.5 → Haiku 5.5 |
 | Features that can switch | 1 of 1 |
-| Typical saving, passed | 92% |
+| Typical saving, quality passed | 92% cheaper |
 | Requests tested | 300 |
 
 ## What to do next
