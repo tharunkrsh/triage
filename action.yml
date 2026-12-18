@@ -1,0 +1,136 @@
+name: triage simulate gate
+description: >-
+  Replay logged Claude API requests against cheaper models with triage, grade the answers,
+  and fail the job when a model's pass rate (95% lower bound) drops below your bar.
+  Each run spends Anthropic API money.
+author: tharunkrsh
+branding:
+  icon: check-circle
+  color: orange
+
+inputs:
+  replay:
+    description: Replay JSONL with your logged requests and original answers (a file, folder or glob).
+    required: true
+  targets:
+    description: Candidate models to test, separated by spaces or newlines (for example "claude-haiku-5-5").
+    required: true
+  min-pass-rate:
+    description: Fail when any target's 95% lower bound is below this proportion (0 to 1).
+    required: false
+    default: "0.9"
+  judge-model:
+    description: Grading model (default "claude-sonnet-5-5", or "claude-opus-5-5" when Sonnet 5.5 is tested).
+    required: false
+    default: ""
+  no-judge:
+    description: Format checks only (JSON, schema, tool calls), no grading model. Cheaper, but no quality verdict.
+    required: false
+    default: "false"
+  realtime:
+    description: Use the Messages API (minutes, standard price, about 2x the Batch API) instead of the Batch API (half price, can take hours).
+    required: false
+    default: "false"
+  sample:
+    description: Replay a random subset of N requests (seed 0, so the same subset every run).
+    required: false
+    default: ""
+  volume:
+    description: Monthly requests per feature, one FEATURE=N per line, for the report's monthly savings.
+    required: false
+    default: ""
+  output-dir:
+    description: Folder for the reports, the per-request results and the run log.
+    required: false
+    default: triage-reports
+  artifact-name:
+    description: Name of the uploaded artifact; make it unique per job when the action runs more than once.
+    required: false
+    default: triage-reports
+  anthropic-api-key:
+    description: Anthropic API key. Pass a secret, for example secrets.ANTHROPIC_API_KEY; never a literal.
+    required: true
+  python-version:
+    description: Python used to run triage (3.12 or newer).
+    required: false
+    default: "3.12"
+  triage-version:
+    description: >-
+      Git tag, branch or commit of triage to install. Empty (the default) installs the
+      action's own checked-out source with its locked dependencies, so the action and the
+      CLI always match.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v6
+      with:
+        enable-cache: false
+
+    - name: Install triage
+      id: install
+      shell: bash
+      env:
+        TRIAGE_ACTION_VERSION: ${{ inputs.triage-version }}
+        TRIAGE_ACTION_PYTHON: ${{ inputs.python-version }}
+      run: |
+        set -euo pipefail
+        venv="$RUNNER_TEMP/triage-venv"
+        if [ -z "$TRIAGE_ACTION_VERSION" ]; then
+          # The action's own commit, with the dependency versions pinned in its uv.lock.
+          UV_PROJECT_ENVIRONMENT="$venv" uv sync --project "$GITHUB_ACTION_PATH" \
+            --frozen --no-dev --no-editable --python "$TRIAGE_ACTION_PYTHON"
+        else
+          uv venv --python "$TRIAGE_ACTION_PYTHON" "$venv"
+          VIRTUAL_ENV="$venv" uv pip install \
+            "triage @ git+https://github.com/tharunkrsh/triage.git@$TRIAGE_ACTION_VERSION"
+        fi
+        if [ -d "$venv/Scripts" ]; then bin="$venv/Scripts"; else bin="$venv/bin"; fi
+        echo "bin=$bin" >> "$GITHUB_OUTPUT"
+        "$bin/triage" --version
+
+    - name: Run triage simulate
+      id: simulate
+      shell: bash
+      env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        TRIAGE_ACTION_BIN: ${{ steps.install.outputs.bin }}
+        TRIAGE_ACTION_REPLAY: ${{ inputs.replay }}
+        TRIAGE_ACTION_TARGETS: ${{ inputs.targets }}
+        TRIAGE_ACTION_MIN_PASS_RATE: ${{ inputs.min-pass-rate }}
+        TRIAGE_ACTION_JUDGE_MODEL: ${{ inputs.judge-model }}
+        TRIAGE_ACTION_NO_JUDGE: ${{ inputs.no-judge }}
+        TRIAGE_ACTION_REALTIME: ${{ inputs.realtime }}
+        TRIAGE_ACTION_SAMPLE: ${{ inputs.sample }}
+        TRIAGE_ACTION_VOLUME: ${{ inputs.volume }}
+        TRIAGE_ACTION_OUTPUT_DIR: ${{ inputs.output-dir }}
+      # args.py builds `triage simulate <replay> --target ... --yes --min-pass-rate <bar> ...`
+      # from the variables above and exits with triage's code: 1 when the gate fails.
+      run: |
+        "$TRIAGE_ACTION_BIN/python" -I "$GITHUB_ACTION_PATH/src/triage/ci/args.py"
+
+    - name: Write job summary
+      if: always()
+      shell: bash
+      env:
+        TRIAGE_ACTION_OUTCOME: ${{ steps.simulate.outcome }}
+        TRIAGE_ACTION_MIN_PASS_RATE: ${{ inputs.min-pass-rate }}
+        TRIAGE_ACTION_OUTPUT_DIR: ${{ inputs.output-dir }}
+        TRIAGE_ACTION_ARTIFACT: ${{ inputs.artifact-name }}
+      run: python -I "$GITHUB_ACTION_PATH/src/triage/ci/summary.py"
+
+    - name: Upload reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.output-dir }}
+        if-no-files-found: warn

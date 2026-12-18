@@ -15,6 +15,7 @@
 triage/
 ├── pyproject.toml
 ├── pricing.yaml                 # Single source of truth for Anthropic pricing
+├── action.yml                   # GitHub Action: composite `triage simulate` CI gate
 ├── SPEC.md
 ├── ARCHITECTURE.md
 ├── CLAUDE.md
@@ -58,6 +59,9 @@ triage/
 │       │   ├── summarize.py     # DuckDB aggregates per feature, prompt version and model
 │       │   ├── run.py           # plan() offline, execute() with the client passed in
 │       │   └── models.py        # Replay task and outcome schemas
+│       ├── ci/                  # Run by path from action.yml; never imports triage
+│       │   ├── args.py          # Action inputs (env) → `triage simulate` argv, runs it, tees triage-ci.log
+│       │   └── summary.py       # Job summary: gate verdict, next steps, summary table (stdlib only)
 │       └── report/
 │           ├── audit.py         # Audit report: render Markdown/HTML, write_audit_reports
 │           ├── simulate.py      # Simulation report: render Markdown/HTML, write_simulation_reports
@@ -72,6 +76,8 @@ triage/
 │               ├── report.md.j2
 │               ├── simulate.html.j2
 │               └── simulate.md.j2
+├── examples/
+│   └── github-workflow.yml      # Example workflow for the action (PR check + scheduled full run)
 └── tests/
     ├── fixtures/                # Sample JSONL + Console CSV files
     └── ...

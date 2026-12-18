@@ -1,0 +1,63 @@
+# Copy to .github/workflows/triage.yml in your repository, then adjust the paths and models.
+#
+# Every run spends Anthropic API money (the estimate is printed in the job log before anything
+# is sent). Try `triage simulate ... --dry-run` locally first: it is free and shows the price.
+#
+# - Pull requests that touch your prompts: a fast, cheap check (--realtime --no-judge, a
+#   50-request sample). It catches broken formats (invalid JSON, schema, tool calls) in minutes.
+# - Every Monday, or by hand before a release: the full judged run on the Batch API (half price,
+#   can take a few hours), which is the real quality verdict.
+#
+# The gate replays the requests stored in the replay file. If your prompts live in their own
+# files, regenerate the replay file in the same pull request so it carries the new prompt.
+
+name: triage model gate
+
+on:
+  pull_request:
+    paths:
+      - "prompts/**"
+      - "replay/**"
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pr-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Pin a release tag (or a full commit SHA) so the gate cannot change under you.
+      - uses: tharunkrsh/triage@v1.3
+        with:
+          replay: replay/support-tickets.jsonl
+          targets: claude-haiku-5-5
+          min-pass-rate: "0.9"
+          realtime: true
+          no-judge: true
+          sample: 50
+          artifact-name: triage-pr-check
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+
+  full-run:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360 # Batch API jobs usually finish within 2 hours; allow for slow ones
+    steps:
+      - uses: actions/checkout@v4
+      - uses: tharunkrsh/triage@v1.3
+        with:
+          replay: replay/support-tickets.jsonl
+          targets: |
+            claude-haiku-5-5
+            claude-sonnet-5-5
+          min-pass-rate: "0.9"
+          volume: |
+            ticket-routing=40000
+          artifact-name: triage-full-run
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
