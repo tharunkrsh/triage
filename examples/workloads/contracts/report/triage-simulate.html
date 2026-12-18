@@ -8,7 +8,7 @@
 :root {
   --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d1d9e0;
   --panel: #f6f8fa; --accent: #0969da; --good: #1a7f37; --warn: #9a6700;
-  --series-0: #8c8c8c; --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --series-0: #8c8c8c; --series-1: #2f7fd8; --series-2: #e0854a; --series-3: #00b894;
   --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
   --series-8: #ec4647;
 }
@@ -16,7 +16,7 @@
   :root {
     --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
     --panel: #151b23; --accent: #4493f8; --good: #3fb950; --warn: #d29922;
-    --series-0: #6e6e6e; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --series-0: #6e6e6e; --series-1: #3a87e0; --series-2: #d9864f; --series-3: #00a888;
     --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
     --series-8: #eb6263;
   }
@@ -75,15 +75,23 @@ tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover td { background: var(--panel); }
 td.save { color: var(--good); font-weight: 600; }
 td.save.maybe { color: var(--accent); }
+td.key { color: var(--good); font-weight: 600; }
+/* Figures in a top action take its badge's colour. */
+td.act .fig { font-weight: 650; }
+td.d-uncached_repeat .fig { color: var(--good); }
+td.d-haiku_cliff .fig { color: var(--warn); }
+td.d-model_switch .fig, td.d-unrated .fig { color: var(--accent); }
+td.d-holds .fig { color: var(--good); }
+td.d-below .fig { color: var(--warn); }
 .badge {
   vertical-align: middle;
   display: inline-block; margin-top: 3px; padding: 0 8px; border-radius: 999px;
   font-size: 0.75rem; font-weight: 500; border: 1px solid currentColor;
 }
-.b-uncached_repeat { color: var(--accent); }
+.b-uncached_repeat { color: var(--good); }  /* like the 'Waste you can cut now' tile */
 .b-haiku_cliff { color: var(--warn); }
 .b-bloated_max_tokens { color: var(--muted); }
-.b-model_switch { color: var(--series-7); }
+.b-model_switch { color: var(--accent); }  /* like the 'Switch to cheaper models' tile */
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.model { white-space: nowrap; }
 td.when { min-width: 150px; }
@@ -91,30 +99,46 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 details { margin: 0 0 16px; }
 summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
-.charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 16px 24px; align-items: start; }
+.charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 16px 24px; align-items: start; }
 @media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
 .card h3 { margin: 0 0 8px; font-size: 0.95rem; }
 svg { display: block; width: 100%; height: auto; }
-svg.pie { max-width: 220px; margin: 0 auto 8px; }
+svg.pie { max-width: 520px; margin: 4px auto 8px; }
+svg text.pie-total { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+svg text.pie-sub, svg text.callout-sub { fill: var(--muted); font-size: 14px; }
+svg text.callout { font-size: 17px; font-weight: 600; }
+svg text.callout .pct { fill: var(--muted); font-weight: 500; }
+svg .leader { fill: none; stroke: var(--muted); stroke-opacity: 0.7; stroke-width: 1; }
+svg text.bar-total { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 svg text { fill: var(--fg); font-size: 12px; }
 svg text.tick { fill: var(--muted); font-size: 11px; }
 svg text.slice-label { font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
-svg .grid { stroke: var(--border); stroke-opacity: 0.7; }
+svg .grid { stroke: var(--border); stroke-opacity: 0.55; stroke-dasharray: 2 4; }
 svg .axis { stroke: var(--muted); stroke-opacity: 0.6; }
 svg .hit { fill: transparent; }
 svg .hit:hover { fill: var(--border); fill-opacity: 0.35; }
 svg .mark:hover { opacity: 0.8; }
-.slice { stroke: var(--panel); stroke-width: 2; }
+.slice { stroke: var(--panel); stroke-width: 2; stroke-linejoin: round; }
+.ring { fill: none; }
 .s0 { fill: var(--series-0); background: var(--series-0); }
+.r0 { stroke: var(--series-0); }
 .s1 { fill: var(--series-1); background: var(--series-1); }
+.r1 { stroke: var(--series-1); }
 .s2 { fill: var(--series-2); background: var(--series-2); }
+.r2 { stroke: var(--series-2); }
 .s3 { fill: var(--series-3); background: var(--series-3); }
+.r3 { stroke: var(--series-3); }
 .s4 { fill: var(--series-4); background: var(--series-4); }
+.r4 { stroke: var(--series-4); }
 .s5 { fill: var(--series-5); background: var(--series-5); }
+.r5 { stroke: var(--series-5); }
 .s6 { fill: var(--series-6); background: var(--series-6); }
+.r6 { stroke: var(--series-6); }
 .s7 { fill: var(--series-7); background: var(--series-7); }
+.r7 { stroke: var(--series-7); }
 .s8 { fill: var(--series-8); background: var(--series-8); }
+.r8 { stroke: var(--series-8); }
 .legend { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; }
 .legend li { display: flex; align-items: center; gap: 6px; }
 .legend .chip { width: 10px; height: 10px; border-radius: 2px; flex: none; }
@@ -305,7 +329,7 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </div>
 <div class="help">
 <h3>Reading the steps</h3>
-<p>One card per action, biggest first. <strong>Green</strong>: switch, the cheaper model passed. <strong>Grey</strong>: keep your current model. <strong>Blue</strong>: savings that don't change the model. Monthly figures use the request count you gave with <code>--volume</code>, or assume 1,000 a month.</p>
+<p>One card per action, biggest first. <strong>Green</strong>: switch, the cheaper model passed. <strong>Red</strong>: keep your current model. <strong>Blue</strong>: savings that don't change the model. <strong>Grey</strong>: how to make the switch. Monthly figures use the request count you gave with <code>--volume</code>, or assume 1,000 a month.</p>
 </div>
 </details>
 
