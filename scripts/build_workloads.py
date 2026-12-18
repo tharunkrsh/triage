@@ -262,6 +262,21 @@ Rules:
 - currency is the ISO code for the symbol in the totals ($ is USD).
 - Keep line items in the order printed. Do not invent items or totals; if a value is missing, use an empty string or 0."""
 
+# v3: one revision made after `triage simulate` on v2 (Haiku 5.5 borderline, 274/300). It only
+# addresses the causes the report's failure list showed; see examples/workloads/invoices-v3/DATA.md.
+INVOICE_SYSTEM_V3 = """You extract structured data from supplier invoices for an accounts-payable team. The text comes from a PDF text layer, so columns may be run together and numbers use a comma as the decimal separator (7,50 means 7.50).
+
+Rules:
+- Copy names, addresses, tax IDs and the IBAN exactly as printed, without the field labels. Do not add commas or any other punctuation to addresses.
+- The text layer can split a word across a line break or put a stray space inside a word (for example "Socce r Cleats", or a description that continues on the next line). In descriptions, rejoin these pieces into the words that were printed; never add, drop or change words.
+- The item columns are, in order: No., Description, Qty, UM, Net price (per unit), Net worth, VAT [%], Gross worth. Read each number into its own column.
+- Convert every amount to a plain number with a dot as the decimal separator. Quantities too.
+- If an amount or quantity is blank on the invoice, use 0. Never calculate a missing value from the other numbers, even when you could.
+- issue_date must be ISO 8601 (YYYY-MM-DD). Dates on these invoices are written MM/DD/YYYY.
+- vat_rate_percent is a number: 10% becomes 10.
+- currency is the ISO code for the symbol in the totals ($ is USD).
+- Keep line items in the order printed. Do not invent items or totals; if a text value is missing, use an empty string."""
+
 CONTRACT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -494,6 +509,30 @@ WORKLOADS = {
         "max_tokens": 4096,
         "user": lambda r: r["text"],
     },
+    # Same 300 invoices, revised prompt (see INVOICE_SYSTEM_V3).
+    "invoices-v3": {
+        "feature": "invoice-extraction",
+        "prompt_version": "v3",
+        "model": SONNET,
+        "system": INVOICE_SYSTEM_V3,
+        "schema": INVOICE_SCHEMA,
+        "max_tokens": 4096,
+        "user": lambda r: r["text"],
+        "inputs": "invoices",
+    },
+    # Same 300 tickets and prompt, with the instructions marked for prompt caching: the fix
+    # `triage audit` recommends for support-tickets.
+    "support-tickets-cached": {
+        "feature": "ticket-routing",
+        "prompt_version": "v3",
+        "model": OPUS,
+        "system": TICKET_SYSTEM,
+        "schema": TICKET_SCHEMA,
+        "max_tokens": 1024,
+        "user": lambda r: f"Subject: {r['subject']}\n\n{r['body']}",
+        "inputs": "support-tickets",
+        "cache": True,
+    },
     "contracts": {
         "feature": "contract-review",
         "prompt_version": "v1",
@@ -510,10 +549,14 @@ def _log_row(name: str, spec: dict[str, Any], row: dict[str, Any], client: Any) 
     messages = [{"role": "user", "content": spec["user"](row)}]
     output_config = {"format": {"type": "json_schema", "schema": spec["schema"]}}
     started = datetime.now(UTC)
+    # Without cache_control unless the workload opts in: the tickets' mistake, on purpose.
+    system: Any = spec["system"]
+    if spec.get("cache"):
+        system = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
     message = client.messages.create(
         model=spec["model"],
         max_tokens=spec["max_tokens"],
-        system=spec["system"],  # sent without cache_control: the tickets' mistake on purpose
+        system=system,
         messages=messages,
         output_config=output_config,
     )
@@ -524,7 +567,7 @@ def _log_row(name: str, spec: dict[str, Any], row: dict[str, Any], client: Any) 
         "feature": spec["feature"],
         "prompt_version": spec["prompt_version"],
         "baseline_model": spec["model"],
-        "system": spec["system"],
+        "system": system,
         "messages": messages,
         "output_config": output_config,
         "expected_schema": spec["schema"],
@@ -537,7 +580,7 @@ def _log_row(name: str, spec: dict[str, Any], row: dict[str, Any], client: Any) 
 def run_baseline(names: list[str], client: Any) -> None:
     for name in names:
         spec = WORKLOADS[name]
-        inputs = _read_jsonl(OUT / name / "inputs.jsonl")
+        inputs = _read_jsonl(OUT / spec.get("inputs", name) / "inputs.jsonl")
         print(f"{name}: {len(inputs)} requests on {spec['model']}...", flush=True)
 
         def one(row: dict[str, Any], spec: dict[str, Any] = spec, name: str = name):
@@ -562,7 +605,7 @@ def run_baseline(names: list[str], client: Any) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("step", choices=["inputs", "tickets", "baseline"])
-    parser.add_argument("--only", nargs="*", default=list(WORKLOADS))
+    parser.add_argument("--only", nargs="*", default=["support-tickets", "invoices", "contracts"])
     parser.add_argument("--env-file")
     args = parser.parse_args()
     if args.step == "inputs":
