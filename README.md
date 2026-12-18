@@ -446,6 +446,114 @@ clearing 0.95 takes at least 73. Reports are written before the command exits no
 run never applies the gate. Errored requests are counted separately and excluded from the pass
 rate, so check that column too.
 
+### Gate pull requests in CI (GitHub Action)
+
+The repository is also a GitHub Action. It installs triage, runs `triage simulate` with
+`--yes` and `--min-pass-rate`, fails the job when any target falls below the bar, and uploads
+the reports either way. It ships from `v1.3`; pin a release tag or a full commit SHA, never a
+branch, so the gate can't change under you.
+
+**Every run spends Anthropic API money**, on every pull request that triggers it. The job log
+prints the estimate first, but nothing stops the run there: check the price locally with
+`triage simulate ... --dry-run` (free) before you add the workflow, and keep the per-PR check
+small.
+
+**The gate tests the requests stored in the replay file, not your prompt files.** It replays
+the logged requests exactly as they were recorded, so a pull request that edits only `prompts/`
+re-runs the old prompts, spends money, and returns a verdict that says nothing about the
+change. Either regenerate the replay file in the same pull request, so it carries the new
+prompt, or trigger the workflow only on the replay file's path.
+
+Add an `ANTHROPIC_API_KEY` repository secret, then a workflow such as:
+
+```yaml
+# .github/workflows/triage.yml
+name: triage model gate
+
+on:
+  pull_request:
+    paths:
+      - "prompts/**"
+      - "replay/**"
+
+permissions:
+  contents: read
+
+jobs:
+  pr-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: tharunkrsh/triage@v1.3 # a release tag or a full commit SHA
+        with:
+          replay: replay/support-tickets.jsonl
+          targets: claude-haiku-5-5
+          min-pass-rate: "0.9"
+          realtime: true   # minutes instead of hours, at standard price
+          no-judge: true   # format checks only: cheap and fast, no quality verdict
+          sample: 50
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+[`examples/github-workflow.yml`](examples/github-workflow.yml) adds a second job for the full
+judged run on the Batch API every Monday and on manual dispatch.
+
+**Costs.** A sensible split:
+
+- **Every pull request:** `realtime: true` and `no-judge: true` on a `sample`. It catches a
+  broken format (invalid JSON, schema, tool calls) in a minute or two, for about twice the
+  Batch API price per request but no judge. It is not a quality verdict, and a feature with no
+  format checks has nothing graded, so its lower bound is 0 and the gate fails: run the judge
+  for those.
+- **On a schedule or before a release:** the full judged run on the Batch API (the default:
+  half price). It usually finishes in under 2 hours, but it sends two batches one after the
+  other (the answers, then the judge) and each can take up to 24 h.
+
+**Timeouts.** GitHub-hosted runners stop every job at 360 minutes, and the example's full run
+already uses `timeout-minutes: 360`, so it can't go higher there. A run still waiting at the
+timeout (or cancelled by hand) is billed but writes no reports: triage does not cancel its
+batches, so the batch keeps running on Anthropic's side. The job log prints each batch ID as
+it is submitted (`Submitted replay batch msgbatch_...`); cancel it in the Anthropic Console to
+stop the rest of the spend (requests already processed are still billed). For runs that need
+longer, use a self-hosted runner (jobs can run for up to 5 days) with a higher
+`timeout-minutes`, or `realtime: true` with a `sample`, which finishes in minutes at standard
+price.
+
+The bar needs enough requests: with every answer passing, 0.9 takes at least 35 graded
+requests (0.8 takes 16, 0.95 takes 73), so a smaller `sample` fails however good the model is.
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `replay` | required | Replay JSONL: a file, folder or glob |
+| `targets` | required | Models to test, separated by spaces or newlines |
+| `anthropic-api-key` | required | Pass `${{ secrets.ANTHROPIC_API_KEY }}`, never a literal key |
+| `min-pass-rate` | `0.9` | Fail when a target's 95% lower bound is below this |
+| `judge-model` | triage's default | Grading model |
+| `no-judge` | `false` | Format checks only |
+| `realtime` | `false` | Messages API (minutes, standard price) instead of the Batch API |
+| `sample` | all requests | Replay a random subset of N (seed 0: the same subset every run) |
+| `volume` | 1,000 a month | Monthly requests per feature, one `FEATURE=N` per line |
+| `output-dir` | `triage-reports` | Where the reports go |
+| `artifact-name` | `triage-reports` | Artifact name; make it unique per job |
+| `python-version` | `3.12` | Python for triage |
+| `triage-version` | the action's own source | A triage git tag, branch or SHA to install instead |
+
+By default the action installs triage from its own checked-out source with the dependency
+versions in its `uv.lock`, so the action and the CLI are always the same version.
+
+**Exit behaviour.** The step exits 1 when any target's lower bound is under `min-pass-rate`
+(after the reports are written), 1 when the run itself fails (for example a bad API key), and 2
+for an invalid input. An empty key fails at once with a note that pull requests from forks get
+no secrets. The key reaches triage only as an environment variable and is never printed.
+
+**Artifact and summary.** The output folder is uploaded even when the gate fails: the Markdown,
+HTML and JSON reports, `triage-simulate-outcomes.jsonl` and `triage-ci.log` (the run's
+terminal output). The job summary shows the verdict, the models below the bar, the report's
+"What to do next" steps and its summary table. The outcomes file holds the models' answers to
+your logged requests, and anyone who can read the repository can download its artifacts (in a
+public repository, anyone signed in to GitHub), so only replay requests you could publish there.
+
 ### JSON output
 
 Alongside the Markdown and HTML reports, `triage audit` writes `triage-audit.json` and a paid
@@ -632,6 +740,7 @@ from the pass rate. Reports also show how often the deterministic checks and the
 | `simulate/` | Cost estimate, batch submission, graders, statistics, summaries |
 | `route/` | The learned router: labels, cross-validation (scikit-learn, optional) and a pure-Python runtime |
 | `report/` | Report rendering and templates |
+| `ci/` | The GitHub Action's command builder and job summary (`action.yml` runs them by path) |
 
 Design choices:
 

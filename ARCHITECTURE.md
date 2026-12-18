@@ -17,6 +17,7 @@
 triage/
 ├── pyproject.toml
 ├── pricing.yaml                 # Single source of truth for Anthropic pricing
+├── action.yml                   # GitHub Action: composite `triage simulate` CI gate
 ├── SPEC.md
 ├── ARCHITECTURE.md
 ├── CLAUDE.md
@@ -70,6 +71,9 @@ triage/
 │       │   ├── models.py        # Metrics schemas and the versioned route.json envelope
 │       │   ├── fit.py           # TF-IDF + numeric features + logistic regression (scikit-learn extra)
 │       │   └── evaluate.py      # Stratified K-fold; thresholds chosen on training folds only
+│       ├── ci/                  # Run by path from action.yml; never imports triage
+│       │   ├── args.py          # Action inputs (env) → `triage simulate` argv, runs it, tees triage-ci.log
+│       │   └── summary.py       # Job summary: gate verdict, next steps, summary table (stdlib only)
 │       └── report/
 │           ├── audit.py         # Audit report: render Markdown/HTML, write_audit_reports
 │           ├── simulate.py      # Simulation report: render Markdown/HTML, write_simulation_reports
@@ -88,6 +92,8 @@ triage/
 │               ├── simulate.md.j2
 │               ├── route.html.j2
 │               └── route.md.j2
+├── examples/
+│   └── github-workflow.yml      # Example workflow for the action (PR check + scheduled full run)
 └── tests/
     ├── fixtures/                # Sample JSONL + Console CSV files
     └── ...
