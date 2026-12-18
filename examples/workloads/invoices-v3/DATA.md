@@ -20,3 +20,14 @@ whatever comes out is published here, and the prompt is not revised again.
 answers; `report/` the `triage simulate` run on them. The inputs are the same as
 [`invoices/inputs.jsonl`](../invoices/inputs.jsonl) (same sources and licence, see
 [`DATA_LICENSES.md`](../DATA_LICENSES.md)).
+
+## Result (18 Dec 2026): worse, not better
+
+Haiku 5.5 passed **142 of 300 (47%)**, down from 274 of 300 on v2. Sonnet 5.5 agreed with
+itself 94% of the time (99% on v2). The numbers improved (totals now match 100%, every
+line-item number 99%), but **one new rule backfired**: "Do not add commas or any other
+punctuation to addresses". These invoices print commas ("New James, MA 46228"); Sonnet kept
+them, Haiku took the rule as "remove commas", and 152 of its failures are about addresses
+(addresses match only 47%). The prompt change looked like an improvement and quietly broke the
+cheaper model on one field; re-testing caught it before it shipped, which is what `triage
+simulate` is for. As decided before the run, this is published as is.
