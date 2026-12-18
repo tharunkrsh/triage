@@ -150,7 +150,8 @@ def build_pie(shares: Sequence[SpendShare], size: int = 240) -> Pie | None:
     legend = [
         LegendItem(sl.name, sl.slot, sl.spend, sl.share) for sl in slices if not sl.show_label
     ]
-    return Pie(size, int(r), slices, legend, width, cx, cy, ri, sum((s.spend for s in parts), Decimal(0)))
+    spent = sum((s.spend for s in parts), Decimal(0))
+    return Pie(size, int(r), slices, legend, width, cx, cy, ri, spent)
 
 
 # --------------------------------------------------------------------------- spend over time
