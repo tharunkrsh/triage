@@ -369,7 +369,7 @@ def test_top_actions_sorted_by_savings(m3_table):
     records = load(AUDIT_FIXTURES / "bleed.jsonl").records
     actions = run_audit(records, m3_table).top_actions
     assert [(a.detector, a.subject) for a in actions[:2]] == [
-        ("uncached_repeat", "sha256:repeat-a"),
+        ("uncached_repeat", "summarise instructions"),
         ("haiku_cliff", "classify"),  # cliff actions name the feature, not a request id
     ]
     assert "summarise" in actions[0].detail
@@ -382,7 +382,7 @@ def test_top_n_read_from_pricing(tmp_path):
     t = table_with(tmp_path, "top_n: 5", "top_n: 1")
     records = load(AUDIT_FIXTURES / "bleed.jsonl").records
     actions = run_audit(records, t).top_actions
-    assert [a.subject for a in actions] == ["sha256:repeat-a"]
+    assert [a.subject for a in actions] == ["summarise instructions"]
 
 
 # ================================================================ empty / clean
@@ -490,3 +490,11 @@ def test_flagged_requests_counts_each_request_once(m3_table):
     assert len(result.uncached_repeats) == 1 and len(result.bloated_max_tokens) == 4
     assert result.finding_count == 5  # findings, in mixed units
     assert result.flagged_requests == 4  # requests, each once; the clean one isn't flagged
+
+
+def test_an_unaliased_prompt_is_named_after_the_features_that_send_it(m3_table):
+    result = run_audit(repeats(3, feature="summarise"), m3_table)
+    (found,) = result.uncached_repeats
+    assert found.label == "summarise instructions" and found.system_prompt_hash == "sha256:p"
+    named = run_audit(repeats(3, feature="summarise"), m3_table, {"sha256:p": "Router prompt"})
+    assert named.uncached_repeats[0].label == "Router prompt"  # an alias still wins

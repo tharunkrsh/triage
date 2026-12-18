@@ -8,6 +8,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from triage.aliases import short_id
 from triage.audit.models import Seen, SwitchEvidence
+from triage.db import UNKNOWN_KEY
 from triage.simulate.models import MIXED_MODELS, WilsonInterval
 from triage.timefilter import TimeWindow
 
@@ -45,7 +46,8 @@ def span(seen: Seen) -> str:
 
 
 def short_list(values: Sequence[str]) -> str:
-    return ", ".join(short_id(v) for v in values)
+    """IDs as short labels; unknown ones are left out rather than shown as "(unknown)"."""
+    return ", ".join(short_id(v) for v in values if v != UNKNOWN_KEY)
 
 
 def usd(value: Decimal | float | int) -> str:

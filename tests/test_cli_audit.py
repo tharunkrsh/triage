@@ -309,7 +309,7 @@ def test_gate_breach_exits_1_after_writing_reports(tmp_path):
     for name in (MD, HTML, JSON):
         assert (tmp_path / name).is_file()
     assert "--max-savings" in result.output
-    assert "sha256:repeat-a" in result.output
+    assert "summarise instructions" in result.output
 
 
 def test_gate_just_over_exact_savings_is_a_breach(tmp_path):

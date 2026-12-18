@@ -49,7 +49,7 @@
 <thead><tr><th class="num">#</th><th>What to do</th><th>Model</th><th class="num">Requests</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for a in r.top_actions %}
-<tr><td class="num">{{ loop.index }}</td><td><strong>{{ a.subject | short }}</strong>: {{ a.detail }}<br>{% if a.evidence %}<span class="badge b-{{ a.evidence.verdict }}">Cheaper model · {{ verdict_label(a.evidence.verdict) }}</span><span class="sub">Simulated pass rate {{ a.evidence | quality }}</span>{% else %}<span class="badge b-{{ a.detector }}">{{ detector_label(a.detector) }}</span>{% endif %}</td><td class="model">{{ a.model }}</td><td class="num">{{ a.requests | tokens }}</td><td class="num save{% if a.untested %} maybe{% endif %}">{% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }}</td></tr>
+<tr><td class="num">{{ loop.index }}</td><td><strong>{{ a.subject | short }}</strong>: {{ a.detail }}<br>{% if a.evidence %}<span class="badge b-{{ a.evidence.verdict }}">Cheaper model · {{ verdict_label(a.evidence.verdict) }}</span><span class="sub">Simulated pass rate {{ a.evidence | quality }}</span>{% else %}<span class="badge b-{{ a.detector }}">{{ detector_label(a.detector) }}</span>{% endif %}</td><td class="model">{{ a.model | model_name }}</td><td class="num">{{ a.requests | tokens }}</td><td class="num save{% if a.untested %} maybe{% endif %}">{% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -70,7 +70,7 @@
 <thead><tr><th>System prompt</th><th>Used by</th><th>Model</th><th class="num">Requests</th><th>When</th><th class="num">Current</th><th class="num">With caching</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for f in r.uncached_repeats %}
-<tr><td>{{ f.label | short }}</td><td>{{ f.features | join(", ") }}<span class="sub">{{ f.api_keys | short_list }}</span></td><td class="model">{{ f.model }}</td><td class="num">{{ f.requests | tokens }}</td><td class="when">{{ f.seen | span }}</td><td class="num">{{ f.current_cost | usd }}</td><td class="num">{{ f.cached_cost | usd }}</td><td class="num save">{{ f.estimated_savings | usd }}</td></tr>
+<tr><td>{{ f.label | short }}{% if f.label != f.system_prompt_hash %}<span class="sub">{{ f.system_prompt_hash | short }}</span>{% endif %}</td><td>{{ f.features | join(", ") }}<span class="sub">{{ f.api_keys | short_list }}</span></td><td class="model">{{ f.model | model_name }}</td><td class="num">{{ f.requests | tokens }}</td><td class="when">{{ f.seen | span }}</td><td class="num">{{ f.current_cost | usd }}</td><td class="num">{{ f.cached_cost | usd }}</td><td class="num save">{{ f.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -81,7 +81,7 @@
 <thead><tr><th>Feature</th><th>Model</th><th class="num">Requests</th><th class="num">Avg prompt</th><th class="num">Threshold</th><th>When</th><th class="num">Actual</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for g in r.cliff_groups %}
-<tr><td>{{ g.feature }}<span class="sub">{{ g.api_keys | short_list }}</span></td><td class="model">{{ g.model }}</td><td class="num">{{ g.requests | tokens }}</td><td class="num">{{ g.avg_prompt_tokens | tokens }}</td><td class="num">{{ g.threshold | tokens }}</td><td class="when">{{ g.seen | span }}</td><td class="num">{{ g.actual_cost | usd }}</td><td class="num save">{{ g.estimated_savings | usd }}</td></tr>
+<tr><td>{{ g.feature }}<span class="sub">{{ g.api_keys | short_list }}</span></td><td class="model">{{ g.model | model_name }}</td><td class="num">{{ g.requests | tokens }}</td><td class="num">{{ g.avg_prompt_tokens | tokens }}</td><td class="num">{{ g.threshold | tokens }}</td><td class="when">{{ g.seen | span }}</td><td class="num">{{ g.actual_cost | usd }}</td><td class="num save">{{ g.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -91,7 +91,7 @@
 <thead><tr><th>Time</th><th>Request</th><th>Feature</th><th>Model</th><th class="num">Prompt tokens</th><th class="num">Over by</th><th class="num">Actual</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for f in r.haiku_cliff[:max_detail_rows] %}
-<tr><td class="when">{{ f.timestamp | when }}</td><td><code>{{ f.request_id or "" }}</code></td><td>{{ f.feature or "" }}</td><td class="model">{{ f.model }}</td><td class="num">{{ f.prompt_tokens | tokens }}</td><td class="num">{{ f.excess_tokens | tokens }}</td><td class="num">{{ f.actual_cost | usd }}</td><td class="num">{{ f.estimated_savings | usd }}</td></tr>
+<tr><td class="when">{{ f.timestamp | when }}</td><td><code>{{ f.request_id or "" }}</code></td><td>{{ f.feature or "" }}</td><td class="model">{{ f.model | model_name }}</td><td class="num">{{ f.prompt_tokens | tokens }}</td><td class="num">{{ f.excess_tokens | tokens }}</td><td class="num">{{ f.actual_cost | usd }}</td><td class="num">{{ f.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -104,7 +104,7 @@
 <thead><tr><th>Feature</th><th>Model</th><th class="num">max_tokens</th><th class="num">Flagged</th><th class="num">Largest output</th><th class="num">Suggested</th><th class="num">Unused tokens</th><th>When</th></tr></thead>
 <tbody>
 {% for g in r.max_tokens_groups %}
-<tr><td>{{ g.feature }}</td><td class="model">{{ g.model }}</td><td class="num">{{ g.max_tokens | tokens }}</td><td class="num">{{ g.requests | tokens }} of {{ g.total_requests | tokens }}</td><td class="num">{{ g.max_output_tokens | tokens }}</td><td class="num">{{ g.suggested_max_tokens | tokens if g.suggested_max_tokens else "–" }}</td><td class="num">{{ g.unused_tokens | tokens }}</td><td class="when">{{ g.seen | span }}</td></tr>
+<tr><td>{{ g.feature }}</td><td class="model">{{ g.model | model_name }}</td><td class="num">{{ g.max_tokens | tokens }}</td><td class="num">{{ g.requests | tokens }} of {{ g.total_requests | tokens }}</td><td class="num">{{ g.max_output_tokens | tokens }}</td><td class="num">{{ g.suggested_max_tokens | tokens if g.suggested_max_tokens else "–" }}</td><td class="num">{{ g.unused_tokens | tokens }}</td><td class="when">{{ g.seen | span }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -114,7 +114,7 @@
 <thead><tr><th>Time</th><th>Request</th><th>Feature</th><th>Model</th><th class="num">max_tokens</th><th class="num">Output tokens</th><th class="num">Ratio</th></tr></thead>
 <tbody>
 {% for f in r.bloated_max_tokens[:max_detail_rows] %}
-<tr><td class="when">{{ f.timestamp | when }}</td><td><code>{{ f.request_id or "" }}</code></td><td>{{ f.feature or "" }}</td><td class="model">{{ f.model }}</td><td class="num">{{ f.max_tokens | tokens }}</td><td class="num">{{ f.output_tokens | tokens }}</td><td class="num">{{ f.ratio | ratio }}</td></tr>
+<tr><td class="when">{{ f.timestamp | when }}</td><td><code>{{ f.request_id or "" }}</code></td><td>{{ f.feature or "" }}</td><td class="model">{{ f.model | model_name }}</td><td class="num">{{ f.max_tokens | tokens }}</td><td class="num">{{ f.output_tokens | tokens }}</td><td class="num">{{ f.ratio | ratio }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -138,7 +138,7 @@
 {% endif %}
 <tbody>
 {% for s in r.switch_candidates %}
-<tr><td class="model">{{ s.feature }}</td><td class="model">{{ s.model }}</td><td class="model">{{ s.target }}{% if s.fast_dropped %}<span class="sub">without fast mode</span>{% endif %}</td><td class="num">{{ s.requests | tokens }}</td><td class="num">{{ s.avg_output_tokens | tokens }}</td><td class="when">{{ s.seen | span }}</td><td class="num">{{ s.current_cost | usd }}</td><td class="num">{{ s.target_cost | usd }}</td><td class="num save maybe">{{ s.estimated_savings | usd }}<span class="sub">{{ s.saving_share | pct }} less</span></td>{% if r.simulation_source %}<td>{% if s.evidence %}{{ s.evidence | quality }}<br><span class="badge b-{{ s.evidence.verdict }}">{{ verdict_label(s.evidence.verdict) }}</span>{% else %}<span class="badge b-model_switch">untested</span>{% endif %}</td>{% endif %}</tr>
+<tr><td class="model">{{ s.feature }}</td><td class="model">{{ s.model | model_name }}</td><td class="model">{{ s.target | model_name }}{% if s.fast_dropped %}<span class="sub">without fast mode</span>{% endif %}</td><td class="num">{{ s.requests | tokens }}</td><td class="num">{{ s.avg_output_tokens | tokens }}</td><td class="when">{{ s.seen | span }}</td><td class="num">{{ s.current_cost | usd }}</td><td class="num">{{ s.target_cost | usd }}</td><td class="num save maybe">{{ s.estimated_savings | usd }}<span class="sub">{{ s.saving_share | pct }} less</span></td>{% if r.simulation_source %}<td>{% if s.evidence %}{{ s.evidence | quality }}<br><span class="badge b-{{ s.evidence.verdict }}">{{ verdict_label(s.evidence.verdict) }}</span>{% else %}<span class="badge b-model_switch">untested</span>{% endif %}</td>{% endif %}</tr>
 {% endfor %}
 </tbody>
 </table></div>

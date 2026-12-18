@@ -75,7 +75,10 @@ def find(db: UsageDb, thresholds: AuditThresholds, write_mult: Decimal) -> list[
     return [
         UncachedRepeat(
             system_prompt_hash=r["prompt_hash"],
-            label=r["label"],
+            # Without an alias, name the prompt after what sends it, not its hash.
+            label=r["label"]
+            if r["label"] != r["prompt_hash"]
+            else f"{', '.join(r['features'])} instructions",
             features=r["features"],
             api_keys=r["api_keys"],
             seen=db.seen(r),

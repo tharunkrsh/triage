@@ -25,7 +25,7 @@ _{{ r.excluded_untimed | tokens }} row{{ "s" if r.excluded_untimed != 1 }} witho
 | # | What to do | Model | Requests | Est. savings |
 |---:|---|---|---:|---:|
 {% for a in r.top_actions %}
-| {{ loop.index }} | **{{ a.subject | short | md }}**: {{ a.detail | md }}{% if a.evidence %} _({{ verdict_label(a.evidence.verdict) }}: {{ a.evidence | quality | md }})_{% elif a.untested %} _(untested)_{% endif %} | {{ a.model | md }} | {{ a.requests | tokens }} | {% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }} |
+| {{ loop.index }} | **{{ a.subject | short | md }}**: {{ a.detail | md }}{% if a.evidence %} _({{ verdict_label(a.evidence.verdict) }}: {{ a.evidence | quality | md }})_{% elif a.untested %} _(untested)_{% endif %} | {{ a.model | model_name | md }} | {{ a.requests | tokens }} | {% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }} |
 {% endfor %}
 {% else %}
 No fixes with estimated savings.
@@ -43,7 +43,7 @@ Nothing flagged.
 | System prompt | Used by | API keys | Model | Requests | When | Current | With caching | Est. savings |
 |---|---|---|---|---:|---|---:|---:|---:|
 {% for f in r.uncached_repeats %}
-| {{ f.label | short | md }} | {{ f.features | join(", ") | md }} | {{ f.api_keys | short_list | md }} | {{ f.model | md }} | {{ f.requests | tokens }} | {{ f.seen | span }} | {{ f.current_cost | usd }} | {{ f.cached_cost | usd }} | {{ f.estimated_savings | usd }} |
+| {{ f.label | short | md }}{% if f.label != f.system_prompt_hash %} (`{{ f.system_prompt_hash | short | md }}`){% endif %} | {{ f.features | join(", ") | md }} | {{ f.api_keys | short_list | md }} | {{ f.model | model_name | md }} | {{ f.requests | tokens }} | {{ f.seen | span }} | {{ f.current_cost | usd }} | {{ f.cached_cost | usd }} | {{ f.estimated_savings | usd }} |
 {% endfor %}
 
 {% endif %}
@@ -54,7 +54,7 @@ Nothing flagged.
 | Feature | Model | API keys | Requests | Avg prompt | Threshold | When | Actual | Est. savings |
 |---|---|---|---:|---:|---:|---|---:|---:|
 {% for g in r.cliff_groups %}
-| {{ g.feature | md }} | {{ g.model | md }} | {{ g.api_keys | short_list | md }} | {{ g.requests | tokens }} | {{ g.avg_prompt_tokens | tokens }} | {{ g.threshold | tokens }} | {{ g.seen | span }} | {{ g.actual_cost | usd }} | {{ g.estimated_savings | usd }} |
+| {{ g.feature | md }} | {{ g.model | model_name | md }} | {{ g.api_keys | short_list | md }} | {{ g.requests | tokens }} | {{ g.avg_prompt_tokens | tokens }} | {{ g.threshold | tokens }} | {{ g.seen | span }} | {{ g.actual_cost | usd }} | {{ g.estimated_savings | usd }} |
 {% endfor %}
 
 <details>
@@ -63,7 +63,7 @@ Nothing flagged.
 | Time | Request | Feature | Model | Prompt tokens | Over by | Actual | Est. savings |
 |---|---|---|---|---:|---:|---:|---:|
 {% for f in r.haiku_cliff[:max_detail_rows] %}
-| {{ f.timestamp | when }} | `{{ f.request_id | md }}` | {{ f.feature | md }} | {{ f.model | md }} | {{ f.prompt_tokens | tokens }} | {{ f.excess_tokens | tokens }} | {{ f.actual_cost | usd }} | {{ f.estimated_savings | usd }} |
+| {{ f.timestamp | when }} | `{{ f.request_id | md }}` | {{ f.feature | md }} | {{ f.model | model_name | md }} | {{ f.prompt_tokens | tokens }} | {{ f.excess_tokens | tokens }} | {{ f.actual_cost | usd }} | {{ f.estimated_savings | usd }} |
 {% endfor %}
 {% if r.haiku_cliff | length > max_detail_rows %}
 
@@ -80,7 +80,7 @@ Showing the first {{ max_detail_rows }} of {{ r.haiku_cliff | length | tokens }}
 | Feature | Model | max_tokens | Flagged | Largest output | Suggested | Unused tokens | When |
 |---|---|---:|---:|---:|---:|---:|---|
 {% for g in r.max_tokens_groups %}
-| {{ g.feature | md }} | {{ g.model | md }} | {{ g.max_tokens | tokens }} | {{ g.requests | tokens }} of {{ g.total_requests | tokens }} | {{ g.max_output_tokens | tokens }} | {{ g.suggested_max_tokens | tokens if g.suggested_max_tokens else "–" }} | {{ g.unused_tokens | tokens }} | {{ g.seen | span }} |
+| {{ g.feature | md }} | {{ g.model | model_name | md }} | {{ g.max_tokens | tokens }} | {{ g.requests | tokens }} of {{ g.total_requests | tokens }} | {{ g.max_output_tokens | tokens }} | {{ g.suggested_max_tokens | tokens if g.suggested_max_tokens else "–" }} | {{ g.unused_tokens | tokens }} | {{ g.seen | span }} |
 {% endfor %}
 
 <details>
@@ -89,7 +89,7 @@ Showing the first {{ max_detail_rows }} of {{ r.haiku_cliff | length | tokens }}
 | Time | Request | Feature | Model | max_tokens | Output tokens | Ratio |
 |---|---|---|---|---:|---:|---:|
 {% for f in r.bloated_max_tokens[:max_detail_rows] %}
-| {{ f.timestamp | when }} | `{{ f.request_id | md }}` | {{ f.feature | md }} | {{ f.model | md }} | {{ f.max_tokens | tokens }} | {{ f.output_tokens | tokens }} | {{ f.ratio | ratio }} |
+| {{ f.timestamp | when }} | `{{ f.request_id | md }}` | {{ f.feature | md }} | {{ f.model | model_name | md }} | {{ f.max_tokens | tokens }} | {{ f.output_tokens | tokens }} | {{ f.ratio | ratio }} |
 {% endfor %}
 {% if r.bloated_max_tokens | length > max_detail_rows %}
 
@@ -115,7 +115,7 @@ Quality evidence: `{{ r.simulation_source | md }}`
 |---|---|---|---:|---:|---|---:|---:|---:|
 {% endif %}
 {% for s in r.switch_candidates %}
-| {{ s.feature | md }} | {{ s.model | md }} | {{ s.target | md }}{% if s.fast_dropped %} (without fast mode){% endif %} | {{ s.requests | tokens }} | {{ s.avg_output_tokens | tokens }} | {{ s.seen | span }} | {{ s.current_cost | usd }} | {{ s.target_cost | usd }} | {{ s.estimated_savings | usd }} ({{ s.saving_share | pct }} less) |{% if r.simulation_source %} {{ s.evidence | quality | md }}{% if s.evidence %} · {{ verdict_label(s.evidence.verdict) }}{% endif %} |{% endif %}
+| {{ s.feature | md }} | {{ s.model | model_name | md }} | {{ s.target | model_name | md }}{% if s.fast_dropped %} (without fast mode){% endif %} | {{ s.requests | tokens }} | {{ s.avg_output_tokens | tokens }} | {{ s.seen | span }} | {{ s.current_cost | usd }} | {{ s.target_cost | usd }} | {{ s.estimated_savings | usd }} ({{ s.saving_share | pct }} less) |{% if r.simulation_source %} {{ s.evidence | quality | md }}{% if s.evidence %} · {{ verdict_label(s.evidence.verdict) }}{% endif %} |{% endif %}
 
 {% endfor %}
 
