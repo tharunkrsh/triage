@@ -8,7 +8,9 @@
 
 {% set tested_names = v.overall | map(attribute="summary.model") | map("model_name") | unique | list %}
 {% set current_names = v.features | map(attribute="current") | select | map("model_name") | unique | list %}
-The cheaper model{{ "s" if tested_names | length != 1 }} (**{{ tested_names | join(" and ") }}**) answered the same {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} your app sent to **{{ current_names | join(" and ") or "your current model" }}**{% if r.source %} (`{{ r.source | md }}`){% endif %}. Each answer was then checked against your original model's answer{% if r.judge_model %} by an AI judge ({{ r.judge_model | model_name }}) that didn't know which model wrote it{% endif %}. **Passed** means it was as good as the original.
+{% set feature_names = v.features | map(attribute="feature") | unique | list %}
+{% macro what_requests() %}{% if feature_names | length == 1 %}{{ feature_names[0] | md }} requests{% else %}requests ({{ feature_names | join(", ") | md }}){% endif %}{% endmacro %}
+The cheaper model{{ "s" if tested_names | length != 1 }} (**{{ tested_names | join(" and ") }}**) answered the same {{ h.requests | tokens }} real {{ what_requests() }} your app sent to **{{ current_names | join(" and ") or "your current model" }}**{% if r.source %}, from your log file `{{ r.source | md }}`{% endif %}. Each answer was then checked against your original model's answer{% if r.judge_model %} by an AI judge ({{ r.judge_model | model_name }}) that didn't know which model wrote it{% endif %}. **Passed** means it was as good as the original.
 
 ## Summary
 

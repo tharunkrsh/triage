@@ -1,6 +1,6 @@
 # Can a cheaper model do the job?
 
-The cheaper models (**Haiku 5.5 and Sonnet 5.5**) answered the same 300 real requests your app sent to **Opus 5.5** (`replay.jsonl`). Each answer was then checked against your original model's answer by an AI judge (Opus 5.5) that didn't know which model wrote it. **Passed** means it was as good as the original.
+The cheaper models (**Haiku 5.5 and Sonnet 5.5**) answered the same 300 real ticket-routing requests your app sent to **Opus 5.5**, from your log file `replay.jsonl`. Each answer was then checked against your original model's answer by an AI judge (Opus 5.5) that didn't know which model wrote it. **Passed** means it was as good as the original.
 
 ## Summary
 

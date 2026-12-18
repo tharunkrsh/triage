@@ -1,6 +1,6 @@
 # Can a cheaper model do the job?
 
-The cheaper model (**Haiku 5.5**) answered the same 300 real requests your app sent to **Sonnet 5.5** (`replay.jsonl`). Each answer was then checked against your original model's answer by an AI judge (Sonnet 5.5) that didn't know which model wrote it. **Passed** means it was as good as the original.
+The cheaper model (**Haiku 5.5**) answered the same 300 real invoice-extraction requests your app sent to **Sonnet 5.5**, from your log file `replay.jsonl`. Each answer was then checked against your original model's answer by an AI judge (Sonnet 5.5) that didn't know which model wrote it. **Passed** means it was as good as the original.
 
 ## Summary
 

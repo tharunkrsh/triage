@@ -253,3 +253,17 @@ def test_build_view_prices_tips_with_the_table_it_is_given():
     assert batch.tag == "summarise" and batch.monthly
     (no_saving,) = [s for s in given if s.kind == "batch"]
     assert no_saving.monthly == 0
+
+
+def test_step_amounts_are_coloured_and_follow_the_currency_switch():
+    from triage.report._jinja import figures
+
+    html = str(figures("Saves $1,074.80 a month (93%) & more"))
+    assert '<strong class="fig money" data-usd="1074.80">$1,074.80</strong>' in html
+    assert '<strong class="fig">93%</strong>' in html
+    assert "&amp; more" in html  # the rest is still escaped
+
+    result, outcomes = _run({HAIKU: 60})
+    page = sim_report.render_html(result, outcomes, volumes={"summarise": 8000})
+    steps = page[page.index('id="next"') : page.index('id="savings"')]
+    assert 'class="fig money" data-usd="72.00"' in steps  # $9 per 1,000 at 8,000 a month

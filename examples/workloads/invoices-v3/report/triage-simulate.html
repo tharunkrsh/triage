@@ -151,6 +151,10 @@ button.help-toggle[aria-pressed="true"] { background: var(--accent); color: var(
 .step.switch { border-left-color: var(--good); }
 .step.keep { border-left-color: var(--series-8); }
 .step.cache, .step.batch { border-left-color: var(--accent); }
+/* Prices and percentages in a step take its card's colour. */
+.step .fig { font-weight: 650; }
+.step.switch .fig { color: var(--good); }
+.step.cache .fig, .step.batch .fig { color: var(--accent); }
 .tile .value.muted { color: var(--muted); }
 .tile .value small.period { display: block; margin: 2px 0 0; font-size: 0.5em; }
 .tile .value.name { font-size: 1.25rem; line-height: 1.35; padding-top: 4px; }
@@ -244,7 +248,7 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 <nav class="toc" aria-label="Sections">
 <a href="#summary">Summary</a><a href="#next">What to do next</a><a href="#noise-floor">Noise floor</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right"><span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span><button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
 </nav>
-<p class="intro">The cheaper model (<strong>Haiku 5.5</strong>) answered the same 300 real requests your app sent to <strong>Sonnet 5.5</strong> (<code>replay.jsonl</code>). Each answer was then checked against your original model's answer by an AI judge (Sonnet 5.5) that didn't know which model wrote it. <strong>Passed</strong> means it was as good as the original.</p>
+<p class="intro">The cheaper model (<strong>Haiku 5.5</strong>) answered the same 300 real invoice-extraction requests your app sent to <strong>Sonnet 5.5</strong>, from your log file <code>replay.jsonl</code>. Each answer was then checked against your original model's answer by an AI judge (Sonnet 5.5) that didn't know which model wrote it. <strong>Passed</strong> means it was as good as the original.</p>
 
 <details class="part" id="summary" open>
 <summary><h2>Summary <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
@@ -284,8 +288,8 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 <details class="part" id="next" open>
 <summary><h2>What to do next <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <div class="steps">
-<div class="step keep"><h3>Keep invoice-extraction on Sonnet 5.5</h3><p>No cheaper model reached your 90% bar: Haiku 5.5 passed 142 of 300. Most failures missed details: add 2–3 examples to the prompt and test again.</p></div>
-<div class="step batch"><h3>Batch invoice-extraction if it can wait</h3><p>If answers can take up to 24 hours (usually under 1), the Batch API halves the price: saves $40.86 a month at 8,000 requests a month.</p></div>
+<div class="step keep"><h3>Keep invoice-extraction on Sonnet 5.5</h3><p>No cheaper model reached your <strong class="fig">90%</strong> bar: Haiku 5.5 passed 142 of 300. Most failures missed details: add 2–3 examples to the prompt and test again.</p></div>
+<div class="step batch"><h3>Batch invoice-extraction if it can wait</h3><p>If answers can take up to 24 hours (usually under 1), the Batch API halves the price: saves <strong class="fig money" data-usd="40.86">$40.86</strong> a month at 8,000 requests a month.</p></div>
 </div>
 <div class="help">
 <h3>Reading the steps</h3>
