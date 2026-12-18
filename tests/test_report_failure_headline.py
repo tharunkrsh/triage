@@ -81,3 +81,18 @@ def test_groups_carry_the_headline_and_the_score():
     assert group.headline == 'invoice: "61356291" → "61356292"'
     assert group.score == 2
     assert group.reason.startswith("Grader scored it 2/5")
+
+
+def test_long_text_shows_where_it_changed_not_its_opening():
+    answer = json.loads(json.dumps(ORIGINAL))
+    opening = "A long product description that ends with "
+    answer["invoice"] = opening + "Seat Pads 30 cm Square"
+    task_original = {**ORIGINAL, "invoice": opening + "Seat Pads 30cm Square"}
+    task = make_task("t1", baseline_response=ResponseContent(text=json.dumps(task_original)))
+    outcome = make_outcome("t1", text=json.dumps(answer), judge=False).model_copy(
+        update={"judge": JudgeVerdict(passed=False, score=3, rationale="Spacing.")}
+    )
+
+    assert headline(outcome, task) == (
+        'invoice: "…Seat Pads 30cm Square" → "…Seat Pads 30 cm Square"'
+    )

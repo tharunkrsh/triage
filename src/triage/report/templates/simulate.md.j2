@@ -43,7 +43,10 @@ The cheaper model{{ "s" if tested_names | length != 1 }} (**{{ tested_names | jo
 ## What to do next
 
 {% for step in v.next %}
+{# trim_blocks drops the newline after the endif: the two blank lines end the line and space it #}
 **{{ step.title | md_text }}.**{% if step.body %} {{ step.body | md_text }}{% endif %}
+
+
 {% for p in step.points %}
 {{ loop.index }}. {{ p | md_text }}
 {% endfor %}

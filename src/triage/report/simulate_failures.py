@@ -20,6 +20,7 @@ EXAMPLES_PER_GROUP = 3
 _MAX_TEXT = 600
 _MAX_DIFFS = 3  # fields named in a failure's headline
 _MAX_VALUE = 40  # characters of a value shown in a headline
+_CONTEXT = 12  # unchanged characters kept either side of a change in long text
 
 _CHECKS = {
     "json_parse": "Answer was not valid JSON",
@@ -97,6 +98,32 @@ def _show(value: Any) -> str:
     return text if len(text) <= _MAX_VALUE else text[: _MAX_VALUE - 1] + "…"
 
 
+def _changed_part(a: str, b: str) -> tuple[str, str]:
+    """Both strings cut down to where they differ, with a little context either side.
+
+    '…Seat Pads 30cm Square' and '…Seat Pads 30 cm Square' rather than two identical
+    40-character openings that hide the change.
+    """
+    if len(a) <= _MAX_VALUE and len(b) <= _MAX_VALUE:
+        return f'"{a}"', f'"{b}"'
+    start = 0
+    while start < min(len(a), len(b)) and a[start] == b[start]:
+        start += 1
+    end = 0  # length of the common ending, not overlapping the common start
+    while end < min(len(a), len(b)) - start and a[-1 - end] == b[-1 - end]:
+        end += 1
+    left = max(0, start - _CONTEXT)
+
+    def cut(s: str) -> str:
+        right = min(len(s), len(s) - end + _CONTEXT)
+        piece = s[left:right]
+        if len(piece) > _MAX_VALUE:
+            piece = piece[: _MAX_VALUE - 1] + "…"
+        return ("…" if left else "") + piece + ("…" if right < len(s) else "")
+
+    return f'"{cut(a)}"', f'"{cut(b)}"'
+
+
 def _same(a: Any, b: Any) -> bool:
     numbers = (int, float)
     if isinstance(a, numbers) and isinstance(b, numbers) and not isinstance(a, bool):
@@ -121,6 +148,9 @@ def _diffs(original: Any, answer: Any, path: str = "") -> Iterator[str]:
         else:
             for i, (a, b) in enumerate(zip(original, answer, strict=True), start=1):
                 yield from _diffs(a, b, f"{path} #{i}")
+    elif isinstance(original, str) and isinstance(answer, str) and original != answer:
+        before, after = _changed_part(original, answer)
+        yield f"{path or 'answer'}: {before} → {after}"
     elif not _same(original, answer):
         yield f"{path or 'answer'}: {_show(original)} → {_show(answer)}"
 
