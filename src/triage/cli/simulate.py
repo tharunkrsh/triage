@@ -3,7 +3,6 @@
 The workflow itself is `triage.simulate.run`; this module only adapts it to the terminal.
 """
 
-import os
 import sys
 from datetime import UTC, datetime
 from typing import Annotated
@@ -33,7 +32,7 @@ from triage.cli.tables import estimate_table, simulation_table
 from triage.ingest import load
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import usd
-from triage.report.outcomes_out import ReportSettings, write_outcomes
+from triage.report.outcomes_out import ReportSettings, replay_relative_to, write_outcomes
 from triage.report.simulate import SimulateReportInput, write_simulation_reports
 
 # A module, so tests can swap `batch.create_client` for the offline fake.
@@ -232,7 +231,7 @@ def simulate(
                 min_pass_rate=min_pass_rate,
                 volumes=volumes,
                 usage=usage_spend,
-                replay=os.path.abspath(os.path.expanduser(path)),
+                replay=replay_relative_to(out, path),
             ),
         )
     written = write_simulation_reports(

@@ -280,3 +280,27 @@ def test_missing_replay_file_is_a_clean_error(monkeypatch, tmp_path):
 @pytest.mark.parametrize("bad", ["summarise", "summarise=0", "=5"])
 def test_bad_volume_is_a_usage_error(tmp_path, bad):
     assert _report(str(tmp_path), "--volume", bad).exit_code == 2
+
+
+def test_the_saved_replay_path_is_relative_and_survives_moving_the_project(monkeypatch, tmp_path):
+    """No absolute path (with the user's home folder in it) is written into the outcomes
+    file, and the run still finds its replay file after the whole project is moved."""
+    project = tmp_path / "project"
+    project.mkdir()
+    shutil.copy(REPLAY, project / "replay.jsonl")
+    install_client(monkeypatch, FakeAnthropic(_haiku_misses))
+    monkeypatch.chdir(project)
+    run = ["simulate", "replay.jsonl", "-m", SONNET, "-m", HAIKU, "-o", "run"]
+    assert runner.invoke(app, run).exit_code == 0
+    header = json.loads(_read(project / "run" / OUTCOMES_JSONL).splitlines()[0])
+    assert header["settings"]["replay"] == "../replay.jsonl"
+    assert str(tmp_path) not in _read(project / "run" / OUTCOMES_JSONL)
+
+    monkeypatch.chdir(tmp_path)  # Windows can't move the current directory
+    moved = tmp_path / "elsewhere"
+    shutil.move(str(project), str(moved))
+    forbid_client(monkeypatch)
+    result = _report(str(moved / "run"))
+
+    assert result.exit_code == 0, result.output
+    assert "cannot read the run's replay file" not in result.output

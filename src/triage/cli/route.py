@@ -24,7 +24,7 @@ from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import model_name
 from triage.report.json_out import SIMULATE_JSON, load_simulation_envelope
-from triage.report.outcomes_out import OUTCOMES_JSONL, load_outcomes_file
+from triage.report.outcomes_out import OUTCOMES_JSONL, load_outcomes_file, saved_replay_path
 from triage.report.route import caution, headline, shipped_line, write_route_reports
 from triage.route.data import RouteData, build_route_data, too_few_labels
 from triage.route.models import write_route_json
@@ -69,6 +69,8 @@ def _load(
     spec = replay if replay is not None else saved.header.settings.replay
     if spec is None:
         raise ValueError("the run did not record its replay file: pass --replay")
+    if replay is None:
+        spec = saved_replay_path(folder, spec)
     replays = load_replays(spec)
     print_issues(replays.issues)
     return build_route_data(

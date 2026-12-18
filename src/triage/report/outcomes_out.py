@@ -15,6 +15,7 @@ for real requests, so the file is as sensitive as the logs it came from: keep it
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -49,14 +50,33 @@ class _Strict(BaseModel):
 class ReportSettings(_Strict):
     """The report flags a run used. `triage report` falls back to them when a flag is omitted.
 
-    `replay` is the replay file, folder or glob made absolute, so the rebuilt failure examples
-    can show the requests again (it is skipped with a warning if it has moved).
+    `replay` is the replay file, folder or glob relative to the folder this file is in (an
+    absolute path only when no relative one exists, e.g. another drive), so the rebuilt failure
+    examples can show the requests again without the file recording where on disk the user
+    keeps it. Resolve it with `saved_replay_path`.
     """
 
     min_pass_rate: float | None = Field(default=None, ge=0.0, le=1.0)
     volumes: dict[str, int] = Field(default_factory=dict)
     usage: UsageVolume | None = None
     replay: str | None = None
+
+
+def replay_relative_to(folder: Path | str, replay: str) -> str:
+    """`replay` (as the user typed it) relative to `folder`, with forward slashes."""
+    absolute = os.path.abspath(os.path.expanduser(replay))
+    try:
+        rel = os.path.relpath(absolute, os.path.abspath(folder))
+    except ValueError:  # Windows: a different drive has no relative path
+        return absolute.replace(os.sep, "/")
+    return rel.replace(os.sep, "/")
+
+
+def saved_replay_path(folder: Path | str, spec: str) -> str:
+    """A saved `replay` resolved against the run folder (absolute specs pass through)."""
+    if os.path.isabs(os.path.expanduser(spec)):
+        return spec
+    return os.path.normpath(os.path.join(os.path.abspath(folder), spec))
 
 
 class OutcomesHeader(_Strict):

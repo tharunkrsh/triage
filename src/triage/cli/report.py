@@ -26,6 +26,7 @@ from triage.report.outcomes_out import (
     OutcomesFile,
     ReportSettings,
     load_outcomes_file,
+    saved_replay_path,
 )
 from triage.report.simulate import SimulateReportInput, write_simulation_reports
 from triage.simulate.models import ReplayTask
@@ -61,11 +62,12 @@ def check_same_run(envelope: SimulateEnvelope, saved: OutcomesFile) -> None:
         )
 
 
-def _saved_replay_tasks(saved: OutcomesFile) -> list[ReplayTask]:
+def _saved_replay_tasks(saved: OutcomesFile, folder: Path) -> list[ReplayTask]:
     """The run's own replay file, if it is still where the run read it."""
     spec = saved.header.settings.replay
     if spec is None:
         return []
+    spec = saved_replay_path(folder, spec)
     try:
         return _replay_tasks(spec, saved)
     except (OSError, ValueError) as exc:  # IngestError included
@@ -168,7 +170,9 @@ def report(
         check_same_run(envelope, saved)
         pricing = PricingTable.load()
         saved_settings: ReportSettings = saved.header.settings
-        tasks = _saved_replay_tasks(saved) if replay is None else _replay_tasks(replay, saved)
+        tasks = (
+            _saved_replay_tasks(saved, folder) if replay is None else _replay_tasks(replay, saved)
+        )
         usage_spend = saved_settings.usage
         if usage is not None:
             ingested = load(usage)
