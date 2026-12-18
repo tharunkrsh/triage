@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from triage.models import UsageRecord
+from triage.pricing import PricingTable
 
 if TYPE_CHECKING:
     from triage.ingest.paths import InputSet
@@ -66,8 +67,14 @@ class IngestAdapter:
     def read(self, path: Path, *, strict: bool = False) -> IngestResult:
         raise NotImplementedError
 
-    def read_set(self, inputs: InputSet, *, strict: bool = False) -> IngestResult:
-        """Read every file in `inputs` as one result. Override to combine across files."""
+    def read_set(
+        self, inputs: InputSet, *, strict: bool = False, pricing: PricingTable | None = None
+    ) -> IngestResult:
+        """Read every file in `inputs` as one result. Override to combine across files.
+
+        `pricing` is for adapters that price records while reading (Claude Code logs drop
+        responses from models it can't price); the others ignore it.
+        """
 
         def read_one(path: Path) -> IngestResult:
             return self.read(path, strict=strict)
@@ -154,7 +161,7 @@ class RowCollector:
         try:
             self.records.append(UsageRecord.model_validate(row))
         except ValidationError as exc:
-            self.issue(location, _summarise(exc))
+            self.issue(location, summarise_errors(exc))
 
     def result(self) -> IngestResult:
         issues = list(self.issues)
@@ -169,7 +176,7 @@ class RowCollector:
         )
 
 
-def _summarise(exc: ValidationError) -> str:
+def summarise_errors(exc: ValidationError) -> str:
     parts = []
     for err in exc.errors():
         loc = ".".join(str(p) for p in err["loc"]) or "record"

@@ -5,9 +5,8 @@ import pytest
 
 from tests.conftest import FIXTURES
 from triage.ingest import IngestError
-from triage.ingest.jsonl import read_replays
-from triage.ingest.replay import load_replays
 from triage.simulate.batch import check_unique_task_ids
+from triage.simulate.replay_load import load_replays, read_replays
 
 REPLAY = FIXTURES / "simulate" / "replay.jsonl"
 SESSIONS = FIXTURES / "ingest" / "claude_code"

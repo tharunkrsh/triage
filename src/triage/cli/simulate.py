@@ -164,7 +164,7 @@ def simulate(
         )
         usage_spend = None
         if usage is not None:
-            ingested = load(usage)
+            ingested = load(usage, pricing=pricing)
             print_issues(ingested.issues)
             usage_spend = usage_volume(ingested.records, pricing)
     except simulation.PlanError as exc:
@@ -241,6 +241,7 @@ def simulate(
         source=sim_plan.source,
         json_output=not no_json,
         generated_at=now,
+        currency=pricing.config.currency,
     )
 
     warn_stale_sibling(out, no_json=no_json, no_outcomes=no_outcomes)
