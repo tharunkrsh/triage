@@ -22,10 +22,10 @@ _{{ r.excluded_untimed | tokens }} row{{ "s" if r.excluded_untimed != 1 }} witho
 ## Top actions
 
 {% if r.top_actions %}
-| # | What to do | Model | Requests | Est. savings |
+| # | What to do | Model | Current price | Est. savings |
 |---:|---|---|---:|---:|
 {% for a in r.top_actions %}
-| {{ loop.index }} | **{{ a.subject | short | md }}**: {{ a.detail | md }}{% if a.evidence %} _({{ verdict_label(a.evidence.verdict) }}: {{ a.evidence | quality | md }})_{% elif a.untested %} _(untested)_{% endif %} | {{ a.model | model_name | md }} | {{ a.requests | tokens }} | {% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }} |
+| {{ loop.index }} | **{{ a.subject | short | md }}**: {{ a.detail | md }}{% if a.evidence %} _({{ verdict_label(a.evidence.verdict) }}: {{ a.evidence | quality | md }})_{% elif a.untested %} _(untested)_{% endif %} | {{ a.model | model_name | md }} | {% if a.current_cost is not none %}{{ a.current_cost | usd }}{% else %}–{% endif %} | {% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }} |
 {% endfor %}
 {% else %}
 No fixes with estimated savings.

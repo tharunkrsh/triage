@@ -41,7 +41,9 @@ class UncachedRepeat(_Result):
     model: str
     requests: int
     cacheable_tokens: int  # shortest prompt in the group: a safe lower bound on the prefix
-    current_cost: Decimal
+    # What these requests cost in full (input and output), before any fix.
+    request_cost: Decimal = Decimal(0)
+    current_cost: Decimal  # the repeated prompt's share of that, which caching discounts
     cached_cost: Decimal
     estimated_savings: Decimal
 
@@ -171,6 +173,7 @@ class Action(_Result):
     requests: int
     detail: str
     estimated_savings: Decimal
+    current_cost: Decimal | None = None  # what the affected requests cost now, in full
     untested: bool = False  # model switches: savings hold only if quality does
     evidence: SwitchEvidence | None = None  # model switches with simulated quality
 

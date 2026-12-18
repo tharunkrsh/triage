@@ -46,10 +46,10 @@
 <summary><h2>Top actions</h2></summary>
 {% if r.top_actions %}
 <div class="scroll"><table>
-<thead><tr><th class="num">#</th><th>What to do</th><th>Model</th><th class="num">Requests</th><th class="num">Est. savings</th></tr></thead>
+<thead><tr><th class="num">#</th><th>What to do</th><th>Model</th><th class="num">Current price</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for a in r.top_actions %}
-<tr><td class="num">{{ loop.index }}</td><td class="act d-{{ a.evidence.verdict if a.evidence else a.detector }}"><strong>{{ a.subject | short }}</strong>: {{ a.detail | figures }}<br>{% if a.evidence %}<span class="badge b-{{ a.evidence.verdict }}">Cheaper model · {{ verdict_label(a.evidence.verdict) }}</span><span class="sub">Simulated pass rate {{ a.evidence | quality }}</span>{% else %}<span class="badge b-{{ a.detector }}">{{ detector_label(a.detector) }}</span>{% endif %}</td><td class="model">{{ a.model | model_name }}</td><td class="num">{{ a.requests | tokens }}</td><td class="num save{% if a.untested %} maybe{% endif %}">{% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }}</td></tr>
+<tr><td class="num">{{ loop.index }}</td><td class="act d-{{ a.evidence.verdict if a.evidence else a.detector }}"><strong>{{ a.subject | short }}</strong>: {{ a.detail | figures }}<br>{% if a.evidence %}<span class="badge b-{{ a.evidence.verdict }}">Cheaper model · {{ verdict_label(a.evidence.verdict) }}</span><span class="sub">Simulated pass rate {{ a.evidence | quality }}</span>{% else %}<span class="badge b-{{ a.detector }}">{{ detector_label(a.detector) }}</span>{% endif %}</td><td class="model">{{ a.model | model_name }}</td><td class="num">{% if a.current_cost is not none %}{{ a.current_cost | usd }}{% else %}–{% endif %}</td><td class="num save{% if a.untested %} maybe{% endif %}">{% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>

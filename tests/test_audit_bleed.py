@@ -82,6 +82,12 @@ def test_uncached_repeat_savings_flat_model(m3_table):
     assert finding.requests == 3
     assert finding.cacheable_tokens == 10_000
     assert usd(finding.estimated_savings, 0.033)
+    # The requests cost more than their repeated prompt (they have output too); the top action
+    # shows that full price.
+    assert finding.request_cost > finding.current_cost
+    assert usd(finding.request_cost, 0.0603)
+    (action,) = [a for a in result.top_actions if a.detector == "uncached_repeat"]
+    assert action.current_cost == finding.request_cost
 
 
 def test_uncached_repeat_uses_default_read_multiplier(m3_table):

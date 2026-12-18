@@ -243,3 +243,12 @@ def test_top_action_figures_take_their_badge_colour(bleed_result):
         assert '<strong class="fig">' in html  # e.g. "95% less"
     assert ".b-model_switch { color: var(--accent); }" in html  # like its summary tile
     assert ".b-uncached_repeat { color: var(--good); }" in html
+
+
+def test_top_actions_show_the_current_price_of_the_affected_requests(bleed_result):
+    html, md = render_html(bleed_result), render_markdown(bleed_result)
+
+    assert '<th class="num">Current price</th>' in html and "| Current price |" in md
+    assert '<th class="num">Requests</th><th class="num">Est. savings</th>' not in html
+    for action in bleed_result.top_actions:
+        assert action.current_cost is not None and action.current_cost >= action.estimated_savings

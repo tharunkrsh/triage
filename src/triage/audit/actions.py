@@ -58,6 +58,7 @@ def rank(
                     f"(used by {', '.join(f.features)})"
                 ),
                 estimated_savings=f.estimated_savings,
+                current_cost=f.request_cost,
             )
             for f in uncached
         ]
@@ -72,6 +73,7 @@ def rank(
                     f"(these averaged {g.avg_prompt_tokens:,}), or route them to another model"
                 ),
                 estimated_savings=g.estimated_savings,
+                current_cost=g.actual_cost,
             )
             for g in cliffs
         ]
@@ -83,6 +85,7 @@ def rank(
                 requests=s.requests,
                 detail=switch_detail(s),
                 estimated_savings=s.estimated_savings,
+                current_cost=s.current_cost,
                 untested=True,
             )
             for s in switches
