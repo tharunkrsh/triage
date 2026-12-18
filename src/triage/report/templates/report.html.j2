@@ -32,7 +32,7 @@
 <summary><h2>Summary</h2></summary>
 <div class="tiles">
   <div class="tile"><div class="label">Total spend</div><div class="value">{{ r.total_spend | usd }}</div></div>
-  <div class="tile savings"><div class="label">Estimated savings</div><div class="value">{{ r.total_estimated_savings | usd }}</div></div>
+  <div class="tile savings"><div class="label">Waste you can cut now</div><div class="value">{{ r.total_estimated_savings | usd }}</div></div>
   {% if r.switch_candidates %}
   <div class="tile switch"><div class="label">Switch to cheaper models</div><div class="value"><small>up to</small>{{ r.total_switch_savings | usd }}</div></div>
   {% endif %}

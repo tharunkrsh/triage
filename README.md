@@ -87,7 +87,7 @@ uv run triage audit tests/fixtures/ingest/sample.jsonl -o reports/
           Audit: sample.jsonl
 ┌─────────────────────────────┬───────┐
 │ Total spend                 │ $0.08 │
-│ Estimated savings           │ $0.05 │
+│ Waste you can cut now       │ $0.05 │
 │ Priority Tier tokens ($0)   │     0 │
 │ Uncached repeated prompts   │     0 │
 │ 100k-token cliff requests   │     1 │
@@ -101,7 +101,7 @@ Wrote reports/triage-audit.json
 The reports open with the top actions ranked by estimated savings. Each finding is grouped
 into a pattern (a prompt, or a feature and model) with when it happened, and the individual
 requests sit in a collapsed list below it. Spend is broken down by model family (pie chart),
-model, feature, API key and workspace, plus a chart of spend over time. Estimated savings
+model, feature, API key and workspace, plus a chart of spend over time. "Waste you can cut now"
 cover uncached repeats and cliff crossings. `max_tokens` findings have no dollar figure; each
 setting comes with a suggested value: the largest output seen with it × `max_tokens_headroom`
 from `pricing.yaml`.
@@ -213,7 +213,7 @@ that broke caching shows up as uncached repeats the next morning:
 
 | Option | Exits 1 when |
 | --- | --- |
-| `--max-savings USD` | Estimated savings (uncached repeats + cliff crossings) exceed `USD` |
+| `--max-savings USD` | Waste you can cut now (uncached repeats + cliff crossings) exceeds `USD` |
 | `--max-spend USD` | Total spend in the audited rows exceeds `USD` |
 | `--max-switch-savings USD` | Model-switch savings (untested upper bound) exceed `USD` |
 

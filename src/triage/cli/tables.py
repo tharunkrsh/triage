@@ -46,7 +46,7 @@ def audit_table(source: str, audit_result: AuditResult) -> Table:
     if audit_result.window is not None:
         table.add_row("Window", window_text(audit_result.window))
     table.add_row("Total spend", usd(audit_result.total_spend))
-    table.add_row("Estimated savings", usd(audit_result.total_estimated_savings))
+    table.add_row("Waste you can cut now", usd(audit_result.total_estimated_savings))
     if audit_result.switch_candidates:
         table.add_row("Switch to cheaper models", f"up to {usd(audit_result.total_switch_savings)}")
     table.add_row("Priority Tier tokens ($0)", tokens(audit_result.priority.total_tokens))

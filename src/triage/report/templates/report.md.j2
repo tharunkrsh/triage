@@ -12,7 +12,7 @@ _{{ r.excluded_untimed | tokens }} row{{ "s" if r.excluded_untimed != 1 }} witho
 | Metric | Value |
 |---|---:|
 | Total spend | {{ r.total_spend | usd }} |
-| Estimated savings | {{ r.total_estimated_savings | usd }} |
+| Waste you can cut now | {{ r.total_estimated_savings | usd }} |
 {% if r.switch_candidates %}
 | Switch to cheaper models | up to {{ r.total_switch_savings | usd }} |
 {% endif %}
