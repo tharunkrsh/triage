@@ -15,8 +15,8 @@ from typing import Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
-RADIUS = 6
-CAP = 5  # half-width of a range-bar end cap
+RADIUS = 4
+CAP = 4  # half-width of a range-bar end cap
 LOW_N = 5  # ranges from fewer graded tasks are drawn dashed
 GRID_RATES = (0.0, 0.25, 0.5, 0.75, 1.0)
 CHAR_WIDTH = 7.0  # generous estimate for the 12px label font

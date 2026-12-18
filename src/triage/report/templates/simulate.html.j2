@@ -79,7 +79,7 @@ svg text.current-text { fill: var(--muted); font-size: 11px; }
 svg .whisker line { stroke-width: 1.5; }
 svg .whisker.low-n .stem { stroke-dasharray: 4 3; }
 svg text.label { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
-svg circle.dot { stroke-width: 2; }
+svg circle.dot { stroke-width: 1.5; }
 {% for verdict, colour in [("holds", "good"), ("below", "warn"), ("unrated", "muted")] %}
 svg .v-{{ verdict }} line { stroke: var(--{{ colour }}); }
 svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour }}); }
@@ -154,20 +154,9 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% include "_logo.svg.j2" %}
 </header>
 <nav class="toc" aria-label="Sections">
-{% if v.next %}<a href="#next">What to do next</a>{% endif %}<a href="#summary">Summary</a>{% if v.noise_floor %}<a href="#noise-floor">Noise floor</a>{% endif %}<a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}<button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
+<a href="#summary">Summary</a>{% if v.next %}<a href="#next">What to do next</a>{% endif %}{% if v.noise_floor %}<a href="#noise-floor">Noise floor</a>{% endif %}<a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right">{% if fx %}<span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span>{% endif %}<button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
 </nav>
 <p class="intro">{{ r.overall | length }} model{{ "s" if r.overall | length != 1 }} answered {{ h.requests | tokens }} real request{{ "s" if h.requests != 1 }} from your logs{% if r.source %} (<code>{{ r.source }}</code>){% endif %}. Each answer was compared with the one your current model gave. {% if r.judge_model %}An independent AI judge reviews every answer blind, never knowing which model wrote it. {% endif %}"Passed" counts the answers judged as good as your original.</p>
-
-{% if v.next %}
-<details class="part" id="next" open>
-<summary><h2>What to do next</h2></summary>
-<div class="steps">
-{% for step in v.next %}
-<div class="step {{ step.kind }}"><h3>{{ step.title }}</h3><p>{{ step.body }}</p>{% for c in step.commands %}<pre><code>{{ c }}</code></pre>{% endfor %}</div>
-{% endfor %}
-</div>
-</details>
-{% endif %}
 
 <details class="part" id="summary" open>
 <summary><h2>Summary</h2></summary>
@@ -220,8 +209,8 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <svg viewBox="0 0 420 110" role="img" aria-label="Example: 23 of 30 passed, likely range 59% to 88%">
   <rect class="safe" x="362" y="30" width="38" height="28"/>
   <line class="grid" x1="20" y1="44" x2="400" y2="44"/>
-  <g class="whisker v-below"><line x1="244" y1="44" x2="355" y2="44"/><line x1="244" y1="37" x2="244" y2="51"/><line x1="355" y1="37" x2="355" y2="51"/></g>
-  <circle class="dot v-below" cx="312" cy="44" r="6"/>
+  <g class="whisker v-below"><line x1="244" y1="44" x2="355" y2="44"/><line x1="244" y1="40" x2="244" y2="48"/><line x1="355" y1="40" x2="355" y2="48"/></g>
+  <circle class="dot v-below" cx="312" cy="44" r="4"/>
   <text class="tick" x="312" y="20" text-anchor="middle">passed 23/30 (77%)</text>
   <text class="tick" x="20" y="74">0%</text>
   <text class="tick" x="244" y="74" text-anchor="middle">59%</text>
@@ -234,6 +223,17 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <p>Example: 23 of 30 passed (77%). The true rate is likely between 59% and 88%, so it is <strong>not safe</strong> yet at a 90% bar. The <strong>biggest saving, quality not held</strong> tile shows where the most money is if you accept that risk, or want to test it on more requests.</p>
 </div>
 </details>
+
+{% if v.next %}
+<details class="part" id="next" open>
+<summary><h2>What to do next</h2></summary>
+<div class="steps">
+{% for step in v.next %}
+<div class="step {{ step.kind }}"><h3>{{ step.title }}</h3><p>{{ step.body }}</p>{% for c in step.commands %}<pre><code>{{ c }}</code></pre>{% endfor %}</div>
+{% endfor %}
+</div>
+</details>
+{% endif %}
 
 {% if v.noise_floor %}
 <details class="part" id="noise-floor" open>

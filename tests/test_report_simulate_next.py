@@ -133,15 +133,19 @@ def test_the_batch_tip_is_conditional_and_skipped_when_already_batched():
     assert all(s.kind != "batch" for s in _steps({HAIKU: 10}, tasks=_tasks(batch=True)))
 
 
-def test_reports_lead_with_the_next_steps():
+def test_reports_put_the_next_steps_right_after_the_summary():
     result, outcomes = _run({HAIKU: 60})
 
     html = sim_report.render_html(result, outcomes, volumes={"summarise": 2000})
     markdown = sim_report.render_markdown(result, outcomes)
 
-    assert html.index('id="next"') < html.index('id="summary"')
+    assert html.index('id="summary"') < html.index('id="next"') < html.index('id="savings"')
     assert "Switch summarise: Opus 5.5 → Haiku 5.5" in html
-    assert markdown.index("## What to do next") < markdown.index("## Summary")
+    assert (
+        markdown.index("## Summary")
+        < markdown.index("## What to do next")
+        < markdown.index("## Savings by feature")
+    )
 
 
 def test_parse_volumes_accepts_commas_and_rejects_junk():
