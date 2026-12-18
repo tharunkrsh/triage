@@ -217,7 +217,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% if h.typical_safe_share is not none %}
   <div class="tile savings"><div class="label">Typical saving, quality passed</div><div class="value">{{ "%.0f%%" | format(h.typical_safe_share * 100) }} <small>cheaper</small></div></div>
 {% elif h.typical_any_share is not none %}
-  <div class="tile risky"><div class="label">Typical saving if you switch anyway</div><div class="value">{{ "%.0f%%" | format(h.typical_any_share * 100) }} <small>cheaper, but quality fell short</small></div></div>
+  <div class="tile risky"><div class="label">Typical saving if you switch anyway</div><div class="value">{{ "%.0f%%" | format(h.typical_any_share * 100) }} <small class="period">cheaper, but quality fell short</small></div></div>
 {% else %}
   <div class="tile"><div class="label">Typical saving</div><div class="value muted">–</div></div>
 {% endif %}
