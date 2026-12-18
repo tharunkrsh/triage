@@ -1,12 +1,14 @@
 """The route report: `triage-route.md` and `triage-route.html`, plus the plain-English headline.
 
 Everything shown comes from the `route.json` envelope (its held-out cross-validation metrics),
-so the report can never claim more than the file an app will load.
+so the report can never claim more than the file an app will load. The headline follows the
+envelope's `decision`, which the shipped threshold is validated against.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
 
@@ -14,6 +16,7 @@ from triage.report import route_charts
 from triage.report._jinja import HTML, MD
 from triage.report.format import model_name, usd
 from triage.route.models import OperatingPoint, RouteEnvelope
+from triage.route.signal import SIGNAL_ALPHA
 
 REPORT_STEM = "triage-route"
 
@@ -46,27 +49,86 @@ def _cost(point: OperatingPoint, arrow: str) -> str:
 
 
 def routes_anything(e: RouteEnvelope) -> bool:
-    return e.threshold is not None and e.cv.point.routed > 0
+    """Does the shipped `route.json` send any request to the candidate?"""
+    return e.decision in ("route", "route_all")
+
+
+def _held_out(e: RouteEnvelope, dash: str) -> str:
+    """'sent 30% to Haiku 5.5 at quality 91% [87-93%]': the router's held-out result."""
+    p = e.cv.point
+    return (
+        f"sent {p.share_routed:.0%} to {model_name(e.candidate_model)} at quality "
+        f"{p.quality.p_hat or 0.0:.0%} {_range(p, dash)}"
+    )
 
 
 def headline(e: RouteEnvelope, *, plain: bool = False) -> str:
-    """One sentence: what to route, how good it stays on held-out requests, what it saves.
+    """One sentence: what `route.json` does, how good it stays held out, what it saves.
 
+    It follows `e.decision`, the one recommendation the shipped file also follows.
     `plain` uses ASCII "-" and "->" for terminals whose code page lacks "–" and "→".
     """
     dash, arrow = ("-", "->") if plain else ("–", "→")
     what = f"{e.feature} requests" if e.feature else "requests"
-    point = e.cv.point
-    if not routes_anything(e):
+    cand, orig = model_name(e.candidate_model), model_name(e.original_model)
+    keep = f"Keep all {what} on {orig}"
+    point, every = e.cv.point, e.cv.route_all
+    if e.decision == "route":
         return (
-            f"Keep all {what} on {model_name(e.original_model)}: no threshold kept held-out "
-            f"quality at {e.cv.min_quality:.0%} while sending any to "
-            f"{model_name(e.candidate_model)}"
+            f"Send {point.share_routed:.0%} of {what} to {cand}: held-out quality "
+            f"{point.quality.p_hat or 0.0:.0%} {_range(point, dash)}{_cost(point, arrow)}"
         )
-    quality = point.quality.p_hat or 0.0
+    if e.decision == "route_all":
+        return (
+            f"Send all {what} to {cand}: held-out quality {every.quality.p_hat or 0.0:.0%} "
+            f"{_range(every, dash)}{_cost(every, arrow)}; the router found nothing better than "
+            "sending everything"
+        )
+    if e.decision == "keep_no_signal":
+        return (
+            f"{keep}: held out the router {_held_out(e, dash)}, not clearly better than "
+            f"sending a random {point.share_routed:.0%} (expected "
+            f"{e.cv.signal.random_quality:.0%}), so it shows no learned signal"
+        )
+    if e.decision == "keep_shipped_none":
+        return (
+            f"{keep} for now: held out the router {_held_out(e, dash)}, but fitted on all "
+            f"{e.shipped.n:,} requests it routes none of them"
+        )
     return (
-        f"Send {point.share_routed:.0%} of {what} to {model_name(e.candidate_model)}: "
-        f"held-out quality {quality:.0%} {_range(point, dash)}{_cost(point, arrow)}"
+        f"{keep}: no threshold kept held-out quality at {e.cv.min_quality:.0%} while "
+        f"sending any to {cand}"
+    )
+
+
+def shipped_line(e: RouteEnvelope) -> str:
+    """What the shipped `route.json` does, next to the held-out share."""
+    s, cand = e.shipped, model_name(e.candidate_model)
+    if e.threshold is None:
+        return (
+            f"route.json never routes: every request stays on {model_name(e.original_model)} "
+            f"(held out, the recipe sent {e.cv.point.share_routed:.0%})"
+        )
+    return (
+        f"route.json sends {s.share_routed:.0%} of the {s.n:,} labelled requests to {cand} "
+        f"at threshold {e.threshold:.4f} (held out: {e.cv.point.share_routed:.0%})"
+    )
+
+
+def signal_line(e: RouteEnvelope) -> str:
+    """The router against random routing at the same share, in words."""
+    sig, p = e.cv.signal, e.cv.point
+    auc = f"Held-out AUC {sig.auc:.2f} (0.50 is guessing). " if sig.auc is not None else ""
+    if sig.p_value is None:
+        return f"{auc}Nothing was routed held out, so there is no routing to test."
+    if p.routed == p.n:
+        return f"{auc}Held out the router sent every request, so there was no choice to test."
+    verdict = "better than random" if sig.learned else "not clearly better than random"
+    return (
+        f"{auc}Sending a random {p.share_routed:.0%} would keep quality at "
+        f"{sig.random_quality:.0%} on average. The chance that a random pick of that size "
+        f"fails as rarely as the router's did is p = {sig.p_value:.3f} (one-sided "
+        f"hypergeometric test; below {SIGNAL_ALPHA} counts as a learned signal): {verdict}."
     )
 
 
@@ -74,7 +136,8 @@ def caution(e: RouteEnvelope) -> str | None:
     """A warning when the held-out result does not clearly clear the bar."""
     if not routes_anything(e):
         return None
-    q, bar = e.cv.point.quality, e.cv.min_quality
+    point = e.cv.point if e.decision == "route" else e.cv.route_all
+    q, bar = point.quality, e.cv.min_quality
     if (q.p_hat or 0.0) < bar:
         return (
             f"On held-out requests the router's quality ({q.p_hat:.0%}) is below your "
@@ -89,19 +152,43 @@ def caution(e: RouteEnvelope) -> str | None:
     return None
 
 
+class RandomRow(NamedTuple):
+    """Random routing at the router's held-out share: expected quality and cost."""
+
+    share: float
+    quality: float
+    cost_per_1k: Decimal | None
+    saving: float | None
+
+
+def _random_row(e: RouteEnvelope) -> RandomRow:
+    share, every = e.cv.point.share_routed, e.cv.route_all.cost
+    cost = saving = None
+    if every is not None:
+        cost = every.original_per_1k + (every.routed_per_1k - every.original_per_1k) * Decimal(
+            str(share)
+        )
+        if every.saving_share is not None:
+            saving = share * every.saving_share
+    return RandomRow(share, e.cv.signal.random_quality, cost, saving)
+
+
 def _context(e: RouteEnvelope, generated_at: datetime | None) -> dict[str, object]:
     when = generated_at if generated_at is not None else e.generated_at
     return {
         "e": e,
         "headline": headline(e),
         "caution": caution(e),
-        "routes": routes_anything(e),
+        "shipped_line": shipped_line(e),
+        "signal_line": signal_line(e),
+        "random_row": _random_row(e),
         "chart": route_charts.build_route_chart(e.cv),
         "marks": {"radius": route_charts.RADIUS, "cap": route_charts.CAP},
         "snippet": SNIPPET.format(candidate=e.candidate_model, original=e.original_model),
         "rows": [
             ("Always the original", None),
             ("This router", e.cv.point),
+            ("Random, same share", "random"),
             ("Perfect router", e.cv.oracle),
             ("Route everything", e.cv.route_all),
         ],

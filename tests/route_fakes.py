@@ -88,23 +88,27 @@ def write_run_folder(
     *,
     feature: str = "invoice-extraction",
     extra: list[CandidateOutcome] | None = None,
+    prompt_versions: tuple[str | None, ...] = (None,),
 ) -> Path:
     """A folder like a paid `triage simulate` run leaves behind, plus its replay file.
 
     Each request becomes a replay line on Opus (with logged usage) and a graded Haiku
     outcome; `extra` adds more outcome lines (errored, ungraded, noise floor ...).
+    Request i runs prompt version `prompt_versions[i % len(prompt_versions)]`.
     Returns the replay file's path.
     """
     folder.mkdir(parents=True, exist_ok=True)
     replay = folder / "replay.jsonl"
     lines = []
     outcomes = []
-    for r in requests:
+    for i, r in enumerate(requests):
+        version = prompt_versions[i % len(prompt_versions)]
         lines.append(
             json.dumps(
                 {
                     "task_id": r.task_id,
                     "feature": feature,
+                    "prompt_version": version,
                     "model": OPUS,
                     "messages": [{"role": "user", "content": r.text}],
                     "baseline_response": "Total: $1.00",
@@ -116,6 +120,7 @@ def write_run_folder(
             CandidateOutcome(
                 task_id=r.task_id,
                 feature=feature,
+                prompt_version=version,
                 model=HAIKU,
                 status="succeeded",
                 response=ResponseContent(text="Total: $1.00"),

@@ -102,3 +102,31 @@ def test_too_few_labels_says_how_many_more(labelled, passed, needs):
 def test_enough_labels_passes_the_guard():
     counts = LabelCounts(labelled=100, passed=80, failed=20, unlabelled=0, missing_text=0)
     assert too_few_labels(counts) is None
+
+
+def test_several_prompt_versions_are_never_pooled(real_table):
+    tasks = [_task(i) for i in range(4)]
+    outcomes = [
+        _outcome(0, True, prompt_version="v1"),
+        _outcome(1, False, prompt_version="v1"),
+        _outcome(2, True, prompt_version="v2"),
+        _outcome(3, True),  # no version recorded
+    ]
+    with pytest.raises(ValueError, match="several prompt versions .*--prompt-version"):
+        build_route_data(outcomes, tasks, pricing=real_table)
+    data = build_route_data(outcomes, tasks, pricing=real_table, prompt_version="v1")
+    assert data.prompt_version == "v1"
+    assert [r.task_id for r in data.requests] == ["t0", "t1"]
+    unversioned = build_route_data(
+        outcomes, tasks, pricing=real_table, prompt_version="(no prompt version)"
+    )
+    assert unversioned.prompt_version is None and unversioned.counts.labelled == 1
+    with pytest.raises(ValueError, match="no prompt version 'v3'"):
+        build_route_data(outcomes, tasks, pricing=real_table, prompt_version="v3")
+
+
+def test_one_prompt_version_is_picked_and_recorded(real_table):
+    tasks = [_task(0), _task(1)]
+    outcomes = [_outcome(0, True, prompt_version="v2"), _outcome(1, False, prompt_version="v2")]
+    data = build_route_data(outcomes, tasks, pricing=real_table)
+    assert data.prompt_version == "v2" and data.counts.labelled == 2

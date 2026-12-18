@@ -525,13 +525,29 @@ user message plus its length and shape, and a logistic regression. The default q
 **Every figure is honest about the data.** It is measured with K-fold cross-validation
 (`--folds 5`) on requests the router never trained on, and each fold picks its routing
 threshold on its own training folds only. Quality comes with a Wilson 95% range. The report
-compares the router with a perfect router and with sending everything, and draws the share
-routed against quality as a curve. Costs are the real per-request costs from the run and your
-logged usage.
+compares the router with a perfect router, with sending everything, and with **random routing
+at the same share**, and draws the share routed against quality as a curve. Costs are the real
+per-request costs from the run and your logged usage.
+
+**It must beat random routing.** Quality counts every request kept on the original as a pass,
+so even a router with no skill clears a 90% bar by sending a small enough random slice: send a
+random 30% to a model that passes 70% and quality stays at 1 - 0.3 x 0.3 = 91%. So the report
+shows that no-skill baseline next to the router, plus a signal check: how likely it is that a
+random pick of the same size fails as rarely as the router's held-out picks did (a one-sided
+hypergeometric test; below 0.05 counts as a learned signal), and the held-out AUC. Without a
+signal it recommends keeping everything on the original (or sending everything, when that
+alone clears the bar), and `route.json` ships no threshold.
+
+**The report and `route.json` always agree.** The headline is the file's `decision`: `route`,
+`route_all`, or a `keep_*` reason. The report also says what the shipped threshold does to the
+labelled requests next to the held-out share; if the router fitted on all the data would route
+none of them, it says so and recommends keeping everything.
 
 **It refuses to guess.** With fewer than 100 labelled requests, or fewer than 20 that pass or
 20 that fail, it exits with code 2, prints the counts and says how many more it needs.
-Errored and ungraded requests and `--noise-floor` replays are never labels.
+Errored and ungraded requests and `--noise-floor` replays are never labels. Outcomes from
+different prompt versions are never pooled: if the feature ran several, pick one with
+`--prompt-version` (it is recorded in `route.json`).
 
 **Use it at runtime without scikit-learn.** `route.json` holds the whole router (vocabulary,
 weights, threshold, both model ids). The loader is plain Python, so you can install triage or
@@ -547,8 +563,8 @@ response = client.messages.create(model=model, max_tokens=1024, messages=message
 
 **When it's worth it:** when a cheaper model fails a feature's quality bar overall, but its
 failures look different from its successes (longer inputs, a certain kind of document). If
-the failures look random, the router finds nothing and says to keep everything on the
-original.
+the failures look random, the router does no better than random routing at the same share,
+and the report says there is no learned signal and keeps everything on the original.
 
 **Limits:** it is only valid for traffic like the logs it learned from. Retrain it when your
 prompts, request mix or models change. It sees only the last user message, not the system

@@ -25,7 +25,7 @@ from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import model_name
 from triage.report.json_out import SIMULATE_JSON, load_simulation_envelope
 from triage.report.outcomes_out import OUTCOMES_JSONL, load_outcomes_file
-from triage.report.route import caution, headline, write_route_reports
+from triage.report.route import caution, headline, shipped_line, write_route_reports
 from triage.route.data import RouteData, build_route_data, too_few_labels
 from triage.route.models import write_route_json
 
@@ -47,15 +47,22 @@ def _trainer() -> ModuleType:
 
 def _print_counts(data: RouteData) -> None:
     c = data.counts
+    version = f" (prompt {data.prompt_version})" if data.prompt_version else ""
     console.print(
-        f"{escape(data.feature_label)} on {escape(model_name(data.candidate_model))}: "
+        f"{escape(data.feature_label + version)} on {escape(model_name(data.candidate_model))}: "
         f"{c.labelled:,} labelled requests ({c.passed:,} passed, {c.failed:,} failed); "
         f"left out {c.unlabelled:,} errored or ungraded and {c.missing_text:,} not in the "
         "replay file."
     )
 
 
-def _load(folder: Path, replay: str | None, candidate: str | None, feature: str | None):
+def _load(
+    folder: Path,
+    replay: str | None,
+    candidate: str | None,
+    feature: str | None,
+    prompt_version: str | None,
+) -> RouteData:
     envelope = load_simulation_envelope(folder)
     saved = load_outcomes_file(folder)
     check_same_run(envelope, saved)
@@ -70,6 +77,7 @@ def _load(folder: Path, replay: str | None, candidate: str | None, feature: str 
         pricing=PricingTable.load(),
         candidate=candidate,
         feature=feature,
+        prompt_version=prompt_version,
     )
 
 
@@ -101,6 +109,14 @@ def route(
         str | None,
         typer.Option("--feature", metavar="NAME", help="The feature to learn (if several)."),
     ] = None,
+    prompt_version: Annotated[
+        str | None,
+        typer.Option(
+            "--prompt-version",
+            metavar="VERSION",
+            help="The prompt version to learn (if the feature ran several; never pooled).",
+        ),
+    ] = None,
     min_quality: Annotated[
         float,
         typer.Option(
@@ -127,7 +143,7 @@ def route(
     if not folder.is_dir():
         raise fail(f"no such folder: {folder}")
     try:
-        data = _load(folder, replay, candidate, feature)
+        data = _load(folder, replay, candidate, feature, prompt_version)
     except (OSError, UnknownModelError, ValueError) as exc:  # IngestError included
         raise fail(str(exc)) from exc
     _print_counts(data)
@@ -152,4 +168,5 @@ def route(
     warning = caution(envelope)
     if warning:
         console.print(f"[yellow]caution:[/yellow] {escape(warning)}")
+    console.print(f"{escape(shipped_line(envelope))}.")
     echo_written(json_path, written.md, written.html)

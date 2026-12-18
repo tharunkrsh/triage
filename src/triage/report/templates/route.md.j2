@@ -18,12 +18,14 @@ A learned router reads each {{ feature }} request and predicts whether {{ e.cand
 {% for name, row in rows %}
 {% if row is none %}
 | {{ name }} | 0% | 100% (the reference) | {% if p.cost %}{{ p.cost.original_per_1k | usd }}{% else %}–{% endif %} | – |
+{% elif row is string %}
+| {{ name }} | {{ "%.0f%%" | format(random_row.share * 100) }} | {{ "%.0f%%" | format(random_row.quality * 100) }} (expected) | {% if random_row.cost_per_1k is not none %}{{ random_row.cost_per_1k | usd }}{% else %}–{% endif %} | {% if random_row.saving is not none %}{{ "%.0f%%" | format(random_row.saving * 100) }}{% else %}–{% endif %} |
 {% else %}
 | {{ name }} | {{ "%.0f%%" | format(row.share_routed * 100) }} ({{ row.routed | tokens }}/{{ row.n | tokens }}) | {{ row.quality | ci }} | {% if row.cost %}{{ row.cost.routed_per_1k | usd }}{% else %}–{% endif %} | {% if row.cost and row.cost.saving_share is not none %}{{ "%.0f%%" | format(row.cost.saving_share * 100) }}{% else %}–{% endif %} |
 {% endif %}
 {% endfor %}
 
-"Quality" counts a request as passing when it stayed on {{ e.original_model | model_name }} (its answer is the reference) or went to {{ e.candidate_model | model_name }} and passed. The perfect router knows the answers in advance; no real router gets there.
+"Quality" counts a request as passing when it stayed on {{ e.original_model | model_name }} (its answer is the reference) or went to {{ e.candidate_model | model_name }} and passed. The perfect router knows the answers in advance; no real router gets there. "Random, same share" sends the router's share at random: a router is only worth shipping when it beats that.
 
 ## Share routed vs quality (held out)
 
@@ -35,9 +37,11 @@ A learned router reads each {{ feature }} request and predicts whether {{ e.cand
 
 ## The data
 
+- Prompt version: {{ e.prompt_version or "none recorded" }} (a router learns from one prompt version only).
 - Labelled requests: {{ e.labels.labelled | tokens }} ({{ e.labels.passed | tokens }} passed, {{ e.labels.failed | tokens }} failed on {{ e.candidate_model | model_name }}).
 - Left out: {{ e.labels.unlabelled | tokens }} errored or ungraded, {{ e.labels.missing_text | tokens }} not found in the replay file.
-- Threshold shipped in `route.json`: {% if e.threshold is not none %}{{ "%.4f" | format(e.threshold) }}{% else %}none (never route){% endif %}. Per fold: {% for t in cv.fold_thresholds %}{% if t is not none %}{{ "%.3f" | format(t) }}{% else %}none{% endif %}{{ ", " if not loop.last }}{% endfor %}.
+- Signal check: {{ signal_line }}
+- Shipped: {{ shipped_line }}. Per-fold thresholds: {% for t in cv.fold_thresholds %}{% if t is not none %}{{ "%.3f" | format(t) }}{% else %}none{% endif %}{{ ", " if not loop.last }}{% endfor %}.
 - Quality bar {{ "%.0f%%" | format(cv.min_quality * 100) }}, seed {{ cv.seed }}.{% if p.cost %} Costs use the {{ p.cost.priced | tokens }} requests with logged usage, at standard rates.{% endif %}
 
 

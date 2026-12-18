@@ -1,11 +1,13 @@
 """The route report: plain-English headline, caution, chart and both formats."""
 
 import pytest
+from pydantic import ValidationError
 
 from tests.route_fakes import route_data, synthetic_requests
 from triage.report import route as report
 from triage.report.route_charts import build_route_chart
 from triage.route.evaluate import train_route
+from triage.route.models import RouteEnvelope
 from triage.simulate.stats import wilson_interval
 
 
@@ -32,11 +34,47 @@ def test_headline_reads_like_the_recommendation(envelope):
     assert "→" not in plain and "–" not in plain and " -> $" in plain
 
 
-def test_headline_when_nothing_is_routed(envelope):
-    none = envelope.model_copy(update={"threshold": None})
-    text = report.headline(none)
-    assert text.startswith("Keep all invoice-extraction requests on Opus 5.5")
-    assert report.caution(none) is None
+def _decided(envelope, decision, threshold, routed):
+    """The envelope re-validated with another decision (model_copy would skip the check)."""
+    raw = envelope.model_dump()
+    raw.update(decision=decision, threshold=threshold)
+    raw["shipped"] = {"routed": routed, "n": envelope.shipped.n}
+    return RouteEnvelope.model_validate(raw)
+
+
+def test_headline_follows_the_decision_not_the_threshold(envelope):
+    """Held out the folds routed some requests; every keep headline must say so, not claim
+    that no threshold routed anything (the review's reverse mismatch)."""
+    held = f"sent {envelope.cv.point.share_routed:.0%} to Haiku 5.5"
+    shipped_none = _decided(envelope, "keep_shipped_none", None, 0)
+    text = report.headline(shipped_none)
+    assert text.startswith("Keep all invoice-extraction requests on Opus 5.5 for now")
+    assert held in text and "fitted on all 150 requests it routes none of them" in text
+    no_signal = _decided(envelope, "keep_no_signal", None, 0)
+    assert "not clearly better than sending a random" in report.headline(no_signal)
+    for keep in (shipped_none, no_signal):
+        assert report.caution(keep) is None and not report.routes_anything(keep)
+        assert report.shipped_line(keep).startswith("route.json never routes")
+    no_threshold = _decided(envelope, "keep_no_threshold", None, 0)
+    assert "no threshold kept held-out quality at 90%" in report.headline(no_threshold)
+
+
+def test_decision_and_shipped_threshold_cannot_disagree(envelope):
+    with pytest.raises(ValidationError, match="disagrees"):
+        _decided(envelope, "route", None, 0)  # recommends routing, file never routes
+    with pytest.raises(ValidationError, match="disagrees"):
+        _decided(envelope, "route", 0.9, 0)  # threshold above every labelled request
+    with pytest.raises(ValidationError, match="disagrees"):
+        _decided(envelope, "keep_no_signal", envelope.threshold, envelope.shipped.routed)
+    with pytest.raises(ValidationError, match="disagrees"):
+        _decided(envelope, "route_all", 0.3, envelope.shipped.routed)
+
+
+def test_shipped_line_sits_next_to_the_held_out_share(envelope):
+    line = report.shipped_line(envelope)
+    s = envelope.shipped
+    assert f"route.json sends {s.share_routed:.0%} of the 150 labelled requests" in line
+    assert f"held out: {envelope.cv.point.share_routed:.0%}" in line
 
 
 def test_caution_when_held_out_quality_misses_the_bar(envelope):
@@ -54,6 +92,10 @@ def test_chart_stays_inside_its_frame(envelope):
     assert {m.role for m in chart.marks} == {"router", "oracle", "all", "none"}
     for m in chart.marks:
         assert fr.left <= m.x <= fr.right and fr.top <= m.y <= fr.bottom
+    x1, y1, x2, y2 = chart.no_skill  # random routing: from route nothing to route everything
+    role = {m.role: m for m in chart.marks}
+    assert (x1, y1) == (role["none"].x, role["none"].y)
+    assert (x2, y2) == (role["all"].x, role["all"].y)
     router = next(m for m in chart.marks if m.role == "router")
     assert router.y_high <= router.y <= router.y_low
     for pair in chart.path.split():
@@ -68,7 +110,18 @@ def test_reports_render_and_write(tmp_path, envelope):
     headline = report.headline(envelope)
     assert f"**{headline}.**" in md
     assert headline in html.replace("&#34;", '"')
-    for needle in ("Routing compared", "The data", "How to use it", "Limits"):
-        assert needle in md and needle in html
+    for needle in (
+        "Routing compared",
+        "The data",
+        "How to use it",
+        "Limits",
+        "Random, same share",
+        "Signal check",
+        "better than random",
+        "Prompt version: none recorded",
+        report.shipped_line(envelope),
+    ):
+        assert needle in md and needle in html, needle
+    assert 'class="noskill"' in html
     assert "from triage.route import choose, load_route, request_text" in md
     assert "150 (" in md  # the label counts

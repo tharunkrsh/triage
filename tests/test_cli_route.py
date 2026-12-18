@@ -46,11 +46,13 @@ def test_route_end_to_end(tmp_path):
     assert "200 labelled requests" in text and "1 errored or ungraded" in text
     assert "Send " in text and "of invoice-extraction requests to Haiku 5.5" in text
     assert "held-out quality" in text and "->" in text
+    assert "route.json sends " in text and "of the 200 labelled requests" in text
 
     envelope = load_route_file(out)
     assert envelope.feature == "invoice-extraction"
     assert envelope.original_model == OPUS and envelope.candidate_model == HAIKU
     assert envelope.labels.labelled == 200 and envelope.cv.folds == 3
+    assert envelope.decision == "route" and envelope.prompt_version is None
     route = runtime.load_route(out / "route.json")
     hard = (
         "Extract the total and vendor from this invoice from Globex.\n"
@@ -134,3 +136,22 @@ def test_route_json_is_versioned(tmp_path):
     assert runner.invoke(app, ["route", str(run), "--folds", "2"]).exit_code == 0
     raw = json.loads((run / "route.json").read_text(encoding="utf-8"))
     assert raw["schema_version"] == 1 and raw["kind"] == "route" and raw["triage_version"]
+
+
+def test_several_prompt_versions_need_a_choice(tmp_path):
+    run = tmp_path / "run"
+    write_run_folder(run, synthetic_requests(240, seed=3), prompt_versions=("v1", "v2"))
+    refused = runner.invoke(app, ["route", str(run), "--folds", "2"])
+    assert refused.exit_code == 1
+    text = _flat(refused.output)
+    assert "several prompt versions (v1, v2)" in text and "--prompt-version" in text
+    assert not (run / "route.json").exists()
+
+    result = runner.invoke(app, ["route", str(run), "--prompt-version", "v2", "--folds", "2"])
+    assert result.exit_code == 0, result.output
+    assert "invoice-extraction (prompt v2) on Haiku 5.5: 120 labelled requests" in _flat(
+        result.output
+    )
+    envelope = load_route_file(run)
+    assert envelope.prompt_version == "v2" and envelope.labels.labelled == 120
+    assert "Prompt version: v2" in (run / "triage-route.md").read_text(encoding="utf-8")

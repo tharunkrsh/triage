@@ -23,6 +23,7 @@ svg .axis { stroke: var(--muted); stroke-opacity: 0.9; stroke-width: 1.5; }
 svg .arrowhead { fill: var(--muted); }
 svg text.axis-title { fill: var(--muted); font-size: 12px; font-weight: 600; }
 svg .curve { fill: none; stroke: var(--accent); stroke-width: 2; }
+svg .noskill { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
 svg .whisker line { stroke: var(--accent); stroke-width: 1.5; }
 svg text.label { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
 svg circle.dot { stroke-width: 2; }
@@ -49,7 +50,7 @@ svg circle.r-none { fill: var(--muted); stroke: var(--muted); }
 <p class="headline">{{ headline }}.</p>
 {% if caution %}<p class="callout warn">{{ caution }}</p>{% endif %}
 <div class="tiles">
-  <div class="tile switch"><div class="label">Sent to {{ cand }}</div><div class="value">{{ "%.0f%%" | format(p.share_routed * 100) }} <small>{{ p.routed | tokens }} of {{ p.n | tokens }}</small></div></div>
+  <div class="tile switch"><div class="label">Sent to {{ cand }}, held out</div><div class="value">{{ "%.0f%%" | format(p.share_routed * 100) }} <small>{{ p.routed | tokens }} of {{ p.n | tokens }}</small></div></div>
   <div class="tile"><div class="label">Held-out quality, 95% range</div><div class="value">{% if p.quality.p_hat is not none %}{{ "%.0f%%" | format(p.quality.p_hat * 100) }}{% else %}–{% endif %} <small>{{ "%.0f" | format(p.quality.low * 100) }}–{{ "%.0f" | format(p.quality.high * 100) }}%</small></div></div>
 {% if p.cost %}
   <div class="tile"><div class="label">Cost per 1,000 requests</div><div class="value">{{ p.cost.routed_per_1k | usd }} <small>was {{ p.cost.original_per_1k | usd }}</small></div></div>
@@ -78,6 +79,7 @@ svg circle.r-none { fill: var(--muted); stroke: var(--muted); }
 {% for t in c.x_ticks %}
   <text class="tick" x="{{ t.pos }}" y="{{ fr.bottom + 17 }}" text-anchor="middle">{{ t.text }}</text>
 {% endfor %}
+  <line class="noskill" x1="{{ c.no_skill[0] }}" y1="{{ c.no_skill[1] }}" x2="{{ c.no_skill[2] }}" y2="{{ c.no_skill[3] }}"/>
   <polyline class="curve" points="{{ c.path }}"/>
 {% for m in c.marks %}
 {% if m.y_low is not none %}
@@ -93,7 +95,7 @@ svg circle.r-none { fill: var(--muted); stroke: var(--muted); }
   <text class="label" x="{{ m.label.x }}" y="{{ m.label.y }}" text-anchor="{{ m.label.anchor }}">{{ m.text }}</text>
 {% endfor %}
 </svg>
-<p class="note">The line sweeps one threshold from 0 to 1 over the held-out scores. The router's dot uses each fold's own threshold, so it can sit just off the line; its bar is the 95% range.</p>
+<p class="note">The line sweeps one threshold from 0 to 1 over the held-out scores. The router's dot uses each fold's own threshold, so it can sit just off the line; its bar is the 95% range. The dashed line is random routing (no skill): a useful router sits above it.</p>
 </div>
 </section>
 
@@ -105,21 +107,25 @@ svg circle.r-none { fill: var(--muted); stroke: var(--muted); }
 {% for name, row in rows %}
 {% if row is none %}
 <tr><td>{{ name }}</td><td class="num">0%</td><td>100% (the reference)</td><td class="num">{% if p.cost %}{{ p.cost.original_per_1k | usd }}{% else %}–{% endif %}</td><td class="num">–</td></tr>
+{% elif row is string %}
+<tr><td>{{ name }}</td><td class="num">{{ "%.0f%%" | format(random_row.share * 100) }}</td><td>{{ "%.0f%%" | format(random_row.quality * 100) }} (expected)</td><td class="num">{% if random_row.cost_per_1k is not none %}{{ random_row.cost_per_1k | usd }}{% else %}–{% endif %}</td><td class="num">{% if random_row.saving is not none %}{{ "%.0f%%" | format(random_row.saving * 100) }}{% else %}–{% endif %}</td></tr>
 {% else %}
 <tr><td>{{ name }}</td><td class="num">{{ "%.0f%%" | format(row.share_routed * 100) }} <span class="sub-inline">({{ row.routed | tokens }}/{{ row.n | tokens }})</span></td><td>{{ row.quality | ci }}</td><td class="num">{% if row.cost %}{{ row.cost.routed_per_1k | usd }}{% else %}–{% endif %}</td><td class="num">{% if row.cost and row.cost.saving_share is not none %}{{ "%.0f%%" | format(row.cost.saving_share * 100) }}{% else %}–{% endif %}</td></tr>
 {% endif %}
 {% endfor %}
 </tbody>
 </table>
-<p class="note">"Quality" counts a request as passing when it stayed on {{ orig }} (its answer is the reference) or went to {{ cand }} and passed. The perfect router knows the answers in advance; no real router gets there.</p>
+<p class="note">"Quality" counts a request as passing when it stayed on {{ orig }} (its answer is the reference) or went to {{ cand }} and passed. The perfect router knows the answers in advance; no real router gets there. "Random, same share" sends the router's share at random: a router is only worth shipping when it beats that.</p>
 </section>
 
 <section class="part" id="data">
 <h2>The data</h2>
 <ul>
+<li>Prompt version: {{ e.prompt_version or "none recorded" }} (a router learns from one prompt version only).</li>
 <li>Labelled requests: <strong>{{ e.labels.labelled | tokens }}</strong> ({{ e.labels.passed | tokens }} passed, {{ e.labels.failed | tokens }} failed on {{ cand }}).</li>
 <li>Left out: {{ e.labels.unlabelled | tokens }} errored or ungraded, {{ e.labels.missing_text | tokens }} not found in the replay file.</li>
-<li>Threshold shipped in <code>route.json</code>: {% if e.threshold is not none %}{{ "%.4f" | format(e.threshold) }}{% else %}none (never route){% endif %}. Per fold: {% for t in cv.fold_thresholds %}{% if t is not none %}{{ "%.3f" | format(t) }}{% else %}none{% endif %}{{ ", " if not loop.last }}{% endfor %}.</li>
+<li>Signal check: {{ signal_line }}</li>
+<li>Shipped: {{ shipped_line }}. Per-fold thresholds: {% for t in cv.fold_thresholds %}{% if t is not none %}{{ "%.3f" | format(t) }}{% else %}none{% endif %}{{ ", " if not loop.last }}{% endfor %}.</li>
 <li>Quality bar {{ "%.0f%%" | format(cv.min_quality * 100) }}, seed {{ cv.seed }}.{% if p.cost %} Costs use the {{ p.cost.priced | tokens }} requests with logged usage, at standard rates.{% endif %}</li>
 </ul>
 </section>

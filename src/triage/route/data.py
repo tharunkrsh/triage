@@ -20,6 +20,7 @@ from triage.simulate.models import USD, CandidateOutcome, ReplayTask
 MIN_LABELLED = 100  # labelled requests below which `triage route` refuses to recommend
 MIN_PER_CLASS = 20  # ... and passes or failures below which it refuses
 NO_FEATURE = "(no feature)"
+NO_VERSION = "(no prompt version)"
 
 
 class _Strict(BaseModel):
@@ -44,6 +45,7 @@ class LabelCounts(_Strict):
 
 class RouteData(_Strict):
     feature: str | None
+    prompt_version: str | None = None
     original_model: str
     candidate_model: str
     requests: list[LabelledRequest]
@@ -109,12 +111,15 @@ def build_route_data(
     pricing: PricingTable,
     candidate: str | None = None,
     feature: str | None = None,
+    prompt_version: str | None = None,
 ) -> RouteData:
-    """The labelled requests for one (feature, candidate model) pair of a run.
+    """The labelled requests for one (feature, prompt version, candidate model) of a run.
 
-    `candidate` and `feature` may be left out when the run has only one of each. A feature
-    whose requests ran on more than one production model is refused: the router could not
-    say which model "original" means.
+    `candidate`, `feature` and `prompt_version` may be left out when the run has only one of
+    each. Outcomes from several prompt versions are never pooled: the app runs one system
+    prompt, and the router only sees the user message. A feature whose requests ran on more
+    than one production model is refused: the router could not say which model "original"
+    means.
     """
     rows = [o for o in outcomes if not o.noise_floor]
     models = sorted({o.model for o in rows})
@@ -128,6 +133,15 @@ def build_route_data(
     chosen = _pick(feature, features, "feature", "--feature")
     wanted = None if chosen == NO_FEATURE else chosen
     rows = [o for o in rows if o.feature == wanted]
+    versions = sorted({o.prompt_version or NO_VERSION for o in rows})
+    if prompt_version is None and len(versions) > 1:
+        raise ValueError(
+            f"{chosen} ran several prompt versions ({', '.join(versions)}): a router learns "
+            "from one prompt's outcomes, pick one with --prompt-version"
+        )
+    picked = _pick(prompt_version, versions, "prompt version", "--prompt-version")
+    version = None if picked == NO_VERSION else picked
+    rows = [o for o in rows if o.prompt_version == version]
     by_id = {t.task_id: t for t in tasks if t.feature == wanted}
     sent = [by_id[o.task_id] for o in rows if o.task_id in by_id]
     originals = sorted({_resolve(t.baseline_model, pricing) for t in sent})
@@ -168,6 +182,7 @@ def build_route_data(
     )
     return RouteData(
         feature=wanted,
+        prompt_version=version,
         original_model=originals[0],
         candidate_model=model,
         requests=requests,

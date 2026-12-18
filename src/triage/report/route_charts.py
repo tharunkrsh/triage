@@ -2,7 +2,8 @@
 
 One chart answers one question: how much traffic can go to the cheaper model before quality
 drops below the bar? The curve sweeps one threshold over the held-out scores; dots mark the
-chosen router (with its 95% range), a perfect router, sending everything, and sending nothing.
+chosen router (with its 95% range), a perfect router, sending everything, and sending nothing;
+a dashed line joins the last two: random routing, the no-skill baseline a router must beat.
 Same frame, safe zone and label placement as the simulate charts; the template only draws it.
 """
 
@@ -49,6 +50,7 @@ class RouteMark(_Model):
 class RouteChart(_Model):
     frame: Frame
     path: str  # SVG polyline points of the curve
+    no_skill: tuple[float, float, float, float]  # x1, y1, x2, y2: random routing
     marks: list[RouteMark]
     grid: list[Tick]  # y gridlines
     x_ticks: list[Tick]
@@ -86,9 +88,12 @@ def build_route_chart(metrics: RouteMetrics, frame: Frame = FRAME) -> RouteChart
         Box(x_of(s) - RADIUS - 1, y_of(q) - RADIUS - 1, x_of(s) + RADIUS + 1, y_of(q) + RADIUS + 1)
         for _, _, s, q in spots
     ]
-    # Keep labels off the curve too: a thin box along each of its segments.
+    # Keep labels off the curve and the no-skill line: a thin box along each segment.
     corners = [(x_of(s), y_of(q)) for s, q in [(0.0, 1.0), *pts]]
-    for (xa, ya), (xb, yb) in zip(corners, corners[1:], strict=False):
+    no_skill = (x_of(0.0), y_of(1.0), x_of(1.0), y_of(_p(every.quality)))
+    segments = list(zip(corners, corners[1:], strict=False))
+    segments.append((no_skill[:2], no_skill[2:]))
+    for (xa, ya), (xb, yb) in segments:
         steps = max(1, int(max(abs(xb - xa), abs(yb - ya)) // 8))
         for k in range(steps + 1):
             cx, cy = xa + (xb - xa) * k / steps, ya + (yb - ya) * k / steps
@@ -114,6 +119,7 @@ def build_route_chart(metrics: RouteMetrics, frame: Frame = FRAME) -> RouteChart
     return RouteChart(
         frame=frame,
         path=path,
+        no_skill=no_skill,
         marks=marks,
         grid=[Tick(pos=y_of(r), text=f"{r:.0%}") for r in steps],
         x_ticks=[Tick(pos=x_of(s), text=f"{s:.0%}") for s in X_SHARES],

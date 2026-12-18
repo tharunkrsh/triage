@@ -61,6 +61,21 @@ class CurvePoint(_Strict):
     quality: float
 
 
+class SignalCheck(_Strict):
+    """Did the router learn anything, or would sending the same share at random do as well?
+
+    Routed quality counts every request kept on the original as a pass, so even a router
+    with no skill clears a bar by routing a small enough slice. The no-skill baseline is
+    random routing at the router's held-out share; the test asks how likely so few routed
+    failures would be if the routed requests were a random draw.
+    """
+
+    auc: float | None  # held-out ranking of passes above failures: 0.5 = guessing, 1 = perfect
+    random_quality: float  # expected quality of sending the same share at random
+    p_value: float | None  # one-sided hypergeometric test; None when nothing is routed
+    learned: bool  # p_value below the significance level
+
+
 class RouteMetrics(_Strict):
     """Stratified cross-validation results: every figure is on held-out requests."""
 
@@ -72,6 +87,7 @@ class RouteMetrics(_Strict):
     oracle: OperatingPoint  # a perfect router: exactly the requests the candidate passes
     route_all: OperatingPoint  # every request to the candidate
     curve: list[CurvePoint]  # one fixed threshold for all held-out requests
+    signal: SignalCheck  # the router against random routing at the same share
 
 
 # --------------------------------------------------------------------------- route.json
@@ -115,6 +131,28 @@ class NumericFeatures(_Strict):
         return self
 
 
+# What `route.json` recommends, and why. Every "keep" ships no threshold (never route).
+Decision = Literal[
+    "route",  # a learned signal, and the shipped router routes some requests
+    "route_all",  # no learned signal, but sending everything clears the bar
+    "keep_no_threshold",  # held out, no fold's threshold routed anything
+    "keep_no_signal",  # held-out routing was no better than random routing
+    "keep_shipped_none",  # a signal held out, but the router fitted on all data routes nothing
+]
+KEEPS = ("keep_no_threshold", "keep_no_signal", "keep_shipped_none")
+
+
+class ShippedRouting(_Strict):
+    """What the shipped `route.json` does to the labelled requests it was fitted on."""
+
+    routed: int = Field(ge=0)
+    n: int = Field(ge=0)
+
+    @property
+    def share_routed(self) -> float:
+        return self.routed / self.n if self.n else 0.0
+
+
 class RouteEnvelope(_Strict):
     schema_version: Literal[1] = ROUTE_SCHEMA_VERSION
     kind: Literal["route"] = "route"
@@ -122,8 +160,10 @@ class RouteEnvelope(_Strict):
     source: str  # the simulate run folder
     generated_at: AwareDatetime = Field(default_factory=_now)
     feature: str | None
+    prompt_version: str | None
     original_model: str
     candidate_model: str
+    decision: Decision
     # Route when the score is at least this; None when no threshold reached the bar.
     threshold: float | None = Field(default=None, ge=0.0, le=1.0)
     text: TextFeatures
@@ -131,6 +171,23 @@ class RouteEnvelope(_Strict):
     intercept: float
     labels: LabelCounts
     cv: RouteMetrics
+    shipped: ShippedRouting
+
+    @model_validator(mode="after")
+    def _decision_matches_threshold(self) -> RouteEnvelope:
+        """The recommendation and the shipped file can never disagree."""
+        if self.decision in KEEPS:
+            ok = self.threshold is None and self.shipped.routed == 0
+        elif self.decision == "route_all":
+            ok = self.threshold == 0.0 and self.shipped.routed == self.shipped.n
+        else:
+            ok = self.threshold is not None and self.shipped.routed > 0
+        if not ok:
+            raise ValueError(
+                f"decision {self.decision!r} disagrees with threshold {self.threshold} "
+                f"routing {self.shipped.routed} of {self.shipped.n} labelled requests"
+            )
+        return self
 
 
 def write_route_json(envelope: RouteEnvelope, out_dir: Path) -> Path:

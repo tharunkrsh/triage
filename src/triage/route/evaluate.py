@@ -4,7 +4,9 @@ In each outer fold the router is fitted on the training folds only, and its thre
 chosen on the training folds only, from inner cross-validated scores (each training request
 scored by a router that did not see it). Only then is the held-out fold scored and routed.
 Every figure in `RouteMetrics` therefore comes from requests the router never trained or
-tuned on. The shipped router repeats the same recipe on all the data.
+tuned on, including the check against random routing at the same share. The shipped router
+repeats the same recipe on all the data; `signal.decide` turns the held-out evidence and the
+shipped router into one recommendation, so the report and `route.json` always agree.
 """
 
 from __future__ import annotations
@@ -17,8 +19,16 @@ from sklearn.model_selection import StratifiedKFold
 
 from triage.route.data import RouteData
 from triage.route.fit import RouteError, export, fit_router
-from triage.route.models import RouteEnvelope, RouteMetrics
-from triage.route.policy import curve, operating_point, oracle, pick_threshold, route_all
+from triage.route.models import RouteEnvelope, RouteMetrics, ShippedRouting
+from triage.route.policy import (
+    curve,
+    operating_point,
+    oracle,
+    pick_threshold,
+    route_all,
+    route_mask,
+)
+from triage.route.signal import decide, signal_check
 
 Split = tuple[np.ndarray, np.ndarray]  # (train indices, test indices)
 
@@ -92,6 +102,7 @@ def cross_validate(
         routed[test] = held >= threshold if threshold is not None else False
         thresholds.append(threshold)
     routed_list = routed.tolist()
+    score_list = scores.tolist()
     metrics = RouteMetrics(
         folds=len(outer),
         seed=seed,
@@ -100,9 +111,10 @@ def cross_validate(
         point=operating_point(routed_list, requests),
         oracle=oracle(requests),
         route_all=route_all(requests),
-        curve=curve(scores.tolist(), passed),
+        curve=curve(score_list, passed),
+        signal=signal_check(score_list, routed_list, passed),
     )
-    return CrossValidation(metrics=metrics, scores=scores.tolist(), routed=routed_list)
+    return CrossValidation(metrics=metrics, scores=score_list, routed=routed_list)
 
 
 def train_route(
@@ -113,16 +125,32 @@ def train_route(
     passed = [r.passed for r in data.requests]
     cv = cross_validate(data, min_quality=min_quality, folds=folds, seed=seed)
     threshold = choose_threshold(texts, passed, folds=folds, seed=seed, min_quality=min_quality)
-    text, numeric, intercept = export(fit_router(texts, passed, seed=seed))
+    fitted = fit_router(texts, passed, seed=seed)
+    own_scores = fitted.scores(texts).tolist()  # what route.json scores these requests
+    in_sample = route_mask(own_scores, threshold)
+    metrics = cv.metrics
+    decision, shipped_threshold = decide(
+        cv_routed=metrics.point.routed,
+        learned=metrics.signal.learned,
+        route_all_quality=metrics.route_all.quality.p_hat or 0.0,
+        min_quality=min_quality,
+        threshold=threshold,
+        shipped_routed=sum(in_sample),
+    )
+    shipped = route_mask(own_scores, shipped_threshold)
+    text, numeric, intercept = export(fitted)
     return RouteEnvelope(
         source=source,
         feature=data.feature,
+        prompt_version=data.prompt_version,
         original_model=data.original_model,
         candidate_model=data.candidate_model,
-        threshold=threshold,
+        decision=decision,
+        threshold=shipped_threshold,
         text=text,
         numeric=numeric,
         intercept=intercept,
         labels=data.counts,
-        cv=cv.metrics,
+        cv=metrics,
+        shipped=ShippedRouting(routed=sum(shipped), n=len(texts)),
     )
