@@ -9,6 +9,8 @@
 - **Reporting:** `jinja2` (self-contained HTML + Markdown templates)
 - **Config:** `pyyaml` (`pricing.yaml`)
 - **Quality:** `pytest`, `ruff`
+- **Router (optional extra `route`):** `scikit-learn` + `numpy` for training only; the runtime
+  that reads `route.json` is plain Python, and core triage never imports scikit-learn
 
 ## 2. Directory Layout
 ```text
@@ -28,6 +30,7 @@ triage/
 │       │   ├── ingest.py        # `triage ingest`
 │       │   ├── audit.py         # `triage audit` (incl. the --max-* CI gate)
 │       │   ├── simulate.py      # `triage simulate`: flags, confirm, output, exit codes
+│       │   ├── route.py         # `triage route`: learn a router from a saved run (exit 2 = too few labels)
 │       │   └── tables.py        # Rich tables for all three commands
 │       ├── models.py            # Canonical Pydantic schemas
 │       ├── pricing.py           # Loads pricing.yaml + cost calculation logic
@@ -58,6 +61,14 @@ triage/
 │       │   ├── summarize.py     # DuckDB aggregates per feature, prompt version and model
 │       │   ├── run.py           # plan() offline, execute() with the client passed in
 │       │   └── models.py        # Replay task and outcome schemas
+│       ├── route/               # The learned router (`triage route`)
+│       │   ├── __init__.py      # Re-exports the runtime: load_route, choose, request_text, score
+│       │   ├── runtime.py       # Pure-Python scorer for route.json (stdlib only, vendorable)
+│       │   ├── data.py          # Labelled requests from outcomes + replay file; min-labels guard
+│       │   ├── policy.py        # Threshold choice, routed quality (Wilson), cost, curve; plain Python
+│       │   ├── models.py        # Metrics schemas and the versioned route.json envelope
+│       │   ├── fit.py           # TF-IDF + numeric features + logistic regression (scikit-learn extra)
+│       │   └── evaluate.py      # Stratified K-fold; thresholds chosen on training folds only
 │       └── report/
 │           ├── audit.py         # Audit report: render Markdown/HTML, write_audit_reports
 │           ├── simulate.py      # Simulation report: render Markdown/HTML, write_simulation_reports
@@ -65,13 +76,17 @@ triage/
 │           ├── _jinja.py        # Jinja2 environments, filters and labels
 │           ├── audit_charts.py  # Inline SVG pie and timeline for the audit report
 │           ├── simulate_charts.py # Inline SVG cost vs pass-rate charts
+│           ├── route.py         # Route report: headline, caution, Markdown/HTML writers
+│           ├── route_charts.py  # Inline SVG share-routed vs quality curve
 │           ├── json_out.py      # Versioned JSON envelopes (write and load)
 │           ├── paths.py         # ReportPaths: the files one run writes
 │           └── templates/
 │               ├── report.html.j2
 │               ├── report.md.j2
 │               ├── simulate.html.j2
-│               └── simulate.md.j2
+│               ├── simulate.md.j2
+│               ├── route.html.j2
+│               └── route.md.j2
 └── tests/
     ├── fixtures/                # Sample JSONL + Console CSV files
     └── ...

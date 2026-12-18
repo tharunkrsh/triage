@@ -32,7 +32,7 @@ from triage.simulate.models import ReplayTask
 from triage.simulate.volume import UsageVolume, usage_volume
 
 
-def _check_same_run(envelope: SimulateEnvelope, saved: OutcomesFile) -> None:
+def check_same_run(envelope: SimulateEnvelope, saved: OutcomesFile) -> None:
     """Refuse an outcomes file that belongs to a different run than the summary JSON."""
     result, header = envelope.result, saved.header
     if header.generated_at != envelope.generated_at or (
@@ -165,7 +165,7 @@ def report(
     try:
         envelope = load_simulation_envelope(folder)
         saved = load_outcomes_file(folder)
-        _check_same_run(envelope, saved)
+        check_same_run(envelope, saved)
         pricing = PricingTable.load()
         saved_settings: ReportSettings = saved.header.settings
         tasks = _saved_replay_tasks(saved) if replay is None else _replay_tasks(replay, saved)

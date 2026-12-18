@@ -22,6 +22,10 @@ using the logs you already have.
   score) and sample size, and can gate a CI job. The report opens with plain-English next
   steps: which switches are safe, what each saves a month, and how to make the change.
 
+- **`triage route`** learns from a saved simulate run which individual requests the cheaper
+  model handles, measured on held-out requests, and writes a `route.json` your app can load
+  in plain Python to send only those requests to it.
+
 There is no proxy, SDK wrapper or hosted service: no third-party server ever touches your data.
 
 ![triage audit running on real Claude Code logs, then the HTML report](docs/demo/audit-demo.gif)
@@ -497,6 +501,59 @@ text (a warning says so). It refuses an outcomes file that came from a different
 JSON next to it, for example when a later run into the same folder used `--no-json` or
 `--no-outcomes`.
 
+### Route requests, not features (`triage route`)
+
+A feature rarely fails evenly. Haiku might handle 90% of your invoice requests perfectly and
+get the handwritten scans wrong. `triage route` learns, from a saved simulate run, **which
+individual requests** the cheaper model handles, so your app can send only those to it:
+
+```bash
+uv sync --extra route   # scikit-learn: an optional extra, core triage doesn't need it
+uv run triage route reports/ --candidate haiku-5-5 --feature invoice-extraction
+```
+
+```text
+Send 58% of invoice-extraction requests to Haiku 5.5: held-out quality 96% [93-98%], cost per 1,000 $9.87 -> $4.30, saves 56%.
+```
+
+(Illustrative numbers.) It reads the run's saved outcomes (did the candidate pass each request?)
+and the replay file (the request text), then fits a small text classifier: TF-IDF on the last
+user message plus its length and shape, and a logistic regression. The default quality bar is
+`--min-quality 0.9`. From an installed tool, add the extra with
+`uv tool install "triage[route] @ git+https://github.com/tharunkrsh/triage.git"`.
+
+**Every figure is honest about the data.** It is measured with K-fold cross-validation
+(`--folds 5`) on requests the router never trained on, and each fold picks its routing
+threshold on its own training folds only. Quality comes with a Wilson 95% range. The report
+compares the router with a perfect router and with sending everything, and draws the share
+routed against quality as a curve. Costs are the real per-request costs from the run and your
+logged usage.
+
+**It refuses to guess.** With fewer than 100 labelled requests, or fewer than 20 that pass or
+20 that fail, it exits with code 2, prints the counts and says how many more it needs.
+Errored and ungraded requests and `--noise-floor` replays are never labels.
+
+**Use it at runtime without scikit-learn.** `route.json` holds the whole router (vocabulary,
+weights, threshold, both model ids). The loader is plain Python, so you can install triage or
+copy the one file `src/triage/route/runtime.py` into your app:
+
+```python
+from triage.route import choose, load_route, request_text
+
+route = load_route("route.json")  # once, at startup
+model = choose(request_text(messages), route)  # "claude-haiku-5-5" or "claude-opus-5-5"
+response = client.messages.create(model=model, max_tokens=1024, messages=messages)
+```
+
+**When it's worth it:** when a cheaper model fails a feature's quality bar overall, but its
+failures look different from its successes (longer inputs, a certain kind of document). If
+the failures look random, the router finds nothing and says to keep everything on the
+original.
+
+**Limits:** it is only valid for traffic like the logs it learned from. Retrain it when your
+prompts, request mix or models change. It sees only the last user message, not the system
+prompt, tools or earlier turns. It also writes `triage-route.md` and `.html` next to `route.json`.
+
 ## Input format
 
 `audit` accepts Anthropic Console usage exports (CSV or JSON), Claude Code session logs as
@@ -551,12 +608,13 @@ from the pass rate. Reports also show how often the deterministic checks and the
 
 | Module | Responsibility |
 | --- | --- |
-| `cli/` | Typer commands: `ingest`, `audit`, `simulate`, `report`, one module each |
+| `cli/` | Typer commands: `ingest`, `audit`, `simulate`, `report`, `route`, one module each |
 | `ingest/` | Console CSV/JSON, JSONL and Claude Code adapters; file, folder and glob inputs |
 | `pricing.py` | Loads `pricing.yaml` and computes per-request cost |
 | `audit/` | Bleed detection in DuckDB SQL |
 | `timefilter.py` | `--since`/`--until` parsing and the time-window filter (applied in DuckDB) |
 | `simulate/` | Cost estimate, batch submission, graders, statistics, summaries |
+| `route/` | The learned router: labels, cross-validation (scikit-learn, optional) and a pure-Python runtime |
 | `report/` | Report rendering and templates |
 
 Design choices:

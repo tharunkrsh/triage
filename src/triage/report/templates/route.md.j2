@@ -1,0 +1,57 @@
+{% set cv = e.cv %}
+{% set p = cv.point %}
+{% set feature = e.feature or "all requests" %}
+# Which requests can go to {{ e.candidate_model | model_name }}?
+
+**{{ headline }}.**
+{% if caution %}
+
+> **Caution:** {{ caution }}
+{% endif %}
+
+A learned router reads each {{ feature }} request and predicts whether {{ e.candidate_model | model_name }} would answer it as well as {{ e.original_model | model_name }}. Every figure below is measured on requests the router never trained on ({{ cv.folds }}-fold cross-validation, with each fold's threshold chosen on its training folds only).
+
+## Routing compared
+
+| Routing | Sent to {{ e.candidate_model | model_name }} | Quality [95% range] | Cost per 1,000 | Saving |
+| --- | ---: | --- | ---: | ---: |
+{% for name, row in rows %}
+{% if row is none %}
+| {{ name }} | 0% | 100% (the reference) | {% if p.cost %}{{ p.cost.original_per_1k | usd }}{% else %}–{% endif %} | – |
+{% else %}
+| {{ name }} | {{ "%.0f%%" | format(row.share_routed * 100) }} ({{ row.routed | tokens }}/{{ row.n | tokens }}) | {{ row.quality | ci }} | {% if row.cost %}{{ row.cost.routed_per_1k | usd }}{% else %}–{% endif %} | {% if row.cost and row.cost.saving_share is not none %}{{ "%.0f%%" | format(row.cost.saving_share * 100) }}{% else %}–{% endif %} |
+{% endif %}
+{% endfor %}
+
+"Quality" counts a request as passing when it stayed on {{ e.original_model | model_name }} (its answer is the reference) or went to {{ e.candidate_model | model_name }} and passed. The perfect router knows the answers in advance; no real router gets there.
+
+## Share routed vs quality (held out)
+
+| Threshold | Sent to {{ e.candidate_model | model_name }} | Quality |
+| ---: | ---: | ---: |
+{% for c in cv.curve %}
+| {{ "%.2f" | format(c.threshold) }} | {{ "%.0f%%" | format(c.share_routed * 100) }} | {{ "%.1f%%" | format(c.quality * 100) }} |
+{% endfor %}
+
+## The data
+
+- Labelled requests: {{ e.labels.labelled | tokens }} ({{ e.labels.passed | tokens }} passed, {{ e.labels.failed | tokens }} failed on {{ e.candidate_model | model_name }}).
+- Left out: {{ e.labels.unlabelled | tokens }} errored or ungraded, {{ e.labels.missing_text | tokens }} not found in the replay file.
+- Threshold shipped in `route.json`: {% if e.threshold is not none %}{{ "%.4f" | format(e.threshold) }}{% else %}none (never route){% endif %}. Per fold: {% for t in cv.fold_thresholds %}{% if t is not none %}{{ "%.3f" | format(t) }}{% else %}none{% endif %}{{ ", " if not loop.last }}{% endfor %}.
+- Quality bar {{ "%.0f%%" | format(cv.min_quality * 100) }}, seed {{ cv.seed }}.{% if p.cost %} Costs use the {{ p.cost.priced | tokens }} requests with logged usage, at standard rates.{% endif %}
+
+
+## How to use it
+
+`route.json` holds the whole router. Load it once and call `choose` per request; it needs no scikit-learn (copy `triage/route/runtime.py` into your app if you'd rather not install triage):
+
+```python
+{{ snippet }}
+```
+
+## Limits
+
+This router is only valid for traffic like the logs it learned from. Retrain it when your prompts, your request mix or either model changes, and re-check it with a fresh `triage simulate` run. It reads only the text of the last user message (plus its length and shape), not the system prompt, tools or earlier turns. A 95% range is still a range: roughly one time in twenty the true quality sits outside it.
+
+---
+Generated {{ generated }} by triage {{ e.triage_version }} from `{{ e.source }}`.
