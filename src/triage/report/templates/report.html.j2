@@ -104,7 +104,7 @@
 <thead><tr><th>Feature</th><th>Model</th><th class="num">max_tokens</th><th class="num">Flagged</th><th class="num">Largest output</th><th class="num">Suggested</th><th class="num">Unused tokens</th><th>When</th></tr></thead>
 <tbody>
 {% for g in r.max_tokens_groups %}
-<tr><td>{{ g.feature }}</td><td class="model">{{ g.model | model_name }}</td><td class="num">{{ g.max_tokens | tokens }}</td><td class="num">{{ g.requests | tokens }} of {{ g.total_requests | tokens }}</td><td class="num">{{ g.max_output_tokens | tokens }}</td><td class="num">{{ g.suggested_max_tokens | tokens if g.suggested_max_tokens else "–" }}</td><td class="num">{{ g.unused_tokens | tokens }}</td><td class="when">{{ g.seen | span }}</td></tr>
+<tr><td>{{ g.feature }}</td><td class="model">{{ g.model | model_name }}</td><td class="num">{{ g.max_tokens | tokens }}</td><td class="num">{{ g.requests | tokens }} of {{ g.total_requests | tokens }}</td><td class="num">{{ g.max_output_tokens | tokens }}</td><td class="num">{{ g.suggested_max_tokens | tokens if g.suggested_max_tokens else "can't lower" }}</td><td class="num">{{ g.unused_tokens | tokens }}</td><td class="when">{{ g.seen | span }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -208,7 +208,7 @@
 <thead><tr><th>Model</th><th>Family</th><th class="num">Spend</th><th class="num">Share</th></tr></thead>
 <tbody>
 {% for row in r.concentration.by_model %}
-<tr><td>{{ row.key }}</td><td>{{ row.key | model_family | family }}</td><td class="num">{{ row.spend | usd }}</td><td class="num">{{ row.share | pct }}</td></tr>
+<tr><td>{{ row.key | model_name }}</td><td>{{ row.key | model_family | family }}</td><td class="num">{{ row.spend | usd }}</td><td class="num">{{ row.share | pct }}</td></tr>
 {% endfor %}
 </tbody>
 </table>

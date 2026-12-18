@@ -7,6 +7,7 @@ from pathlib import Path
 
 from triage.aliases import short_id
 from triage.audit.models import AuditResult
+from triage.db import UNKNOWN_KEY
 from triage.report import audit_charts
 from triage.report._jinja import BUNDLED, HTML, MD, Currency, resolve_currency
 from triage.report.json_out import write_audit_json
@@ -31,12 +32,23 @@ def _context(
         "generated": _report_date(datetime.now(UTC)),
         "pie": audit_charts.build_pie(c.by_family),
         "timeline": audit_charts.build_timeline(result.spend_over_time, result.time_unit),
-        # (column title, section heading, rows)
+        # (column title, section heading, rows); a breakdown the logs can't make (every row
+        # unknown, as in logs without API key or workspace) is left out rather than shown empty.
         "concentration": [
-            ("Feature", "By feature", c.by_feature),
-            ("API key", "By API key", c.by_api_key),
-            ("Workspace", "By workspace", c.by_workspace),
+            (title, heading, rows)
+            for title, heading, rows in (
+                ("Feature", "By feature", c.by_feature),
+                ("API key", "By API key", c.by_api_key),
+                ("Workspace", "By workspace", c.by_workspace),
+            )
+            if heading == "By feature" or any(row.key != UNKNOWN_KEY for row in rows)
         ],
+        # The Markdown tables' API keys column, only when some flagged prompt has a known key.
+        "keys_column": any(
+            k != UNKNOWN_KEY
+            for f in [*result.uncached_repeats, *result.cliff_groups]
+            for k in f.api_keys
+        ),
         # Suggest --aliases only when the report actually shows opaque IDs.
         "alias_tip": any(short_id(s.key) != s.key for s in named),
     }
