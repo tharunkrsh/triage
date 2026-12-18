@@ -359,3 +359,23 @@ def test_gate_clean_fixture_passes_a_zero_limit(tmp_path):
     result = audit(str(AUDIT_FIXTURES / "clean.jsonl"), "-o", str(tmp_path), "--max-savings", "0")
     assert result.exit_code == 0, result.output
     assert (tmp_path / MD).is_file()
+
+
+def test_several_simulation_runs_each_add_their_own_features(tmp_path, switch_pricing):
+    """Runs that tested different features combine; each keeps its own verdict."""
+    _write_sim(tmp_path / "a", "summarise", n=50, passes=49)
+    _write_sim(tmp_path / "b", "classify", n=50, passes=10)
+    out = tmp_path / "out"
+    with_both = ["--with-simulation", str(tmp_path / "a"), "--with-simulation", str(tmp_path / "b")]
+
+    bar = ["--min-pass-rate", "0.8"]
+    result = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(out), *with_both, *bar)
+
+    assert result.exit_code == 0, result.output
+    saved = load_audit(out)
+    verdicts = {s.feature: s.evidence.verdict for s in saved.switch_candidates if s.evidence}
+    assert verdicts.get("summarise") == "holds"
+    if "classify" in {s.feature for s in saved.switch_candidates}:
+        assert verdicts.get("classify") == "below"
+    assert str(tmp_path / "a") in saved.simulation_source
+    assert str(tmp_path / "b") in saved.simulation_source

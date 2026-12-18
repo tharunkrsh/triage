@@ -93,10 +93,11 @@ def audit(
         typer.Option("--alias", help="Name one ID as ID=NAME; repeatable, overrides --aliases."),
     ] = None,
     with_simulation: Annotated[
-        Path | None,
+        list[Path] | None,
         typer.Option(
             "--with-simulation",
-            help="triage-simulate.json (or its folder): show pass rates on switch candidates.",
+            help="triage-simulate.json (or its folder): show pass rates on switch candidates. "
+            "Repeat for runs that tested different features.",
         ),
     ] = None,
     min_pass_rate: Annotated[
@@ -121,16 +122,22 @@ def audit(
     time_window = window(since, until)
     try:
         names = load_aliases(aliases_file, alias or ())
-        sim = None if with_simulation is None else load_simulation(with_simulation)
+        sims = [(str(p), load_simulation(p)) for p in with_simulation or []]
         table = PricingTable.load()
         ingested = load(path, fmt=fmt, strict=strict, pricing=table)
         source = ingested.source
         result = run_audit(ingested.records, table, names, window=time_window)
     except (IngestError, UnknownModelError, ValueError) as exc:
         raise fail(str(exc)) from exc
-    if sim is not None:
-        sim_source = str(with_simulation)
-        result = attach_evidence(result, sim, source=sim_source, min_pass_rate=min_pass_rate)
+    if sims:  # runs that tested different features pool into one set of evidence
+        combined = sims[0][1].model_copy(
+            update={
+                "targets": list(dict.fromkeys(t for _, sim in sims for t in sim.targets)),
+                "summaries": [row for _, sim in sims for row in sim.summaries],
+            }
+        )
+        sim_source = ", ".join(source for source, _ in sims)
+        result = attach_evidence(result, combined, source=sim_source, min_pass_rate=min_pass_rate)
 
     print_issues(ingested.issues)
     warn_untimed(result.excluded_untimed)
