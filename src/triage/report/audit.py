@@ -43,6 +43,8 @@ def _context(
             )
             if heading == "By feature" or any(row.key != UNKNOWN_KEY for row in rows)
         ],
+        # Oversized max_tokens: the Suggested column only when some row has a lower cap.
+        "suggest_column": any(g.suggested_max_tokens for g in result.max_tokens_groups),
         # The Markdown tables' API keys column, only when some flagged prompt has a known key.
         "keys_column": any(
             k != UNKNOWN_KEY

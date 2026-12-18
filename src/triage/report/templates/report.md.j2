@@ -40,10 +40,10 @@ Nothing flagged.
 ### Uncached repeated prompts
 
 
-| System prompt | Used by |{% if keys_column %} API keys |{% endif %} Model | Requests | When | Current | With caching | Est. savings |
-|---|---|{% if keys_column %}---|{% endif %}---|---:|---|---:|---:|---:|
+| System prompt |{% if keys_column %} API keys |{% endif %} Model | Requests | Current | With caching | Est. savings |
+|---|{% if keys_column %}---|{% endif %}---|---:|---:|---:|---:|
 {% for f in r.uncached_repeats %}
-| {{ f.label | short | md }}{% if f.label != f.system_prompt_hash %} (`{{ f.system_prompt_hash | short | md }}`){% endif %} | {{ f.features | join(", ") | md }} |{% if keys_column %} {{ f.api_keys | short_list | md }} |{% endif %} {{ f.model | model_name | md }} | {{ f.requests | tokens }} | {{ f.seen | span }} | {{ f.current_cost | usd }} | {{ f.cached_cost | usd }} | {{ f.estimated_savings | usd }} |
+| {{ f.label | short | md }}{% if f.label != f.system_prompt_hash %} (`{{ f.system_prompt_hash | short | md }}`){% endif %}  |{% if keys_column %} {{ f.api_keys | short_list | md }} |{% endif %} {{ f.model | model_name | md }} | {{ f.requests | tokens }} | {{ f.current_cost | usd }} | {{ f.cached_cost | usd }} | {{ f.estimated_savings | usd }} |
 {% endfor %}
 
 {% endif %}
@@ -51,10 +51,10 @@ Nothing flagged.
 ### Long-context price cliff
 
 
-| Feature | Model |{% if keys_column %} API keys |{% endif %} Requests | Avg prompt | Threshold | When | Actual | Est. savings |
-|---|---|{% if keys_column %}---|{% endif %}---:|---:|---:|---|---:|---:|
+| Feature | Model |{% if keys_column %} API keys |{% endif %} Requests | Avg prompt | Threshold | Actual | Est. savings |
+|---|---|{% if keys_column %}---|{% endif %}---:|---:|---:|---:|---:|
 {% for g in r.cliff_groups %}
-| {{ g.feature | md }} | {{ g.model | model_name | md }} |{% if keys_column %} {{ g.api_keys | short_list | md }} |{% endif %} {{ g.requests | tokens }} | {{ g.avg_prompt_tokens | tokens }} | {{ g.threshold | tokens }} | {{ g.seen | span }} | {{ g.actual_cost | usd }} | {{ g.estimated_savings | usd }} |
+| {{ g.feature | md }} | {{ g.model | model_name | md }} |{% if keys_column %} {{ g.api_keys | short_list | md }} |{% endif %} {{ g.requests | tokens }} | {{ g.avg_prompt_tokens | tokens }} | {{ g.threshold | tokens }} | {{ g.actual_cost | usd }} | {{ g.estimated_savings | usd }} |
 {% endfor %}
 
 <details>
@@ -77,10 +77,10 @@ Showing the first {{ max_detail_rows }} of {{ r.haiku_cliff | length | tokens }}
 ### Oversized max_tokens
 
 
-| Feature | Model | max_tokens | Flagged | Largest output | Suggested | Unused tokens | When |
-|---|---|---:|---:|---:|---:|---:|---|
+| Feature | Model | max_tokens | Flagged | Largest output |{% if suggest_column %} Suggested |{% endif %} Unused tokens |
+|---|---|---:|---:|---:|{% if suggest_column %}---:|{% endif %}---:|
 {% for g in r.max_tokens_groups %}
-| {{ g.feature | md }} | {{ g.model | model_name | md }} | {{ g.max_tokens | tokens }} | {{ g.requests | tokens }} of {{ g.total_requests | tokens }} | {{ g.max_output_tokens | tokens }} | {{ g.suggested_max_tokens | tokens if g.suggested_max_tokens else "can't lower" }} | {{ g.unused_tokens | tokens }} | {{ g.seen | span }} |
+| {{ g.feature | md }} | {{ g.model | model_name | md }} | {{ g.max_tokens | tokens }} | {{ g.requests | tokens }} of {{ g.total_requests | tokens }} | {{ g.max_output_tokens | tokens }} |{% if suggest_column %} {{ g.suggested_max_tokens | tokens if g.suggested_max_tokens else "can't lower" }} |{% endif %} {{ g.unused_tokens | tokens }} |
 {% endfor %}
 
 <details>
@@ -105,17 +105,17 @@ Showing the first {{ max_detail_rows }} of {{ r.bloated_max_tokens | length | to
 
 Quality evidence: `{{ r.simulation_source | md }}`
 
-| Feature | Model | Try | Requests | Avg output | When | Current | On cheaper model | Up to | Quality |
-|---|---|---|---:|---:|---|---:|---:|---:|---|
+| Feature | Model | Try | Requests | Avg output | Current | On cheaper model | Up to | Quality |
+|---|---|---|---:|---:|---:|---:|---:|---|
 {% else %}
 ## Cheaper model candidates _(untested)_
 
 
-| Feature | Model | Try | Requests | Avg output | When | Current | On cheaper model | Up to |
-|---|---|---|---:|---:|---|---:|---:|---:|
+| Feature | Model | Try | Requests | Avg output | Current | On cheaper model | Up to |
+|---|---|---|---:|---:|---:|---:|---:|
 {% endif %}
 {% for s in r.switch_candidates %}
-| {{ s.feature | md }} | {{ s.model | model_name | md }} | {{ s.target | model_name | md }}{% if s.fast_dropped %} (without fast mode){% endif %} | {{ s.requests | tokens }} | {{ s.avg_output_tokens | tokens }} | {{ s.seen | span }} | {{ s.current_cost | usd }} | {{ s.target_cost | usd }} | {{ s.estimated_savings | usd }} ({{ s.saving_share | pct }} less) |{% if r.simulation_source %} {{ s.evidence | quality | md }}{% if s.evidence %} · {{ verdict_label(s.evidence.verdict) }}{% endif %} |{% endif %}
+| {{ s.feature | md }} | {{ s.model | model_name | md }} | {{ s.target | model_name | md }}{% if s.fast_dropped %} (without fast mode){% endif %} | {{ s.requests | tokens }} | {{ s.avg_output_tokens | tokens }} | {{ s.current_cost | usd }} | {{ s.target_cost | usd }} | {{ s.estimated_savings | usd }} ({{ s.saving_share | pct }} less) |{% if r.simulation_source %} {{ s.evidence | quality | md }}{% if s.evidence %} · {{ verdict_label(s.evidence.verdict) }}{% endif %} |{% endif %}
 
 {% endfor %}
 
@@ -135,10 +135,10 @@ pie showData
 ### By model
 
 {% if r.concentration.by_model %}
-| Model | Family | Spend | Share |
-|---|---|---:|---:|
+| Model | Spend | Share |
+|---|---:|---:|
 {% for row in r.concentration.by_model %}
-| {{ row.key | model_name | md }} | {{ row.key | model_family | family | md }} | {{ row.spend | usd }} | {{ row.share | pct }} |
+| {{ row.key | model_name | md }} | {{ row.spend | usd }} | {{ row.share | pct }} |
 {% endfor %}
 {% else %}
 No spend recorded.
