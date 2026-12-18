@@ -156,6 +156,17 @@ button.help-toggle[aria-pressed="true"] { background: var(--accent); color: var(
 .step.switch .fig { color: var(--good); }
 .step.cache .fig, .step.batch .fig { color: var(--accent); }
 .tile .value.muted { color: var(--muted); }
+/* The title answers its own question: green for a passing switch, amber when none passed. */
+main.answer-pass { border-top: 3px solid var(--good); }
+main.answer-fail { border-top: 3px solid var(--warn); }
+header.top > div { min-width: 0; }
+header.top .ask { margin: 0 0 4px; color: var(--muted); font-size: 0.95rem; }
+header.top h1.answer { margin: 0; display: flex; align-items: flex-start; gap: 10px; font-size: clamp(1.5rem, 3.2vw, 2rem); line-height: 1.2; }
+h1.answer .mark { width: 1.05em; height: 1.05em; flex: none; margin-top: 0.12em; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+h1.answer.yes .mark { stroke: var(--good); }
+h1.answer.no .mark { stroke: var(--warn); }
+h1.answer.yes .word { color: var(--good); }
+h1.answer.no .word { color: var(--warn); }
 .tile .value small.period { display: block; margin: 2px 0 0; font-size: 0.5em; }
 .tile .value.name { font-size: 1.25rem; line-height: 1.35; padding-top: 4px; }
 .tiles.hero { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin-bottom: 12px; }
@@ -232,10 +243,11 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </head>
 <body>
 <svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 z"/></marker></defs></svg>
-<main>
+<main class="answer-fail">
 <header class="top">
 <div>
-<h1>Can a cheaper model do the job?</h1>
+<p class="ask">Can a cheaper model do the job?</p>
+<h1 class="answer no"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg><span><span class="word">No:</span> keep invoice-extraction on Sonnet 5.5</span></h1>
 </div>
 <svg class="logo" viewBox="4 2 186 58" role="img" aria-label="triage">
   <path class="lg-line" d="M8 6 H23 V22 H41 V38 H56"/>

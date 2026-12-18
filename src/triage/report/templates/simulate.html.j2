@@ -21,6 +21,17 @@
 .step.switch .fig { color: var(--good); }
 .step.cache .fig, .step.batch .fig { color: var(--accent); }
 .tile .value.muted { color: var(--muted); }
+/* The title answers its own question: green for a passing switch, amber when none passed. */
+main.answer-pass { border-top: 3px solid var(--good); }
+main.answer-fail { border-top: 3px solid var(--warn); }
+header.top > div { min-width: 0; }
+header.top .ask { margin: 0 0 4px; color: var(--muted); font-size: 0.95rem; }
+header.top h1.answer { margin: 0; display: flex; align-items: flex-start; gap: 10px; font-size: clamp(1.5rem, 3.2vw, 2rem); line-height: 1.2; }
+h1.answer .mark { width: 1.05em; height: 1.05em; flex: none; margin-top: 0.12em; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+h1.answer.yes .mark { stroke: var(--good); }
+h1.answer.no .mark { stroke: var(--warn); }
+h1.answer.yes .word { color: var(--good); }
+h1.answer.no .word { color: var(--warn); }
 .tile .value small.period { display: block; margin: 2px 0 0; font-size: 0.5em; }
 .tile .value.name { font-size: 1.25rem; line-height: 1.35; padding-top: 4px; }
 .tiles.hero { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin-bottom: 12px; }
@@ -153,10 +164,15 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 {% if f.chart %}{{ chart(f.chart) }}{% endif %}
 </section>
 {% endmacro %}
-<main>
+<main{% if h.answer %} class="answer-{{ 'pass' if h.answer.passed else 'fail' }}"{% endif %}>
 <header class="top">
 <div>
+{% if h.answer %}
+<p class="ask">Can a cheaper model do the job?</p>
+<h1 class="answer {{ 'yes' if h.answer.passed else 'no' }}"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true">{% if h.answer.passed %}<path d="M5 12.5l4.5 4.5L19 7.5"/>{% else %}<path d="M7 7l10 10M17 7L7 17"/>{% endif %}</svg><span><span class="word">{{ "Yes:" if h.answer.passed else "No:" }}</span> {{ h.answer.text }}</span></h1>
+{% else %}
 <h1>Can a cheaper model do the job?</h1>
+{% endif %}
 </div>
 {% include "_logo.svg.j2" %}
 </header>

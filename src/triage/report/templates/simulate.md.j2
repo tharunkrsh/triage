@@ -5,6 +5,10 @@
 {% macro verdict(t) %}{{ {"holds": "Pass", "below": "Fail", "unrated": "Not graded", "current": "Current"}[t] }}{% endmacro %}
 {% macro switch(p) %}{{ p.feature.feature | md }}: {{ p.feature.current | model_name }} → {{ p.tested.summary.model | model_name }}{% endmacro %}
 # Can a cheaper model do the job?
+{% if h.answer %}
+
+**{{ "Yes:" if h.answer.passed else "No:" }}** {{ h.answer.text | md_text }}.
+{% endif %}
 
 {% set tested_names = v.overall | map(attribute="summary.model") | map("model_name") | unique | list %}
 {% set current_names = v.features | map(attribute="current") | select | map("model_name") | unique | list %}

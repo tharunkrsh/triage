@@ -267,3 +267,51 @@ def test_step_amounts_are_coloured_and_follow_the_currency_switch():
     page = sim_report.render_html(result, outcomes, volumes={"summarise": 8000})
     steps = page[page.index('id="next"') : page.index('id="savings"')]
     assert 'class="fig money" data-usd="72.00"' in steps  # $9 per 1,000 at 8,000 a month
+
+
+def test_the_title_answers_yes_with_the_passing_switch():
+    result, outcomes = _run({HAIKU: 60})
+
+    view = build_view(result, outcomes)
+    html = sim_report.render_html(result, outcomes)
+    markdown = sim_report.render_markdown(result, outcomes)
+
+    assert view.headline.answer is not None and view.headline.answer.passed
+    assert view.headline.answer.text == "Haiku 5.5 can take over summarise"
+    assert '<main class="answer-pass">' in html and '<p class="ask">' in html
+    assert '<span class="word">Yes:</span> Haiku 5.5 can take over summarise' in html
+    assert "**Yes:** Haiku 5.5 can take over summarise." in markdown
+
+
+def test_the_title_answers_no_and_names_the_model_to_keep():
+    result, outcomes = _run({HAIKU: 10})
+
+    html = sim_report.render_html(result, outcomes)
+
+    assert '<main class="answer-fail">' in html
+    assert '<span class="word">No:</span> keep summarise on Opus 5.5' in html
+
+
+def test_several_passing_features_are_counted():
+    outcomes = [
+        make_outcome(f"{feature}{i}", HAIKU, det=True, projected="0.001", feature=feature)
+        for feature in ("alpha", "beta")
+        for i in range(60)
+    ]
+    keys = [("alpha", "v1"), ("beta", "v1")]
+    result = summarize_simulation(
+        outcomes,
+        targets=[HAIKU],
+        logged_models=dict.fromkeys(keys, OPUS),
+        baseline_costs=dict.fromkeys(keys, Decimal("0.010")),
+    )
+
+    answer = build_view(result, outcomes).headline.answer
+    assert answer is not None and answer.text == "2 of 2 features can move to a cheaper model"
+
+
+def test_no_answer_when_nothing_was_graded():
+    result = summarize_simulation([], targets=[HAIKU])
+
+    assert build_view(result, []).headline.answer is None
+    assert "<h1>Can a cheaper model do the job?</h1>" in sim_report.render_html(result, [])

@@ -11,7 +11,7 @@ from decimal import Decimal
 from statistics import median
 
 from triage.models import Seen
-from triage.report.format import span
+from triage.report.format import model_name, span
 from triage.report.simulate_rows import FeatureView, ResultRow, Tested, _View
 from triage.simulate.volume import UsageVolume
 
@@ -23,7 +23,15 @@ class Pick(_View):
     tested: Tested
 
 
+class Answer(_View):
+    """The report title's one-line answer to "Can a cheaper model do the job?"."""
+
+    passed: bool
+    text: str  # "Haiku 5.5 can take over invoice-extraction", after "Yes:" or "No:"
+
+
 class Headline(_View):
+    answer: Answer | None = None  # None when nothing was graded against a bar
     features: int
     safe_features: int
     biggest_safe: Pick | None  # largest dollar saving that passed the bar
@@ -51,6 +59,31 @@ def _pick(rows: Sequence[ResultRow], raw: bool) -> Pick | None:
     return Pick(feature=best.feature, tested=best.tested)
 
 
+def _answer(rows: Sequence[ResultRow], best: Pick | None, features: int) -> Answer | None:
+    graded = [r for r in rows if r.tested.verdict in ("holds", "below")]
+    if not graded:
+        return None
+    winners = {
+        (r.feature.feature, r.feature.prompt_version)
+        for r in graded
+        if r.tested.verdict == "holds" and (r.tested.saving or 0) > 0
+    }
+    if best is not None and len(winners) == 1:
+        new = model_name(best.tested.summary.model)
+        return Answer(passed=True, text=f"{new} can take over {best.feature.feature}")
+    if winners:
+        return Answer(
+            passed=True, text=f"{len(winners)} of {features} features can move to a cheaper model"
+        )
+    tested = {(r.feature.feature, r.feature.current) for r in graded}
+    if any(current is None for _, current in tested):
+        return None  # no logged original model: nothing to compare a saving against
+    if len(tested) == 1:
+        ((feature, current),) = tested
+        return Answer(passed=False, text=f"keep {feature} on {model_name(current)}")
+    return Answer(passed=False, text="no cheaper model passed; keep your current models")
+
+
 def headline(
     features: Sequence[FeatureView],
     rows: Sequence[ResultRow],
@@ -74,6 +107,7 @@ def headline(
         if any(t.verdict == "holds" and t.saving_share is not None for t in f.tested)
     ]
     return Headline(
+        answer=_answer(rows, biggest_safe, len(features)),
         features=len(features),
         safe_features=len({(r.feature.feature, r.feature.prompt_version) for r in safe_rows}),
         biggest_safe=biggest_safe,
