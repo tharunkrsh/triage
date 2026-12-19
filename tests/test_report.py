@@ -252,3 +252,8 @@ def test_top_actions_show_the_current_price_of_the_affected_requests(bleed_resul
     assert '<th class="num">Requests</th><th class="num">Est. savings</th>' not in html
     for action in bleed_result.top_actions:
         assert action.current_cost is not None and action.current_cost >= action.estimated_savings
+
+
+def test_both_reports_say_which_command_made_them(bleed_result):
+    html = render_html(bleed_result)
+    assert '<span class="kind kind-audit">triage audit</span>' in html.split("</header>")[0]

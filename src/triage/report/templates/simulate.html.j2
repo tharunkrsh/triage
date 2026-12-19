@@ -168,10 +168,10 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <header class="top">
 <div>
 {% if h.answer %}
-<p class="ask">Can a cheaper model do the job?</p>
+<p class="ask"><span class="kind kind-simulate">triage simulate</span>Can a cheaper model do the job?</p>
 <h1 class="answer {{ 'yes' if h.answer.passed else 'no' }}"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true">{% if h.answer.passed %}<path d="M5 12.5l4.5 4.5L19 7.5"/>{% else %}<path d="M7 7l10 10M17 7L7 17"/>{% endif %}</svg><span><span class="word">{{ "Yes:" if h.answer.passed else "No:" }}</span> {{ h.answer.text }}</span></h1>
 {% else %}
-<h1>Can a cheaper model do the job?</h1>
+<h1><span class="kind kind-simulate">triage simulate</span>Can a cheaper model do the job?</h1>
 {% endif %}
 </div>
 {% include "_logo.svg.j2" %}

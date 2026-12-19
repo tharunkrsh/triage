@@ -314,4 +314,11 @@ def test_no_answer_when_nothing_was_graded():
     result = summarize_simulation([], targets=[HAIKU])
 
     assert build_view(result, []).headline.answer is None
-    assert "<h1>Can a cheaper model do the job?</h1>" in sim_report.render_html(result, [])
+    title = '<span class="kind kind-simulate">triage simulate</span>Can a cheaper model'
+    assert f"<h1>{title} do the job?</h1>" in sim_report.render_html(result, [])
+
+
+def test_simulate_report_names_its_command_above_the_answer():
+    result, outcomes = _run({HAIKU: 60})
+    header = sim_report.render_html(result, outcomes).split("</header>")[0]
+    assert '<p class="ask"><span class="kind kind-simulate">triage simulate</span>' in header

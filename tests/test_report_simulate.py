@@ -541,7 +541,8 @@ def test_write_simulation_reports_writes_markdown_html_and_json(tmp_path):
     assert written.json == tmp_path / "triage-simulate.json"
     markdown, html = (path.read_text(encoding="utf-8") for path in (written.md, written.html))
     assert markdown == sim_report.render_markdown(result, outcomes)
-    assert "<h1>Can a cheaper model do the job?</h1>" in html
+    title = '<span class="kind kind-simulate">triage simulate</span>Can a cheaper model'
+    assert f"<h1>{title} do the job?</h1>" in html
     assert load_simulation(written.json) == result
 
 
