@@ -49,6 +49,12 @@ nav.toc a {
 nav.toc a:hover { color: var(--accent); border-color: var(--accent); }
 section.part { scroll-margin-top: 56px; }
 h1 { font-size: 1.9rem; font-weight: 700; line-height: 1.2; margin: 0; letter-spacing: -0.02em; }
+/* Which triage command made this report: inline, so it never adds height to the header. */
+.kind { display: inline-block; vertical-align: middle; margin-right: 10px; padding: 1px 9px; border-radius: 999px;
+  border: 1px solid currentColor; font: 600 0.72rem/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: 0; }
+.kind-audit { color: var(--good); }
+.kind-simulate { color: var(--accent); }
+h1 .kind { position: relative; top: -0.2em; }
 footer.foot { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; }
 footer.foot p { margin: 0 0 6px; }
 h2 { font-size: 1.2rem; margin: 36px 0 10px; letter-spacing: -0.01em; }
@@ -270,7 +276,7 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 <main class="answer-pass">
 <header class="top">
 <div>
-<p class="ask">Can a cheaper model do the job?</p>
+<p class="ask"><span class="kind kind-simulate">triage simulate</span>Can a cheaper model do the job?</p>
 <h1 class="answer yes"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><span class="word">Yes:</span> Haiku 5.5 can take over invoice-extraction</span></h1>
 </div>
 <svg class="logo" viewBox="4 2 186 58" role="img" aria-label="triage">
