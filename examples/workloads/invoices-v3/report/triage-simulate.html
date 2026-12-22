@@ -180,6 +180,7 @@ button.help-toggle[aria-pressed="true"] { background: var(--accent); color: var(
 .step pre { margin: 8px 0 0; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
 .step.switch { border-left-color: var(--good); }
 .step.keep { border-left-color: var(--series-8); }
+.step.test { border-left-color: var(--warn); }
 .step.cache, .step.batch { border-left-color: var(--accent); }
 /* Prices and percentages in a step take its card's colour. */
 .step .fig { font-weight: 650; }
@@ -208,7 +209,7 @@ h1.answer.no .word { color: var(--warn); }
 .badge { white-space: nowrap; }
 .b-holds { color: var(--good); }
 .b-below { color: var(--warn); }
-.b-unrated, .b-current { color: var(--muted); }
+.b-unrated, .b-current, .b-too_few { color: var(--muted); }
 .card > svg { max-width: 600px; margin: 0 auto; }
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
 details.more > summary { margin: 14px 0 10px; }
@@ -268,6 +269,8 @@ svg .v-below line { stroke: var(--warn); }
 svg circle.v-below { fill: var(--warn); stroke: var(--warn); }
 svg .v-unrated line { stroke: var(--muted); }
 svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
+svg .v-too_few line { stroke: var(--muted); }
+svg circle.v-too_few { fill: var(--muted); stroke: var(--muted); }
 @media (max-width: 520px) { .tile.double { grid-template-columns: 1fr; } .tile.double > div + div { border-left: none; padding-left: 0; border-top: 1px solid var(--border); padding-top: 10px; } }
 </style>
 </head>
@@ -308,7 +311,7 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </div>
 <div class="help">
 <h3>Pass or fail</h3>
-<p>A switch <strong>passes</strong> when the cheaper model's pass rate is at least <strong>90.0%</strong> (set your own bar with <code>--min-pass-rate</code>). The <strong>likely range</strong> next to it shows how much that rate could move on other requests (95% confidence). Testing more requests narrows it.</p>
+<p>A switch <strong>passes</strong> when the cheaper model's pass rate is at least <strong>90.0%</strong> (set your own bar with <code>--min-pass-rate</code>). With fewer than <strong>20</strong> graded requests it is <strong>too few tested</strong>: not a pass or a fail yet (set the minimum with <code>--min-requests</code>). The <strong>likely range</strong> next to it shows how much that rate could move on other requests (95% confidence). Testing more requests narrows it.</p>
 <svg viewBox="0 0 420 110" role="img" aria-label="Example: 23 of 30 passed, likely range 59% to 88%">
   <rect class="safe" x="362" y="30" width="38" height="28"/>
   <line class="grid" x1="20" y1="44" x2="400" y2="44"/>
@@ -335,7 +338,7 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </div>
 <div class="help">
 <h3>Reading the steps</h3>
-<p>One card per action, biggest first. <strong>Green</strong>: switch, the cheaper model passed. <strong>Red</strong>: keep your current model. <strong>Blue</strong>: savings that don't change the model. <strong>Grey</strong>: how to make the switch. Monthly figures use the request count you gave with <code>--volume</code>, or assume 1,000 a month.</p>
+<p>One card per action, biggest first. <strong>Green</strong>: switch, the cheaper model passed. <strong>Amber</strong>: test more requests before deciding. <strong>Red</strong>: keep your current model. <strong>Blue</strong>: savings that don't change the model. <strong>Grey</strong>: how to make the switch. Monthly figures use the request count you gave with <code>--volume</code>, or assume 1,000 a month.</p>
 </div>
 </details>
 

@@ -291,6 +291,7 @@ Biggest dollar saving first.
 ## How to read this report
 
 - **Pass:** the cheaper model's pass rate is at least 90.0%. Set your own bar with `--min-pass-rate`.
+- **Too few tested:** fewer than 20 requests were graded, so it is not a pass or a fail yet. Set the minimum with `--min-requests`.
 - **Likely range:** how much the pass rate could move on other requests (95% confidence). Testing more requests narrows it.
 - **Feature / version:** the tag in your logs for the part of your product that sent the request, and the prompt version it used.
 - **Costs:** per 1,000 requests at standard API prices, from the tokens each model used; your current model's cost comes from your logs. This test ran on the Batch API (half price) and cost $11.75.
