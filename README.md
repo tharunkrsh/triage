@@ -7,6 +7,10 @@
 
 **I wanted to cut my API spend, so I built a tool to test if a cheaper model could do the same work.**
 
+[![Watch the 3-minute triage demo](docs/demo/demo-thumbnail.jpg)](https://tharunkrsh.github.io/media/triage-demo.mp4)
+
+*Click to watch the 3-minute demo, with sound: both example apps below, start to finish.*
+
 ## The problem
 
 Most apps on the Claude API send every request to one model, picked early and never
@@ -52,9 +56,6 @@ Both apps run on synthetic data with real Claude answers
   300 tickets (61%), so triage says keep Opus. But the audit found the same 1,574-token
   instructions resent with every request. With them cached, the same 300 requests cost
   $1.85 instead of $4.90, and the answers don't change.
-
-**[Watch the 3-minute demo](https://tharunkrsh.github.io/media/triage-demo.mp4)** of both
-runs, start to finish.
 
 ## In plain terms
 
