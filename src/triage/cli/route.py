@@ -19,13 +19,12 @@ from rich.markup import escape
 
 from triage.cli._app import app
 from triage.cli._common import console, echo_written, fail, print_issues
-from triage.cli.report import check_same_run
-from triage.ingest.replay import load_replays
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import model_name
-from triage.report.json_out import SIMULATE_JSON, load_simulation_envelope
-from triage.report.outcomes_out import OUTCOMES_JSONL, load_outcomes_file, saved_replay_path
+from triage.report.json_out import SIMULATE_JSON
+from triage.report.outcomes_out import OUTCOMES_JSONL
 from triage.report.route import caution, headline, shipped_line, write_route_reports
+from triage.report.saved_run import open_run, run_tasks
 from triage.route.data import RouteData, build_route_data, too_few_labels
 from triage.route.models import write_route_json
 
@@ -62,21 +61,15 @@ def _load(
     candidate: str | None,
     feature: str | None,
     prompt_version: str | None,
+    pricing: PricingTable,
 ) -> RouteData:
-    envelope = load_simulation_envelope(folder)
-    saved = load_outcomes_file(folder)
-    check_same_run(envelope, saved)
-    spec = replay if replay is not None else saved.header.settings.replay
-    if spec is None:
-        raise ValueError("the run did not record its replay file: pass --replay")
-    if replay is None:
-        spec = saved_replay_path(folder, spec)
-    replays = load_replays(spec)
-    print_issues(replays.issues)
+    run = open_run(folder)
+    found = run_tasks(run, replay, required=True)
+    print_issues(found.issues)
     return build_route_data(
-        saved.outcomes,
-        replays.tasks,
-        pricing=PricingTable.load(),
+        run.outcomes,
+        found.tasks,
+        pricing=pricing,
         candidate=candidate,
         feature=feature,
         prompt_version=prompt_version,
@@ -139,13 +132,9 @@ def route(
 ) -> None:
     """Learn which requests the cheaper model handles: free, offline, honest about the data."""
     trainer = _trainer()
-    folder = folder.expanduser()
-    if folder.is_file():
-        folder = folder.parent
-    if not folder.is_dir():
-        raise fail(f"no such folder: {folder}")
     try:
-        data = _load(folder, replay, candidate, feature, prompt_version)
+        pricing = PricingTable.load()
+        data = _load(folder, replay, candidate, feature, prompt_version, pricing)
     except (OSError, UnknownModelError, ValueError) as exc:  # IngestError included
         raise fail(str(exc)) from exc
     _print_counts(data)
@@ -163,7 +152,7 @@ def route(
     try:
         out.mkdir(parents=True, exist_ok=True)
         json_path = write_route_json(envelope, out)
-        written = write_route_reports(envelope, out)
+        written = write_route_reports(envelope, out, currency=pricing.config.currency)
     except OSError as exc:
         raise fail(f"cannot write the route files: {exc}") from exc
     console.print(f"[bold]{escape(headline(envelope, plain=True))}.[/bold]")

@@ -122,9 +122,10 @@ def audit(
     try:
         names = load_aliases(aliases_file, alias or ())
         sim = None if with_simulation is None else load_simulation(with_simulation)
-        ingested = load(path, fmt=fmt, strict=strict)
+        table = PricingTable.load()
+        ingested = load(path, fmt=fmt, strict=strict, pricing=table)
         source = ingested.source
-        result = run_audit(ingested.records, PricingTable.load(), names, window=time_window)
+        result = run_audit(ingested.records, table, names, window=time_window)
     except (IngestError, UnknownModelError, ValueError) as exc:
         raise fail(str(exc)) from exc
     if sim is not None:
@@ -135,7 +136,9 @@ def audit(
     warn_untimed(result.excluded_untimed)
     out = out_dir(output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    written = write_audit_reports(result, source, out, json_output=not no_json)
+    written = write_audit_reports(
+        result, source, out, json_output=not no_json, currency=table.config.currency
+    )
 
     console.print(audit_table(source, result))
     echo_written(*written)

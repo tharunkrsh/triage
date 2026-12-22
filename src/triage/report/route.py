@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from triage.report import route_charts
-from triage.report._jinja import HTML, MD
+from triage.report._jinja import BUNDLED, HTML, MD, Currency, resolve_currency
 from triage.report.format import model_name, usd
 from triage.route.models import OperatingPoint, RouteEnvelope
 from triage.route.signal import SIGNAL_ALPHA
@@ -173,10 +173,13 @@ def _random_row(e: RouteEnvelope) -> RandomRow:
     return RandomRow(share, e.cv.signal.random_quality, cost, saving)
 
 
-def _context(e: RouteEnvelope, generated_at: datetime | None) -> dict[str, object]:
+def _context(
+    e: RouteEnvelope, generated_at: datetime | None, currency: Currency = None
+) -> dict[str, object]:
     when = generated_at if generated_at is not None else e.generated_at
     return {
         "e": e,
+        "fx": resolve_currency(currency),
         "headline": headline(e),
         "caution": caution(e),
         "shipped_line": shipped_line(e),
@@ -200,13 +203,18 @@ def render_markdown(e: RouteEnvelope, *, generated_at: datetime | None = None) -
     return MD.get_template("route.md.j2").render(_context(e, generated_at))
 
 
-def render_html(e: RouteEnvelope, *, generated_at: datetime | None = None) -> str:
-    return HTML.get_template("route.html.j2").render(_context(e, generated_at))
+def render_html(
+    e: RouteEnvelope, *, generated_at: datetime | None = None, currency: Currency = BUNDLED
+) -> str:
+    """`currency` is the $/£ switch's rate (None hides it; default: the bundled table's)."""
+    return HTML.get_template("route.html.j2").render(_context(e, generated_at, currency))
 
 
-def write_route_reports(e: RouteEnvelope, out_dir: Path) -> RoutePaths:
+def write_route_reports(
+    e: RouteEnvelope, out_dir: Path, *, currency: Currency = BUNDLED
+) -> RoutePaths:
     """Write `triage-route.md` and `triage-route.html` into the existing `out_dir`."""
     md_path, html_path = out_dir / f"{REPORT_STEM}.md", out_dir / f"{REPORT_STEM}.html"
     md_path.write_text(render_markdown(e), encoding="utf-8")
-    html_path.write_text(render_html(e), encoding="utf-8")
+    html_path.write_text(render_html(e, currency=currency), encoding="utf-8")
     return RoutePaths(md_path, html_path)

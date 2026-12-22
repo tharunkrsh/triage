@@ -237,3 +237,17 @@ def test_format_override(tmp_path):
 )
 def test_project_name(cwd, name):
     assert project_name(cwd) == name
+
+
+def test_responses_are_priced_with_the_table_the_caller_passes():
+    """No hidden pricing.yaml read: a table that prices nothing skips every response."""
+    from triage.pricing import PricingTable
+
+    bundled = PricingTable.load()
+    priced = load(DIR, pricing=bundled)
+    nothing = PricingTable(bundled.config.model_copy(update={"models": {}}))
+
+    unpriced = load(DIR, pricing=nothing)
+
+    assert priced.records and not unpriced.records
+    assert any("unknown model" in issue.message for issue in unpriced.issues)

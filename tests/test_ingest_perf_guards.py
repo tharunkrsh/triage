@@ -7,14 +7,18 @@ import pytest
 
 from triage.ingest.jsonl import map_line
 from triage.models import UsageRecord
-from triage.simulate import eval_det
-from triage.simulate.eval_det import InvalidSchemaError, check_schema, validate_schema
+from triage.simulate.eval_det import (
+    InvalidSchemaError,
+    check_schema,
+    clear_schema_caches,
+    schema_cache_stats,
+    validate_schema,
+)
 
 
 @pytest.fixture(autouse=True)
 def _fresh_caches():
-    eval_det._check_schema_once.cache_clear()
-    eval_det._compiled_validator.cache_clear()
+    clear_schema_caches()
     yield
 
 
@@ -23,8 +27,8 @@ def test_equal_schemas_in_any_key_order_are_meta_checked_once():
     b = {"properties": {"x": {"type": "string"}}, "required": ["x"], "type": "object"}
     validate_schema(a)
     validate_schema(b)
-    info = eval_det._check_schema_once.cache_info()
-    assert (info.misses, info.hits) == (1, 1)
+    stats = schema_cache_stats()
+    assert (stats["misses"], stats["hits"]) == (1, 1)
 
 
 def test_invalid_schema_raises_the_same_error_every_time():
@@ -35,7 +39,7 @@ def test_invalid_schema_raises_the_same_error_every_time():
         messages.append(str(exc.value))
     assert len(set(messages)) == 1
     assert messages[0].startswith("invalid expected_schema: ")
-    assert eval_det._check_schema_once.cache_info().currsize == 0
+    assert schema_cache_stats()["size"] == 0
 
 
 def test_compiled_validator_is_reused_and_results_unchanged():
@@ -43,7 +47,7 @@ def test_compiled_validator_is_reused_and_results_unchanged():
     assert check_schema({"n": 1}, schema).passed
     bad = check_schema({"n": "x"}, schema)
     assert not bad.passed and bad.detail and bad.detail.startswith("n: ")
-    assert eval_det._compiled_validator.cache_info().hits == 1
+    assert schema_cache_stats()["validator_hits"] == 1
 
 
 def test_usage_ingest_does_not_import_jsonschema():

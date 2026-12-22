@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict
 
 from triage.pricing import PricingTable
 from triage.report import simulate_charts
-from triage.report._jinja import HTML, MD
+from triage.report._jinja import BUNDLED, HTML, MD, Currency, resolve_currency
 from triage.report.json_out import write_simulation_json
 from triage.report.paths import ReportPaths
 from triage.report.simulate_view import SimulationView, build_view
@@ -85,11 +85,15 @@ def _input(
 
 
 def _context(
-    report: SimulateReportInput, view: SimulationView | None, generated_at: datetime | None
+    report: SimulateReportInput,
+    view: SimulationView | None,
+    generated_at: datetime | None,
+    currency: Currency = None,
 ) -> dict[str, object]:
     when = generated_at if generated_at is not None else datetime.now(UTC)
     return {
         "r": report.result,
+        "fx": resolve_currency(currency),
         "v": view if view is not None else report.view(),
         "generated": when.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC"),
         "marks": {"radius": simulate_charts.RADIUS, "cap": simulate_charts.CAP},
@@ -125,13 +129,16 @@ def render_html(
     usage: UsageVolume | None = None,
     volumes: Mapping[str, int] | None = None,
     generated_at: datetime | None = None,
+    currency: Currency = BUNDLED,
 ) -> str:
     """`view`, when given, must be `report.view()`; it saves building it again.
 
-    `generated_at` is the time the report says it was made (default: now).
+    `generated_at` is the time the report says it was made (default: now). `currency` is the
+    $/£ switch's rate (None hides it; default: the bundled table's).
     """
     data = _input(report, outcomes, min_pass_rate, tasks, usage, volumes)
-    return HTML.get_template("simulate.html.j2").render(_context(data, view, generated_at))
+    html = HTML.get_template("simulate.html.j2")
+    return html.render(_context(data, view, generated_at, currency))
 
 
 def write_simulation_reports(
@@ -148,6 +155,7 @@ def write_simulation_reports(
     tasks: Sequence[ReplayTask] = (),
     usage: UsageVolume | None = None,
     volumes: Mapping[str, int] | None = None,
+    currency: Currency = BUNDLED,
 ) -> ReportPaths:
     """Write `triage-simulate.{md,html,json}` into the existing directory `out_dir`.
 
@@ -169,7 +177,8 @@ def write_simulation_reports(
     shown = view if view is not None else data.view(pricing)
     md_path, html_path = out / f"{REPORT_STEM}.md", out / f"{REPORT_STEM}.html"
     md_path.write_text(render_markdown(data, view=shown, generated_at=when), encoding="utf-8")
-    html_path.write_text(render_html(data, view=shown, generated_at=when), encoding="utf-8")
+    html = render_html(data, view=shown, generated_at=when, currency=currency)
+    html_path.write_text(html, encoding="utf-8")
     json_path = None
     if json_output:
         json_source = source if source is not None else data.result.source or ""

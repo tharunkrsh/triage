@@ -4,7 +4,7 @@ from collections import Counter
 from pathlib import Path
 
 from triage.ingest import load
-from triage.ingest.replay import load_replays
+from triage.simulate.replay_load import load_replays
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
