@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-**Cut your Claude API bill, and test a cheaper model on your real requests before you switch.**
+**I wanted to cut my API spend, so I built a tool to test if a cheaper model could do the same work.**
 
 ## The problem
 
