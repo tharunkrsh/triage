@@ -5,28 +5,70 @@
   </picture>
 </h1>
 
-Find where your Claude API spend is leaking, then test whether a cheaper model can do the job,
-using the logs you already have.
+**Cut your Claude API bill, and know before you switch models whether quality holds.**
 
-- **`triage audit`** reads usage logs, Anthropic Console exports or Claude Code session logs
-  and flags waste such as:
-  - repeated prompts sent uncached
-  - requests over a long-context price cliff
-  - oversized `max_tokens`
-  - spend concentration
-  It runs offline, makes no API calls and needs no prompt text.
+## The problem
 
-- **`triage simulate`** replays logged single-turn requests against other Claude models (on the
-  Message Batches API at half price, or in minutes with `--realtime`), grades the answers, and
-  compares cost with pass rate. Pass rates always come with a 95% confidence interval (Wilson
-  score) and sample size, and can gate a CI job. The report opens with plain-English next
-  steps: which switches pass, what each saves a month, and how to make the change.
+Most apps on the Claude API send every request to one model, picked early and never
+revisited. They also pay for waste nobody sees: the same long instructions resent without
+prompt caching, `max_tokens` set far above what answers use, requests that cross a
+long-context price tier.
 
-- **`triage route`** learns from a saved simulate run which individual requests the cheaper
-  model handles, measured on held-out requests, and writes a `route.json` your app can load
-  in plain Python to send only those requests to it.
+A smaller model is far cheaper (Haiku 5.5 costs a fortieth of Opus 5.5 per token), but
+switching is a gamble. If answers get worse, you usually find out from your users.
 
-There is no proxy, SDK wrapper or hosted service: no third-party server ever touches your data.
+## What triage does
+
+It works from the logs your app already has. There is no proxy, SDK wrapper or hosted
+service, and no change to your code.
+
+- **`triage audit`: where does the money go?** It reads your usage logs, Anthropic Console
+  exports or Claude Code session logs, and shows spend by model, feature and prompt, plus the
+  fixes worth making first: repeated prompts sent uncached, oversized `max_tokens`, requests
+  over a long-context price cliff, spend concentrated in one place. It runs offline, makes no
+  API calls and never needs your prompt text.
+
+- **`triage simulate`: can a cheaper model do this job?** It replays requests your app really
+  sent on cheaper Claude models, and an AI judge that doesn't know which model wrote what
+  compares each answer with your original model's. You get a pass or fail against a bar you
+  set (90% by default), what the switch saves a month, and the one-line change to make it.
+  It runs on the Message Batches API at half price, or in minutes with `--realtime`, and can
+  gate a CI job.
+
+- **`triage route`: switch some requests, not all.** From a simulate run, it learns which
+  individual requests the cheaper model handles, checks that on requests it hasn't seen, and
+  writes a `route.json` your app loads in plain Python to send only those requests to it.
+
+## What it found on two example apps
+
+Both apps run on synthetic data with real Claude answers
+([`examples/workloads/`](examples/workloads/)):
+
+- **Invoice extraction on Sonnet 5.5: switch.** Haiku 5.5 matched Sonnet on 274 of 300
+  invoices (91%, bar 90%) at 93% lower cost: $9.35 saved per 1,000 requests.
+- **Ticket routing on Opus 5.5: don't switch, cache.** Haiku 5.5 matched Opus on only 182 of
+  300 tickets (61%), so triage says keep Opus. But the audit found the same 1,574-token
+  instructions resent with every request. With them cached, the same 300 requests cost
+  $1.85 instead of $4.90, and the answers don't change.
+
+**[Watch the 3-minute demo](https://tharunkrsh.github.io/media/triage-demo.mp4)** of both
+runs, start to finish.
+
+## In plain terms
+
+AI models come in sizes. The biggest are the most capable and cost the most per word. Plenty
+of everyday jobs, like sorting a support ticket or reading the numbers off an invoice, may not
+need the biggest one, but it's hard to know without trying, and trying it on real customers is
+risky.
+
+triage tries it on yesterday's work instead. It takes requests your app has already handled,
+gives them to a cheaper model, and has a judge check whether the answers match. You get a yes
+or no and a price before anything changes for your users. Separately, it reads the bill line
+by line and points out money spent for nothing.
+
+**Who it's for:** developers and teams running apps on the Claude API whose bill matters,
+anyone deciding whether Haiku or Sonnet is good enough for a job, and CI pipelines that
+should catch a quality drop before it ships.
 
 ![triage audit running on real Claude Code logs, then the HTML report](docs/demo/audit-demo.gif)
 
@@ -34,16 +76,11 @@ There is no proxy, SDK wrapper or hosted service: no third-party server ever tou
 names anonymised, costs are what the same tokens would cost on the API).
 [Full-quality video](docs/demo/audit-demo.mp4).*
 
-**Try it on realistic workloads:** [`examples/workloads/`](examples/workloads/) has three
-logged Claude apps with real answers: support-ticket routing (Opus 5.5), invoice extraction
-(Sonnet 5.5) and contract review (Opus 5.5), built from public datasets.
-
 ![triage audit HTML report](docs/audit-report.png)
 
 *The full HTML report for synthetic data, with readable names from
-[`examples/sample-names.yaml`](examples/sample-names.yaml).*
-
-<!-- Demo video: add the Loom link here once it is recorded. -->
+[`examples/sample-names.yaml`](examples/sample-names.yaml). The examples also include a third
+app, contract review on Opus 5.5, built from public datasets.*
 
 Try it from a clone (offline, no API key):
 
