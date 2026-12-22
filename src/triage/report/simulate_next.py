@@ -1,8 +1,9 @@
 """'What to do next': plain-English steps at the top of the simulate report.
 
-Each tested feature gets one step: switch (a cheaper model's pass rate reached the bar) or
-keep (none did, with the likely fix for the main failure). Then at most one caching tip, one
-Batch API tip and a short how-to.
+Each tested feature gets one step: switch (a cheaper model's pass rate reached the bar), test
+(none did, but a cheaper one had too few graded requests to pass or fail) or keep (none did,
+with the likely fix for the main failure). Then at most one caching tip, one Batch API tip
+and a short how-to.
 
 Monthly figures are savings per 1,000 requests scaled to a monthly request count: the
 `--volume FEATURE=N` the user gave, or `DEFAULT_MONTHLY_REQUESTS`, said so in the text.
@@ -32,7 +33,7 @@ CACHE_SNIPPET = (
     'system=[{"type": "text", "text": INSTRUCTIONS, "cache_control": {"type": "ephemeral"}}]'
 )
 
-StepKind = Literal["switch", "keep", "cache", "batch", "howto"]
+StepKind = Literal["switch", "test", "keep", "cache", "batch", "howto"]
 
 
 class NextStep(_View):
@@ -66,6 +67,48 @@ def _monthly(per_thousand: Decimal | None, requests: int) -> Decimal:
 
 def _passed(t: Tested) -> str:
     return f"{t.summary.pass_rate.successes} of {t.summary.pass_rate.n}"
+
+
+def _were(n: int) -> str:
+    return "was" if n == 1 else "were"
+
+
+def _few_aside(t: Tested) -> str:
+    return (
+        f" ({model_name(t.summary.model)} is cheaper but was too few tested: only "
+        f"{t.summary.n:,} of the {t.min_requests:,} needed {_were(t.summary.n)} graded.)"
+    )
+
+
+def _test_step(feature: FeatureView, few: Sequence[Tested], tried: str, bar: float) -> NextStep:
+    """No cheaper model passed, but some had too few graded requests to pass or fail."""
+    minimum = few[0].min_requests
+    if len(few) == 1:
+        t = few[0]
+        n = t.summary.n
+        lead = (
+            f"{t.label} for {model_name(t.summary.model)}: only {n:,} of the {minimum:,} "
+            f"needed {_were(n)} graded ({t.summary.passes:,} passed), so it is not a pass or a "
+            "fail yet."
+        )
+    else:
+        names = ", ".join(
+            f"{model_name(t.summary.model)} ({t.summary.n:,} of {minimum:,})" for t in few
+        )
+        lead = (
+            f"Too few tested: {names}. Each needs {minimum:,} graded requests before it can "
+            "pass or fail."
+        )
+    failed = f" Already below your {_pct(bar)} bar: {tried}." if tried else ""
+    return NextStep(
+        kind="test",
+        tag=feature.tag,
+        title=f"Test more requests for {feature.feature}",
+        body=(
+            f"{lead} Run triage simulate on at least {minimum:,} {feature.feature} requests "
+            f"(a bigger --sample, or the whole log), then check again.{failed}"
+        ),
+    )
 
 
 def _failure_fix(outcomes: Sequence[CandidateOutcome]) -> str:
@@ -104,7 +147,13 @@ def _feature_step(
 ) -> NextStep | None:
     current = model_name(feature.current)
     options = [t for t in feature.tested if t.verdict in ("holds", "below") and t.summary.n]
-    if not options:
+    # Too few graded to pass or fail; only worth testing further if it would save money.
+    few = sorted(
+        (t for t in feature.tested if t.verdict == "too_few" and (t.saving or 0) > 0),
+        key=lambda t: t.saving or Decimal(0),
+        reverse=True,
+    )
+    if not options and not few:
         return None
     requests, note = _volume_note(feature.feature, volumes)
     safe = [t for t in options if t.verdict == "holds" and (t.saving or 0) > 0]
@@ -114,10 +163,13 @@ def _feature_step(
         cheaper = [
             t for t in options if t.verdict == "below" and (t.saving or 0) > (best.saving or 0)
         ]
+        cheaper_few = [t for t in few if (t.saving or 0) > (best.saving or 0)]
         aside = (
             f" ({model_name(cheaper[0].summary.model)} is cheaper but failed: "
             f"{_passed(cheaper[0])} passed.)"
             if cheaper
+            else _few_aside(cheaper_few[0])
+            if cheaper_few
             else ""
         )
         return NextStep(
@@ -135,6 +187,10 @@ def _feature_step(
                 f"{floor_note(best, feature.noise_floor)}"
             ),
         )
+    if few:
+        below = [t for t in options if t.verdict == "below"]
+        tried = ", ".join(f"{model_name(t.summary.model)} passed {_passed(t)}" for t in below)
+        return _test_step(feature, few, tried, bar)
     worst = min(options, key=lambda t: t.summary.pass_rate.p_hat or 0)
     closest = max(options, key=lambda t: t.summary.pass_rate.p_hat or 0)
     failed = [o for o in outcomes if o.model == worst.summary.model and o.passed is not True]
@@ -281,7 +337,7 @@ def next_steps(
         )
         is not None
     ]
-    order = {"switch": 0, "keep": 1}
+    order = {"switch": 0, "test": 1, "keep": 2}
     steps.sort(key=lambda s: order[s.kind])
     extras = [_cache_step(tasks, table, vols), _batch_step(features, tasks, table, vols)]
     steps += [s for s in extras if s is not None]

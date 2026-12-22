@@ -403,7 +403,7 @@ def test_pass_means_the_measured_rate_reaches_the_bar(passes, bar, verdict):
 
 
 def test_no_passing_switch_says_so():
-    result, outcomes = _feature(3, 10)
+    result, outcomes = _feature(6, 20)
 
     html = sim_report.render_html(result, outcomes)
 

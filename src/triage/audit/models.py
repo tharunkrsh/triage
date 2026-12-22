@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from triage.models import Seen  # defined there so triage.db can build it; re-exported here
 from triage.simulate.models import USD, WilsonInterval
+from triage.simulate.stats import DEFAULT_MIN_REQUESTS
 from triage.timefilter import TimeWindow
 
 
@@ -106,7 +107,8 @@ class MaxTokensGroup(_Result):
     seen: Seen = Field(default_factory=Seen)
 
 
-Verdict = Literal["holds", "below", "unrated"]
+# 'too_few': fewer graded requests than `min_requests`, so neither a pass nor a fail.
+Verdict = Literal["holds", "below", "unrated", "too_few"]
 
 
 class SwitchEvidence(_Result):
@@ -122,6 +124,8 @@ class SwitchEvidence(_Result):
     verdict: Verdict  # 'unrated' without --min-pass-rate
     prompt_versions: int  # prompt_version slices pooled
     match: Literal["feature_model", "feature"]  # 'feature': no slice logged on this model
+    # Graded requests needed before the switch can hold (`--min-requests`).
+    min_requests: int = Field(default=DEFAULT_MIN_REQUESTS, ge=1)
 
 
 class SwitchCandidate(_Result):

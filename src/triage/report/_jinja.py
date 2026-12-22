@@ -10,6 +10,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup, escape
 
 from triage.aliases import short_id
+from triage.audit.models import SwitchEvidence
 from triage.models import CurrencyRates
 from triage.pricing import PricingTable, model_family
 from triage.report import audit_charts
@@ -29,6 +30,7 @@ from triage.report.format import (
     when,
     window_text,
 )
+from triage.simulate.stats import too_few_label
 
 TEMPLATES = Path(__file__).parent / "templates"
 MAX_DETAIL_ROWS = 100  # per-request rows listed under each grouped finding
@@ -46,6 +48,14 @@ VERDICT_LABELS = {
     "below": "below threshold",
     "unrated": "simulated, unrated",
 }
+
+
+def verdict_label(evidence: SwitchEvidence) -> str:
+    """The evidence's verdict in words; too few graded requests says how many of how many."""
+    if evidence.verdict == "too_few":
+        text = too_few_label(evidence.n, evidence.min_requests)
+        return text[0].lower() + text[1:]
+    return VERDICT_LABELS[evidence.verdict]
 
 
 def _money(tag: str):
@@ -121,7 +131,7 @@ def environment(*, html: bool) -> Environment:
     env.filters.update(window=window_text, model_name=model_name)
     env.filters.update(family=audit_charts.family_name, model_family=model_family)
     env.globals["detector_label"] = DETECTOR_LABELS.get
-    env.globals["verdict_label"] = VERDICT_LABELS.get
+    env.globals["verdict_label"] = verdict_label
     env.globals["max_detail_rows"] = MAX_DETAIL_ROWS
     if html:  # HTML amounts carry their USD value; <tspan> inside SVG, where <span> breaks out
         env.filters.update(usd=_money("span"), usd_svg=_money("tspan"), figures=figures)

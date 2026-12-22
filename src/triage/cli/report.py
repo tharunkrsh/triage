@@ -24,6 +24,7 @@ from triage.report.outcomes_out import OUTCOMES_JSONL, ReportSettings
 from triage.report.saved_run import RunTasks, open_run, run_tasks
 from triage.report.simulate import SimulateReportInput, write_simulation_reports
 from triage.simulate.models import ReplayTask
+from triage.simulate.stats import DEFAULT_MIN_REQUESTS
 from triage.simulate.volume import UsageVolume, usage_volume
 
 
@@ -35,13 +36,18 @@ def _say(found: RunTasks) -> list[ReplayTask]:
 
 
 def _print_settings(
-    min_pass_rate: float | None, volumes: dict[str, int], usage: UsageVolume | None, tasks: int
+    min_pass_rate: float | None,
+    min_requests: int | None,
+    volumes: dict[str, int],
+    usage: UsageVolume | None,
+    tasks: int,
 ) -> None:
     """Say which bar, volumes and inputs this report used: they decide what it recommends."""
     bar = "90% (default)" if min_pass_rate is None else pct(min_pass_rate)
+    least = f"{DEFAULT_MIN_REQUESTS:,} (default)" if min_requests is None else f"{min_requests:,}"
     shown = ", ".join(f"{escape(f)}={n:,}" for f, n in volumes.items()) or "1,000 a month each"
     console.print(
-        f"Quality bar {bar}; volumes {shown}; "
+        f"Quality bar {bar}; at least {least} graded requests to pass; volumes {shown}; "
         f"{'usage log' if usage is not None else 'no usage log'}; "
         f"{f'{tasks:,} replayed requests' if tasks else 'no replay file'}."
     )
@@ -93,6 +99,15 @@ def report(
             "--min-pass-rate, else 0.9.",
         ),
     ] = None,
+    min_requests: Annotated[
+        int | None,
+        typer.Option(
+            "--min-requests",
+            min=1,
+            help="Graded requests a switch needs before it can pass; fewer is 'too few "
+            f"tested'. Default: the run's --min-requests, else {DEFAULT_MIN_REQUESTS}.",
+        ),
+    ] = None,
     output_dir: Annotated[
         Path | None,
         typer.Option("--output-dir", "-o", help="Where to write the reports (default: FOLDER)."),
@@ -117,6 +132,8 @@ def report(
     out = output_dir.expanduser() if output_dir else folder
     if min_pass_rate is None:
         min_pass_rate = saved_settings.min_pass_rate
+    if min_requests is None:
+        min_requests = saved_settings.min_requests
     volumes = saved_settings.volumes if given_volumes is None else given_volumes
     data = SimulateReportInput(
         result=envelope.result,
@@ -125,6 +142,7 @@ def report(
         usage=usage_spend,
         volumes=volumes,
         min_pass_rate=min_pass_rate,
+        min_requests=min_requests,
     )
     view = data.view(pricing)
     try:
@@ -139,7 +157,7 @@ def report(
         )
     except OSError as exc:
         raise fail(f"cannot write the reports: {exc}") from exc
-    _print_settings(min_pass_rate, volumes, usage_spend, len(tasks))
+    _print_settings(min_pass_rate, min_requests, volumes, usage_spend, len(tasks))
     print_noise_floor(view)
     print_next_steps(view)
     echo_written(written.md, written.html)

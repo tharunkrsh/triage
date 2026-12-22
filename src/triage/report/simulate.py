@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from triage.pricing import PricingTable
 from triage.report import simulate_charts
@@ -25,7 +25,8 @@ class SimulateReportInput(BaseModel):
     """Everything the simulate report is drawn from, in one value.
 
     `min_pass_rate` is the quality bar a downgrade must clear (the reports default it to
-    90%); `tasks` lets the failure examples show each request and its original answer;
+    90%); `min_requests` is the graded requests it needs before it can pass (default 20);
+    `tasks` lets the failure examples show each request and its original answer;
     `usage` (from `--usage`) turns the headline savings into real dollars; `volumes` (from
     `--volume`) are monthly requests per feature for the next steps' monthly figures.
     """
@@ -38,6 +39,7 @@ class SimulateReportInput(BaseModel):
     usage: UsageVolume | None = None
     volumes: dict[str, int] | None = None
     min_pass_rate: float | None = None
+    min_requests: int | None = Field(default=None, ge=1)
 
     def view(self, pricing: PricingTable | None = None) -> SimulationView:
         """What the report shows: build it once and share it between writers and terminal.
@@ -52,6 +54,7 @@ class SimulateReportInput(BaseModel):
             self.usage,
             self.volumes,
             pricing,
+            self.min_requests,
         )
 
 

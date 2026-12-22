@@ -12,12 +12,13 @@ from __future__ import annotations
 import os
 import re
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 REPORT_NAME = "triage-simulate.md"
 LOG_NAME = "triage-ci.log"  # written by args.py
 BELOW = "below --min-pass-rate:"
+TOO_FEW = "too few tested:"
 MAX_STEP_CHARS = 220
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -52,21 +53,46 @@ def summary_table(markdown: str) -> list[str]:
     return [line for line in section(markdown, "Summary") if line.startswith("|")]
 
 
-def below_lines(log: str) -> list[str]:
-    """The models the gate failed, as triage printed them."""
+def _gate_lines(log: str, prefix: str) -> list[str]:
     lines = (_ANSI.sub("", line).strip() for line in log.splitlines())
-    return [line.removeprefix(BELOW).strip() for line in lines if line.startswith(BELOW)]
+    return [line.removeprefix(prefix).strip() for line in lines if line.startswith(prefix)]
 
 
-def verdict(outcome: str, bar: str, below: list[str]) -> list[str]:
+def below_lines(log: str) -> list[str]:
+    """The models the gate failed on pass rate, as triage printed them."""
+    return _gate_lines(log, BELOW)
+
+
+def too_few_lines(log: str) -> list[str]:
+    """The models the gate failed for too few graded requests, as triage printed them."""
+    return _gate_lines(log, TOO_FEW)
+
+
+def verdict(
+    outcome: str, bar: str, below: Sequence[str], few: Sequence[str] = (), least: str = "20"
+) -> list[str]:
     if outcome == "success":
-        return [f"**Gate passed.** Every tested model's pass rate is at least {bar}."]
-    if outcome == "failure" and below:
+        return [
+            f"**Gate passed.** Every tested model's pass rate is at least {bar}, "
+            f"on at least {least} graded requests."
+        ]
+    if outcome == "failure" and below and not few:
         return [
             f"**Gate failed.** Below the {bar} bar:",
             "",
             *(f"- `{line}`" for line in below),
         ]
+    if outcome == "failure" and few:
+        lines = ["**Gate failed.**"]
+        if below:
+            lines += ["", f"Below the {bar} bar:", "", *(f"- `{line}`" for line in below)]
+        lines += [
+            "",
+            f"Too few tested (it needs at least {least} graded requests):",
+            "",
+            *(f"- `{line}`" for line in few),
+        ]
+        return lines
     if outcome == "failure":
         return ["**triage failed before the gate was checked.** See the step log."]
     if outcome == "cancelled":
@@ -74,8 +100,11 @@ def verdict(outcome: str, bar: str, below: list[str]) -> list[str]:
     return ["**triage did not run.** An earlier step failed; see the job log."]
 
 
-def build_summary(*, outcome: str, bar: str, report: str | None, log: str, artifact: str) -> str:
-    lines = ["### triage simulate gate", "", *verdict(outcome, bar, below_lines(log)), ""]
+def build_summary(
+    *, outcome: str, bar: str, report: str | None, log: str, artifact: str, least: str = "20"
+) -> str:
+    gate = verdict(outcome, bar, below_lines(log), too_few_lines(log), least)
+    lines = ["### triage simulate gate", "", *gate, ""]
     if report:
         if steps := next_steps(report):
             lines += ["#### What to do next", "", *steps, ""]
@@ -101,6 +130,7 @@ def main(env: Mapping[str, str] | None = None) -> int:
     text = build_summary(
         outcome=env.get("TRIAGE_ACTION_OUTCOME", "").strip(),
         bar=env.get("TRIAGE_ACTION_MIN_PASS_RATE", "").strip() or "0.9",
+        least=env.get("TRIAGE_ACTION_MIN_REQUESTS", "").strip() or "20",
         report=_read(folder / REPORT_NAME),
         log=_read(folder / LOG_NAME) or "",
         artifact=env.get("TRIAGE_ACTION_ARTIFACT", "").strip() or "triage-reports",

@@ -23,7 +23,7 @@ CHAR_WIDTH = 7.0  # generous estimate for the 12px label font
 _ASCENT, _DESCENT, _GAP = 10, 3, 10
 _LABEL_OFFSETS = (4, -12, 20, -28, 36, -44, 52, -60, 68)  # baseline relative to the point
 
-Verdict = Literal["holds", "below", "unrated", "current"]
+Verdict = Literal["holds", "below", "unrated", "current", "too_few"]
 
 
 class _Model(BaseModel):

@@ -28,6 +28,14 @@ class Answer(_View):
 
     passed: bool
     text: str  # "Haiku 5.5 can take over invoice-extraction", after "Yes:" or "No:"
+    # No switch passed, but a cheaper one had too few graded requests to judge: "Not yet:".
+    too_few: bool = False
+
+    @property
+    def word(self) -> str:
+        if self.passed:
+            return "Yes:"
+        return "Not yet:" if self.too_few else "No:"
 
 
 class Headline(_View):
@@ -59,9 +67,24 @@ def _pick(rows: Sequence[ResultRow], raw: bool) -> Pick | None:
     return Pick(feature=best.feature, tested=best.tested)
 
 
+def _not_yet(few: Sequence[ResultRow]) -> Answer:
+    """No switch passed, but cheaper ones had too few graded requests to say either way."""
+    if len(few) == 1:
+        t, feature = few[0].tested, few[0].feature.feature
+        text = f"{t.label[0].lower()}{t.label[1:]} to judge {model_name(t.summary.model)}"
+        return Answer(passed=False, too_few=True, text=f"{text} on {feature}")
+    minimum = few[0].tested.min_requests
+    return Answer(
+        passed=False,
+        too_few=True,
+        text=f"too few tested to judge {len(few)} switches; each needs {minimum:,} graded requests",
+    )
+
+
 def _answer(rows: Sequence[ResultRow], best: Pick | None, features: int) -> Answer | None:
     graded = [r for r in rows if r.tested.verdict in ("holds", "below")]
-    if not graded:
+    few = [r for r in rows if r.tested.verdict == "too_few" and (r.tested.saving or 0) > 0]
+    if not graded and not few:
         return None
     winners = {
         (r.feature.feature, r.feature.prompt_version)
@@ -75,6 +98,8 @@ def _answer(rows: Sequence[ResultRow], best: Pick | None, features: int) -> Answ
         return Answer(
             passed=True, text=f"{len(winners)} of {features} features can move to a cheaper model"
         )
+    if few:
+        return _not_yet(few)
     tested = {(r.feature.feature, r.feature.current) for r in graded}
     if any(current is None for _, current in tested):
         return None  # no logged original model: nothing to compare a saving against
@@ -93,14 +118,16 @@ def headline(
 ) -> Headline:
     raw = volume is not None and any(r.tested.traffic_saving is not None for r in rows)
     safe_rows = [r for r in rows if r.tested.verdict == "holds"]
-    biggest_safe, biggest_any = _pick(safe_rows, raw), _pick(rows, raw)
+    # Too few tested is not "quality fell short": it stays out of the riskier tiles.
+    judged = [r for r in rows if r.tested.verdict != "too_few"]
+    biggest_safe, biggest_any = _pick(safe_rows, raw), _pick(judged, raw)
     if biggest_any is not None and biggest_any.tested.verdict == "holds":
         biggest_any = None  # the safe tile already shows it
-    any_shares = [
-        max(t.saving_share for t in f.tested if t.saving_share is not None)
+    judged_shares = [
+        [t.saving_share for t in f.tested if t.verdict != "too_few" and t.saving_share is not None]
         for f in features
-        if any(t.saving_share is not None for t in f.tested)
     ]
+    any_shares = [max(shares) for shares in judged_shares if shares]
     best_safe_shares = [
         max(t.saving_share for t in f.tested if t.verdict == "holds" and t.saving_share is not None)
         for f in features

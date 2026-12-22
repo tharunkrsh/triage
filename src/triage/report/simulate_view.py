@@ -2,7 +2,8 @@
 
 The templates only lay this out. Costs are per 1,000 requests at standard API rates, so they
 read as money rather than fractions of a cent. A switch passes when its measured pass rate
-reaches the quality bar; the 95% likely range is shown beside it.
+reaches the quality bar; the 95% likely range is shown beside it. Fewer graded requests than
+the minimum is "too few tested", never a pass.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from triage.simulate.models import (
     ReplayTask,
     SimulationResult,
 )
+from triage.simulate.stats import DEFAULT_MIN_REQUESTS
 from triage.simulate.volume import UsageVolume
 
 
@@ -46,6 +48,7 @@ FEATURE_CARDS = 6  # charted features; the rest fold away so 50 features stay re
 
 class SimulationView(_View):
     bar: float
+    min_requests: int = DEFAULT_MIN_REQUESTS  # graded requests a switch needs to pass
     headline: Headline
     features: list[FeatureView]  # biggest saving first
     rows: list[ResultRow]  # every tested switch, biggest dollar saving first
@@ -106,7 +109,7 @@ def untagged_label(result: SimulationResult) -> str:
 
 
 def _features(
-    result: SimulationResult, bar: float, volume: UsageVolume | None
+    result: SimulationResult, bar: float, volume: UsageVolume | None, min_requests: int
 ) -> list[FeatureView]:
     untagged = untagged_label(result)
     floors = {(row.feature, row.prompt_version): row for row in result.noise_floor}
@@ -118,7 +121,7 @@ def _features(
         current = rows[0].logged_model
         spend = None if volume is None else volume.feature_spend(feature, current)
         tested = sorted(
-            (with_traffic(make_tested(r, current, bar), spend) for r in rows),
+            (with_traffic(make_tested(r, current, bar, min_requests), spend) for r in rows),
             key=by_saving,
             reverse=True,
         )
@@ -146,8 +149,11 @@ def build_view(
     volume: UsageVolume | None = None,
     volumes: Mapping[str, int] | None = None,
     pricing: PricingTable | None = None,
+    min_requests: int | None = None,
 ) -> SimulationView:
     """`pricing` prices the caching and Batch API steps (default: the bundled table).
+
+    `min_requests` is the graded requests a switch needs before it can pass (default 20).
 
     Noise-floor outcomes never reach the failures or the next steps' failure analysis: they
     are the original model, not a cheaper one.
@@ -156,7 +162,8 @@ def build_view(
     floor = [o for o in outcomes if o.noise_floor]
     outcomes = [o for o in outcomes if not o.noise_floor]
     level = DEFAULT_BAR if bar is None else bar
-    features = _features(result, level, volume)
+    minimum = DEFAULT_MIN_REQUESTS if min_requests is None else min_requests
+    features = _features(result, level, volume, minimum)
     pairs = [ResultRow(feature=f, tested=t) for f in features for t in f.tested]
     raw = volume is not None and any(r.tested.traffic_saving is not None for r in pairs)
     rows = sorted(pairs, key=lambda r: by_saving(r.tested, raw), reverse=True)
@@ -168,10 +175,11 @@ def build_view(
     requests = max((s.n + s.errored for s in result.overall), default=0)
     return SimulationView(
         bar=level,
+        min_requests=minimum,
         headline=(top := headline(features, rows, requests, volume, level)),
         features=features,
         rows=rows,
-        overall=[make_tested(row, None, level) for row in result.overall],
+        overall=[make_tested(row, None, level, minimum) for row in result.overall],
         failures=failures,
         failure_count=count,
         any_errored=any(row.errored for row in [*result.summaries, *result.overall]),

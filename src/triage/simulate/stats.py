@@ -11,6 +11,24 @@ from typing import NamedTuple, Protocol
 from triage.simulate.models import CandidateSummary, WilsonInterval
 
 Z_95 = 1.96
+# Graded requests a switch needs before it can pass. With fewer, its verdict is "too few
+# tested": not a pass and not a fail. `--min-requests` changes it.
+DEFAULT_MIN_REQUESTS = 20
+
+
+def too_few(n: int, minimum: int) -> bool:
+    """True when fewer than `minimum` requests were graded: too few to pass or fail."""
+    return n < minimum
+
+
+def too_few_label(n: int, minimum: int) -> str:
+    """The too-few verdict in words, e.g. 'Too few tested (2 of 20)'."""
+    return f"Too few tested ({n:,} of {minimum:,})"
+
+
+def too_few_short(n: int, minimum: int) -> str:
+    """The same verdict for a narrow table cell, e.g. 'Too few (2/20)'."""
+    return f"Too few ({n:,}/{minimum:,})"
 
 
 def wilson_interval(successes: int, n: int, z: float = Z_95) -> WilsonInterval:

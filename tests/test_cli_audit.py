@@ -190,6 +190,34 @@ def test_audit_with_simulation_adds_quality(tmp_path, switch_pricing):
     assert "Switches with simulated quality" in result.output
 
 
+@pytest.mark.parametrize(
+    ("flags", "verdict"), [((), "too_few"), (("--min-requests", "5"), "holds")]
+)
+def test_audit_with_too_few_simulated_requests_never_holds(
+    tmp_path, switch_pricing, flags, verdict
+):
+    _write_sim(tmp_path / "sim", "summarise", n=5, passes=5)
+    out = tmp_path / "out"
+    result = audit(
+        str(AUDIT_FIXTURES / "bleed.jsonl"),
+        *("-o", str(out), "--with-simulation", str(tmp_path / "sim")),
+        *("--min-pass-rate", "0.8", *flags),
+    )
+    assert result.exit_code == 0, result.output
+    saved = load_audit(out)
+    rated = [s for s in saved.switch_candidates if s.evidence is not None]
+    assert rated and rated[0].evidence.verdict == verdict
+    md = (out / MD).read_text(encoding="utf-8")
+    assert ("too few tested (5 of 20)" in md) == (verdict == "too_few")
+
+
+def test_min_requests_needs_with_simulation(tmp_path):
+    result = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), "--min-requests", "5")
+    assert result.exit_code != 0
+    assert "--with-simulation" in result.output
+    assert not (tmp_path / MD).exists()
+
+
 def test_min_pass_rate_needs_with_simulation(tmp_path):
     result = audit(
         str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), "--min-pass-rate", "0.5"

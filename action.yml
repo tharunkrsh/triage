@@ -1,7 +1,7 @@
 name: triage simulate gate
 description: >-
   Replay logged Claude API requests against cheaper models with triage, grade the answers,
-  and fail the job when a model's pass rate (95% lower bound) drops below your bar.
+  and fail the job when a model's pass rate drops below your bar or too few requests were graded.
   Each run spends Anthropic API money.
 author: tharunkrsh
 branding:
@@ -19,6 +19,10 @@ inputs:
     description: Fail when any target's pass rate is below this proportion (0 to 1).
     required: false
     default: "0.9"
+  min-requests:
+    description: Graded requests a target needs before it can pass. Fewer is "too few tested", which fails the gate.
+    required: false
+    default: "20"
   judge-model:
     description: Grading model (default "claude-sonnet-5-5", or "claude-opus-5-5" when Sonnet 5.5 is tested).
     required: false
@@ -106,13 +110,15 @@ runs:
         TRIAGE_ACTION_REPLAY: ${{ inputs.replay }}
         TRIAGE_ACTION_TARGETS: ${{ inputs.targets }}
         TRIAGE_ACTION_MIN_PASS_RATE: ${{ inputs.min-pass-rate }}
+        TRIAGE_ACTION_MIN_REQUESTS: ${{ inputs.min-requests }}
         TRIAGE_ACTION_JUDGE_MODEL: ${{ inputs.judge-model }}
         TRIAGE_ACTION_NO_JUDGE: ${{ inputs.no-judge }}
         TRIAGE_ACTION_REALTIME: ${{ inputs.realtime }}
         TRIAGE_ACTION_SAMPLE: ${{ inputs.sample }}
         TRIAGE_ACTION_VOLUME: ${{ inputs.volume }}
         TRIAGE_ACTION_OUTPUT_DIR: ${{ inputs.output-dir }}
-      # args.py builds `triage simulate <replay> --target ... --yes --min-pass-rate <bar> ...`
+      # args.py builds `triage simulate <replay> --target ... --yes --min-pass-rate <bar>
+      # --min-requests <n> ...`
       # from the variables above and exits with triage's code: 1 when the gate fails.
       run: |
         "$TRIAGE_ACTION_BIN/python" -I "$GITHUB_ACTION_PATH/src/triage/ci/args.py"
@@ -123,6 +129,7 @@ runs:
       env:
         TRIAGE_ACTION_OUTCOME: ${{ steps.simulate.outcome }}
         TRIAGE_ACTION_MIN_PASS_RATE: ${{ inputs.min-pass-rate }}
+        TRIAGE_ACTION_MIN_REQUESTS: ${{ inputs.min-requests }}
         TRIAGE_ACTION_OUTPUT_DIR: ${{ inputs.output-dir }}
         TRIAGE_ACTION_ARTIFACT: ${{ inputs.artifact-name }}
       run: python -I "$GITHUB_ACTION_PATH/src/triage/ci/summary.py"

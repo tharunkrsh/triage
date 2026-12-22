@@ -7,10 +7,11 @@ model's answer. Noise-floor replays (`--noise-floor`) are marked `"noise_floor":
 features (noise floor, router) learn from it without paying for the run again.
 
 Line 1 is a header carrying the schema version, the triage version, the judge model and the
-report settings the run used (bar, volumes, usage, replay file), so `triage report` redraws the
-same report by default; every following line is one outcome. Lines end in `\n` only: answers
-may hold U+2028 and friends raw, which are not line breaks here. The answers are model output
-for real requests, so the file is as sensitive as the logs it came from: keep it local.
+report settings the run used (bar, minimum requests, volumes, usage, replay file), so
+`triage report` redraws the same report by default; every following line is one outcome.
+Lines end in `\n` only: answers may hold U+2028 and friends raw, which are not line breaks
+here. The answers are model output for real requests, so the file is as sensitive as the logs
+it came from: keep it local.
 """
 
 from __future__ import annotations
@@ -57,6 +58,7 @@ class ReportSettings(_Strict):
     """
 
     min_pass_rate: float | None = Field(default=None, ge=0.0, le=1.0)
+    min_requests: int | None = Field(default=None, ge=1)  # None: the default, 20
     volumes: dict[str, int] = Field(default_factory=dict)
     usage: UsageVolume | None = None
     replay: str | None = None

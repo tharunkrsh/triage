@@ -38,6 +38,7 @@ from triage.report.simulate import SimulateReportInput, write_simulation_reports
 # A module, so tests can swap `batch.create_client` for the offline fake.
 from triage.simulate import batch
 from triage.simulate import run as simulation
+from triage.simulate.stats import DEFAULT_MIN_REQUESTS
 from triage.simulate.timing import describe_eta
 from triage.simulate.volume import usage_volume
 
@@ -114,7 +115,18 @@ def simulate(
             "--min-pass-rate",
             min=0.0,
             max=1.0,
-            help="Exit 1 if any target's pass rate is below this proportion.",
+            help="Exit 1 if any target's pass rate is below this proportion, or if it has "
+            "too few graded requests (see --min-requests).",
+        ),
+    ] = None,
+    min_requests: Annotated[
+        int | None,
+        typer.Option(
+            "--min-requests",
+            min=1,
+            help="Graded requests a target needs before it can pass. Fewer is 'too few "
+            f"tested': not a pass or a fail, and it fails --min-pass-rate. Default: "
+            f"{DEFAULT_MIN_REQUESTS}.",
         ),
     ] = None,
     output_dir: OutputDirOption = None,
@@ -215,6 +227,7 @@ def simulate(
         usage=usage_spend,
         volumes=volumes,
         min_pass_rate=min_pass_rate,
+        min_requests=min_requests,
     )
     view = report.view(pricing)
     now = datetime.now(UTC)
@@ -229,6 +242,7 @@ def simulate(
             generated_at=now,
             settings=ReportSettings(
                 min_pass_rate=min_pass_rate,
+                min_requests=min_requests,
                 volumes=volumes,
                 usage=usage_spend,
                 replay=replay_relative_to(out, path),
@@ -256,11 +270,19 @@ def simulate(
         raise fail(sim_run.judge_error)
     if min_pass_rate is None:
         return
-    below = simulation.below_pass_rate(result, min_pass_rate)
+    minimum = DEFAULT_MIN_REQUESTS if min_requests is None else min_requests
+    below = simulation.below_pass_rate(result, min_pass_rate, minimum)
     for row in below:
         console.print(
             f"[red]below --min-pass-rate:[/red] {escape(row.model)} pass rate "
             f"{row.pass_rate.p_hat or 0:.3f} < {min_pass_rate:g}"
         )
-    if below:
+    # A quality gate can't be met on a handful of requests: too few tested fails it too.
+    few = simulation.too_few_tested(result, minimum)
+    for row in few:
+        console.print(
+            f"[red]too few tested:[/red] {escape(row.model)} ({row.n:,} of {minimum:,}): "
+            f"grade at least {minimum:,} requests"
+        )
+    if below or few:
         raise typer.Exit(1)

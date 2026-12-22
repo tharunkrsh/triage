@@ -25,7 +25,7 @@ _{{ r.excluded_untimed | tokens }} row{{ "s" if r.excluded_untimed != 1 }} witho
 | # | What to do | Model | Current price | Est. savings |
 |---:|---|---|---:|---:|
 {% for a in r.top_actions %}
-| {{ loop.index }} | **{{ a.subject | short | md }}**: {{ a.detail | md }}{% if a.evidence %} _({{ verdict_label(a.evidence.verdict) }}: {{ a.evidence | quality | md }})_{% elif a.untested %} _(untested)_{% endif %} | {{ a.model | model_name | md }} | {% if a.current_cost is not none %}{{ a.current_cost | usd }}{% else %}–{% endif %} | {% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }} |
+| {{ loop.index }} | **{{ a.subject | short | md }}**: {{ a.detail | md }}{% if a.evidence %} _({{ verdict_label(a.evidence) }}: {{ a.evidence | quality | md }})_{% elif a.untested %} _(untested)_{% endif %} | {{ a.model | model_name | md }} | {% if a.current_cost is not none %}{{ a.current_cost | usd }}{% else %}–{% endif %} | {% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }} |
 {% endfor %}
 {% else %}
 No fixes with estimated savings.
@@ -115,7 +115,7 @@ Quality evidence: `{{ r.simulation_source | md }}`
 |---|---|---|---:|---:|---:|---:|---:|
 {% endif %}
 {% for s in r.switch_candidates %}
-| {{ s.feature | md }} | {{ s.model | model_name | md }} | {{ s.target | model_name | md }}{% if s.fast_dropped %} (without fast mode){% endif %} | {{ s.requests | tokens }} | {{ s.avg_output_tokens | tokens }} | {{ s.current_cost | usd }} | {{ s.target_cost | usd }} | {{ s.estimated_savings | usd }} ({{ s.saving_share | pct }} less) |{% if r.simulation_source %} {{ s.evidence | quality | md }}{% if s.evidence %} · {{ verdict_label(s.evidence.verdict) }}{% endif %} |{% endif %}
+| {{ s.feature | md }} | {{ s.model | model_name | md }} | {{ s.target | model_name | md }}{% if s.fast_dropped %} (without fast mode){% endif %} | {{ s.requests | tokens }} | {{ s.avg_output_tokens | tokens }} | {{ s.current_cost | usd }} | {{ s.target_cost | usd }} | {{ s.estimated_savings | usd }} ({{ s.saving_share | pct }} less) |{% if r.simulation_source %} {{ s.evidence | quality | md }}{% if s.evidence %} · {{ verdict_label(s.evidence) }}{% endif %} |{% endif %}
 
 {% endfor %}
 

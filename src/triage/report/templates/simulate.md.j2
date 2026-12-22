@@ -2,12 +2,11 @@
 {% macro passed(s) %}{% if s.n %}{{ s.passes | tokens }}/{{ s.n | tokens }}{% else %}–{% endif %}{% endmacro %}
 {% macro rate(s) %}{% if s.pass_rate.p_hat is not none %}{{ "%.0f%%" | format(s.pass_rate.p_hat * 100) }}{% else %}–{% endif %}{% endmacro %}
 {% macro saving(t) %}{% if t.saving_share is not none %}{{ "%.0f%%" | format(t.saving_share * 100) }}{% else %}–{% endif %}{% endmacro %}
-{% macro verdict(t) %}{{ {"holds": "Pass", "below": "Fail", "unrated": "Not graded", "current": "Current"}[t] }}{% endmacro %}
 {% macro switch(p) %}{{ p.feature.feature | md }}: {{ p.feature.current | model_name }} → {{ p.tested.summary.model | model_name }}{% endmacro %}
 # Can a cheaper model do the job?
 {% if h.answer %}
 
-**{{ "Yes:" if h.answer.passed else "No:" }}** {{ h.answer.text | md_text }}.
+**{{ h.answer.word }}** {{ h.answer.text | md_text }}.
 {% endif %}
 
 {% set tested_names = v.overall | map(attribute="summary.model") | map("model_name") | unique | list %}
@@ -87,7 +86,7 @@ Biggest dollar saving first.
 
 {% for row in v.rows %}
 {% set f, t = row.feature, row.tested %}
-| {{ f.feature | md }}{% if f.prompt_version %} ({{ f.prompt_version | md }}){% endif %} | {{ f.current | model_name }} | {{ t.summary.model | model_name }} | {{ passed(t.summary) }} | {{ rate(t.summary) }} | {% if t.summary.n %}{{ t.summary.pass_rate.low | pct }} to {{ t.summary.pass_rate.high | pct }}{% else %}–{% endif %} | {% if t.current_cost is not none and t.verdict != "current" %}{{ t.current_cost | usd }} → {% endif %}{{ t.cost | usd }} | {% if t.saving is not none %}{{ t.saving | usd }}{% else %}–{% endif %} | {{ saving(t) }} | {{ verdict(t.verdict) }} |{% if v.any_errored %} {{ t.summary.errored | tokens }} |{% endif %}
+| {{ f.feature | md }}{% if f.prompt_version %} ({{ f.prompt_version | md }}){% endif %} | {{ f.current | model_name }} | {{ t.summary.model | model_name }} | {{ passed(t.summary) }} | {{ rate(t.summary) }} | {% if t.summary.n %}{{ t.summary.pass_rate.low | pct }} to {{ t.summary.pass_rate.high | pct }}{% else %}–{% endif %} | {% if t.current_cost is not none and t.verdict != "current" %}{{ t.current_cost | usd }} → {% endif %}{{ t.cost | usd }} | {% if t.saving is not none %}{{ t.saving | usd }}{% else %}–{% endif %} | {{ saving(t) }} | {{ t.short_label }} |{% if v.any_errored %} {{ t.summary.errored | tokens }} |{% endif %}
 
 {% endfor %}
 {% else %}
@@ -135,6 +134,7 @@ No failed requests.
 ## How to read this report
 
 - **Pass:** the cheaper model's pass rate is at least {{ v.bar | pct }}. Set your own bar with `--min-pass-rate`.
+- **Too few tested:** fewer than {{ v.min_requests | tokens }} requests were graded, so it is not a pass or a fail yet. Set the minimum with `--min-requests`.
 - **Likely range:** how much the pass rate could move on other requests (95% confidence). Testing more requests narrows it.
 - **Feature / version:** the tag in your logs for the part of your product that sent the request, and the prompt version it used.
 - **Costs:** per 1,000 requests at standard API prices, from the tokens each model used; your current model's cost comes from your logs. This test ran {% if r.realtime %}in realtime on the Messages API (standard price){% else %}on the Batch API (half price){% endif %} and cost {{ r.total_sim_cost | usd }}.

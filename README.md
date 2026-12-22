@@ -173,8 +173,10 @@ Wilson 95% interval and the number of graded tasks (`95.0% (CI 83.5%–98.6%, n=
   interval is recomputed. Rows for other target models are ignored.
 - **Verdict.** With `--min-pass-rate` (0 to 1, only valid with `--with-simulation`), a
   candidate **holds** when its measured pass rate reaches the threshold and is **below
-  threshold** otherwise; the 95% interval is shown beside it. Without it, the verdict is
-  `unrated` and only the interval is shown.
+  threshold** otherwise; the 95% interval is shown beside it. With fewer graded requests than
+  `--min-requests` (default 20) it is **too few tested (N of 20)**, never holds, and its action
+  says to test more requests. Without `--min-pass-rate`, the verdict is `unrated` and only the
+  interval is shown.
 - **Top actions.** A switch that holds loses its untested flag. A switch below threshold
   stays flagged and moves after every non-switch action.
 - **Feature labels must match exactly.** The audit compares the `feature` values in the
@@ -368,7 +370,8 @@ before submitting. **Without a terminal (CI, pipes) it proceeds without asking**
 | `--volume FEATURE=N` | Requests a month for a feature (repeatable), for the monthly savings in "What to do next". Default 1,000 a month |
 | `--sample N`, `--seed S` | Replay a reproducible random subset |
 | `--yes`, `-y` | Skip the spend confirmation |
-| `--min-pass-rate P` | Exit 1 if any target's pass rate is below `P` (0 to 1); also the report's pass bar (default 0.9) |
+| `--min-pass-rate P` | Exit 1 if any target's pass rate is below `P` (0 to 1), or if it was too few tested; also the report's pass bar (default 0.9) |
+| `--min-requests N` | Graded requests a target needs before it can pass (default 20). Fewer is "Too few tested (N of 20)": not a pass or a fail |
 | `--usage PATH` | Usage log or Console export: the report's headline savings become real dollars over its period |
 | `--output-dir`, `-o` | Where to write `triage-simulate.md`, `.html`, `.json` and `-outcomes.jsonl` |
 | `--no-json` | Skip `triage-simulate.json` |
@@ -424,6 +427,9 @@ The simulate report opens with one plain-English step per feature:
   what it saves a month, and a numbered **How to switch** follows: the exact one-line change
   (`model="claude-sonnet-5-5"` to `model="claude-haiku-5-5"`) and re-testing after prompt
   changes.
+- **Test more requests**: no cheaper model passed, but one that would save money had fewer
+  graded requests than the minimum (`--min-requests`, default 20). The step says how many were
+  graded and how many are needed.
 - **Keep**: no cheaper model reached the bar. The step names the main way they failed and the
   usual fix: structured outputs for formatting failures, worked examples in the prompt for
   quality failures.
@@ -476,21 +482,28 @@ client (not real model results):
 │ claude-haiku-5-5  │ 100.0% [43.8%–100.0%], n=3 │       1 │     $0.000020 │
 │ claude-sonnet-5-5 │ 100.0% [51.0%–100.0%], n=4 │       0 │     $0.000400 │
 └───────────────────┴────────────────────────────┴─────────┴───────────────┘
-below --min-pass-rate: claude-haiku-5-5 pass rate 0.750 < 0.8
+too few tested: claude-haiku-5-5 (3 of 20): grade at least 20 requests
+too few tested: claude-sonnet-5-5 (4 of 20): grade at least 20 requests
 ```
 
 The gate compares each target's **measured pass rate** with the bar. On a small sample that
-rate can move a lot, so check the likely range in the report before trusting a pass on a
-handful of requests. Reports are written before the command exits non-zero. A dry
+rate can move a lot, so a target also needs a minimum number of graded requests:
+`--min-requests`, 20 by default. With fewer, its verdict is **Too few tested (N of 20)**. That
+is not a pass and not a fail: the report never counts it as a switch and its next step says
+how many more requests to test. It does fail the gate, because a quality bar can't be met on
+a handful of requests; the line names the model and how many were graded. `triage audit
+--with-simulation` and `triage report` take the same flag. Above the minimum, still check the
+likely range in the report before trusting a pass. Reports are written before the command
+exits non-zero. A dry
 run never applies the gate. Errored requests are counted separately and excluded from the pass
 rate, so check that column too.
 
 ### Gate pull requests in CI (GitHub Action)
 
 The repository is also a GitHub Action. It installs triage, runs `triage simulate` with
-`--yes` and `--min-pass-rate`, fails the job when any target falls below the bar, and uploads
-the reports either way. It ships from `v1.3`; pin a release tag or a full commit SHA, never a
-branch, so the gate can't change under you.
+`--yes`, `--min-pass-rate` and `--min-requests`, fails the job when any target falls below the
+bar or was too few tested, and uploads the reports either way. It ships from `v1.3`; pin a
+release tag or a full commit SHA, never a branch, so the gate can't change under you.
 
 **Every run spends Anthropic API money**, on every pull request that triggers it. The job log
 prints the estimate first, but nothing stops the run there: check the price locally with
@@ -559,8 +572,9 @@ longer, use a self-hosted runner (jobs can run for up to 5 days) with a higher
 `timeout-minutes`, or `realtime: true` with a `sample`, which finishes in minutes at standard
 price.
 
-The bar needs enough requests: with every answer passing, 0.9 takes at least 35 graded
-requests (0.8 takes 16, 0.95 takes 73), so a smaller `sample` fails however good the model is.
+The gate needs enough requests: a target with fewer graded requests than `min-requests` (20 by
+default) is too few tested and fails however good its answers were, so keep `sample` at or
+above it. Errored requests don't count as graded.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
@@ -568,6 +582,7 @@ requests (0.8 takes 16, 0.95 takes 73), so a smaller `sample` fails however good
 | `targets` | required | Models to test, separated by spaces or newlines |
 | `anthropic-api-key` | required | Pass `${{ secrets.ANTHROPIC_API_KEY }}`, never a literal key |
 | `min-pass-rate` | `0.9` | Fail when a target's pass rate is below this |
+| `min-requests` | `20` | Graded requests a target needs; fewer is "too few tested", which fails the gate |
 | `judge-model` | triage's default | Grading model |
 | `no-judge` | `false` | Format checks only |
 | `realtime` | `false` | Messages API (minutes, standard price) instead of the Batch API |
@@ -581,17 +596,18 @@ requests (0.8 takes 16, 0.95 takes 73), so a smaller `sample` fails however good
 By default the action installs triage from its own checked-out source with the dependency
 versions in its `uv.lock`, so the action and the CLI are always the same version.
 
-**Exit behaviour.** The step exits 1 when any target's pass rate is under `min-pass-rate`
-(after the reports are written), 1 when the run itself fails (for example a bad API key), and 2
+**Exit behaviour.** The step exits 1 when any target's pass rate is under `min-pass-rate` or it
+has fewer than `min-requests` graded requests (after the reports are written), 1 when the run itself fails (for example a bad API key), and 2
 for an invalid input. An empty key fails at once with a note that pull requests from forks get
 no secrets. The key reaches triage only as an environment variable and is never printed.
 
 **Artifact and summary.** The output folder is uploaded even when the gate fails: the Markdown,
 HTML and JSON reports, `triage-simulate-outcomes.jsonl` and `triage-ci.log` (the run's
-terminal output). The job summary shows the verdict, the models below the bar, the report's
-"What to do next" steps and its summary table. The outcomes file holds the models' answers to
-your logged requests, and anyone who can read the repository can download its artifacts (in a
-public repository, anyone signed in to GitHub), so only replay requests you could publish there.
+terminal output). The job summary shows the verdict, the models below the bar or too few
+tested, the report's "What to do next" steps and its summary table. The outcomes file holds the
+models' answers to your logged requests, and anyone who can read the repository can download its
+artifacts (in a public repository, anyone signed in to GitHub), so only replay requests you
+could publish there.
 
 ### JSON output
 
@@ -616,7 +632,7 @@ file or the folder holding it, validate the envelope and return the typed result
 A paid simulate run also writes **`triage-simulate-outcomes.jsonl`**: the raw data behind the
 summary, one line per (request, model). Line 1 is a header (`schema_version`, `kind`,
 `triage_version`, `judge_model`, `source`, `generated_at`, the number of lines that follow, and
-`settings`: the run's `--min-pass-rate`, `--volume`, `--usage` totals and the absolute path of
+`settings`: the run's `--min-pass-rate`, `--min-requests`, `--volume`, `--usage` totals and the absolute path of
 the replay file). Each other line holds `task_id`, `feature`, `prompt_version`, `model`, `status`,
 `passed` (`true`, `false`, or `null` when nothing graded it), the format checks (`det`), the
 judge's verdict (`judge`: passed, score 1–5, rationale), `usage`, `sim_cost`,
@@ -639,10 +655,10 @@ uv run triage report reports/ --replay replay.jsonl --min-pass-rate 0.95 --volum
 
 It reads `triage-simulate.json` and `triage-simulate-outcomes.jsonl` from the folder and writes
 `triage-simulate.md` and `.html` there again (or into `-o OUT`). Use it to try a different
-quality bar (`--min-pass-rate`), monthly volumes (`--volume`) or real usage (`--usage`), or to
-get the newest report layout for an old run. Every flag you leave out falls back to what the
-run used, so `triage report reports/` on its own redraws the original report, and the command
-prints the bar and volumes it used. `--replay` is only needed if the replay file has moved:
+quality bar (`--min-pass-rate`), minimum graded requests (`--min-requests`), monthly volumes
+(`--volume`) or real usage (`--usage`), or to get the newest report layout for an old run.
+Every flag you leave out falls back to what the run used, so `triage report reports/` on its
+own redraws the original report, and the command prints the bar, minimum and volumes it used. `--replay` is only needed if the replay file has moved:
 the run's own path is tried first, and without the file the failure examples show no request
 text (a warning says so). It refuses an outcomes file that came from a different run than the
 JSON next to it, for example when a later run into the same folder used `--no-json` or

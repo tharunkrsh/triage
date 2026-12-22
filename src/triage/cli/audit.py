@@ -33,6 +33,7 @@ from triage.ingest import IngestError, load
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.audit import write_audit_reports
 from triage.report.json_out import load_simulation
+from triage.simulate.stats import DEFAULT_MIN_REQUESTS
 
 
 def _limit_callback(value: str | None) -> Decimal | None:
@@ -109,6 +110,15 @@ def audit(
             help="With --with-simulation: a switch holds if its pass rate reaches this.",
         ),
     ] = None,
+    min_requests: Annotated[
+        int | None,
+        typer.Option(
+            "--min-requests",
+            min=1,
+            help="With --with-simulation: graded requests a switch needs before it can hold. "
+            f"Fewer is 'too few tested'. Default: {DEFAULT_MIN_REQUESTS}.",
+        ),
+    ] = None,
     since: SinceOption = None,
     until: UntilOption = None,
     no_json: NoJsonOption = False,
@@ -119,6 +129,8 @@ def audit(
     """Detect spend bleed offline and write Markdown, HTML and JSON reports. No API calls."""
     if min_pass_rate is not None and with_simulation is None:
         raise fail("--min-pass-rate needs --with-simulation")
+    if min_requests is not None and with_simulation is None:
+        raise fail("--min-requests needs --with-simulation")
     time_window = window(since, until)
     try:
         names = load_aliases(aliases_file, alias or ())
@@ -137,7 +149,13 @@ def audit(
             }
         )
         sim_source = ", ".join(source for source, _ in sims)
-        result = attach_evidence(result, combined, source=sim_source, min_pass_rate=min_pass_rate)
+        result = attach_evidence(
+            result,
+            combined,
+            source=sim_source,
+            min_pass_rate=min_pass_rate,
+            min_requests=DEFAULT_MIN_REQUESTS if min_requests is None else min_requests,
+        )
 
     print_issues(ingested.issues)
     warn_untimed(result.excluded_untimed)

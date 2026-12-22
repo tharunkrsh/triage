@@ -9,7 +9,8 @@
 {% if r.simulation_source %}
 .b-holds { color: var(--good); }
 .b-below { color: var(--warn); }
-.b-unrated { color: var(--muted); }
+.b-unrated, .b-too_few { color: var(--muted); }
+td.d-too_few .fig { color: var(--accent); }
 {% endif %}
 </style>
 </head>
@@ -49,7 +50,7 @@
 <thead><tr><th class="num">#</th><th>What to do</th><th>Model</th><th class="num">Current price</th><th class="num">Est. savings</th></tr></thead>
 <tbody>
 {% for a in r.top_actions %}
-<tr><td class="num">{{ loop.index }}</td><td class="act d-{{ a.evidence.verdict if a.evidence else a.detector }}"><strong>{{ a.subject | short }}</strong>: {{ a.detail | figures }}<br>{% if a.evidence %}<span class="badge b-{{ a.evidence.verdict }}">Cheaper model · {{ verdict_label(a.evidence.verdict) }}</span><span class="sub">Simulated pass rate {{ a.evidence | quality }}</span>{% else %}<span class="badge b-{{ a.detector }}">{{ detector_label(a.detector) }}</span>{% endif %}</td><td class="model">{{ a.model | model_name }}</td><td class="num">{% if a.current_cost is not none %}{{ a.current_cost | usd }}{% else %}–{% endif %}</td><td class="num save{% if a.untested %} maybe{% endif %}">{% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }}</td></tr>
+<tr><td class="num">{{ loop.index }}</td><td class="act d-{{ a.evidence.verdict if a.evidence else a.detector }}"><strong>{{ a.subject | short }}</strong>: {{ a.detail | figures }}<br>{% if a.evidence %}<span class="badge b-{{ a.evidence.verdict }}">Cheaper model · {{ verdict_label(a.evidence) }}</span><span class="sub">Simulated pass rate {{ a.evidence | quality }}</span>{% else %}<span class="badge b-{{ a.detector }}">{{ detector_label(a.detector) }}</span>{% endif %}</td><td class="model">{{ a.model | model_name }}</td><td class="num">{% if a.current_cost is not none %}{{ a.current_cost | usd }}{% else %}–{% endif %}</td><td class="num save{% if a.untested %} maybe{% endif %}">{% if a.untested %}up to {% endif %}{{ a.estimated_savings | usd }}</td></tr>
 {% endfor %}
 </tbody>
 </table></div>
@@ -138,7 +139,7 @@
 {% endif %}
 <tbody>
 {% for s in r.switch_candidates %}
-<tr><td class="model">{{ s.feature }}</td><td class="model">{{ s.model | model_name }}</td><td class="model">{{ s.target | model_name }}{% if s.fast_dropped %}<span class="sub">without fast mode</span>{% endif %}</td><td class="num">{{ s.requests | tokens }}</td><td class="num">{{ s.avg_output_tokens | tokens }}</td><td class="num">{{ s.current_cost | usd }}</td><td class="num">{{ s.target_cost | usd }}</td><td class="num save maybe">{{ s.estimated_savings | usd }}<span class="sub">{{ s.saving_share | pct }} less</span></td>{% if r.simulation_source %}<td>{% if s.evidence %}{{ s.evidence | quality }}<br><span class="badge b-{{ s.evidence.verdict }}">{{ verdict_label(s.evidence.verdict) }}</span>{% else %}<span class="badge b-model_switch">untested</span>{% endif %}</td>{% endif %}</tr>
+<tr><td class="model">{{ s.feature }}</td><td class="model">{{ s.model | model_name }}</td><td class="model">{{ s.target | model_name }}{% if s.fast_dropped %}<span class="sub">without fast mode</span>{% endif %}</td><td class="num">{{ s.requests | tokens }}</td><td class="num">{{ s.avg_output_tokens | tokens }}</td><td class="num">{{ s.current_cost | usd }}</td><td class="num">{{ s.target_cost | usd }}</td><td class="num save maybe">{{ s.estimated_savings | usd }}<span class="sub">{{ s.saving_share | pct }} less</span></td>{% if r.simulation_source %}<td>{% if s.evidence %}{{ s.evidence | quality }}<br><span class="badge b-{{ s.evidence.verdict }}">{{ verdict_label(s.evidence) }}</span>{% else %}<span class="badge b-model_switch">untested</span>{% endif %}</td>{% endif %}</tr>
 {% endfor %}
 </tbody>
 </table></div>

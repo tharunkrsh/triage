@@ -9,8 +9,8 @@ installed:
 
 The run's output is shown in the job log and copied to `triage-ci.log` in the output folder,
 which the job summary step reads and the artifact keeps. The exit code is triage's own: 1 when
-any target's pass rate is under `min-pass-rate` (after the reports are written), 2 for bad
-inputs.
+any target's pass rate is under `min-pass-rate` or it has fewer than `min-requests` graded
+requests (after the reports are written), 2 for bad inputs.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ PREFIX = "TRIAGE_ACTION_"
 LOG_NAME = "triage-ci.log"
 KEY_VAR = "ANTHROPIC_API_KEY"
 DEFAULT_MIN_PASS_RATE = 0.9
+DEFAULT_MIN_REQUESTS = 20  # triage.simulate.stats.DEFAULT_MIN_REQUESTS; ci imports no triage
 DEFAULT_OUTPUT_DIR = "triage-reports"
 
 
@@ -43,6 +44,7 @@ class ActionInputs(BaseModel):
     replay: str = Field(min_length=1)
     targets: tuple[str, ...] = Field(min_length=1)
     min_pass_rate: float = Field(DEFAULT_MIN_PASS_RATE, ge=0.0, le=1.0)
+    min_requests: int = Field(DEFAULT_MIN_REQUESTS, ge=1)
     judge_model: str | None = None
     no_judge: bool = False
     realtime: bool = False
@@ -75,6 +77,8 @@ class ActionInputs(BaseModel):
         }
         if rate := raw("MIN_PASS_RATE"):
             fields["min_pass_rate"] = _number(rate, float, "min-pass-rate")
+        if least := raw("MIN_REQUESTS"):
+            fields["min_requests"] = _number(least, int, "min-requests")
         if judge := raw("JUDGE_MODEL"):
             fields["judge_model"] = judge
         if sample := raw("SAMPLE"):
@@ -124,11 +128,12 @@ def _describe(exc: ValidationError) -> str:
 
 
 def build_argv(inputs: ActionInputs) -> list[str]:
-    """The `triage` arguments for one gate run. `--yes` and `--min-pass-rate` always."""
+    """The `triage` arguments for one gate run. `--yes`, `--min-pass-rate`, `--min-requests`."""
     argv = ["simulate", inputs.replay]
     for target in inputs.targets:
         argv += ["--target", target]
     argv += ["--yes", "--min-pass-rate", f"{inputs.min_pass_rate:g}"]
+    argv += ["--min-requests", str(inputs.min_requests)]
     argv += ["--output-dir", inputs.output_dir]
     if inputs.no_judge:
         argv.append("--no-judge")

@@ -15,6 +15,7 @@
 .step pre { margin: 8px 0 0; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
 .step.switch { border-left-color: var(--good); }
 .step.keep { border-left-color: var(--series-8); }
+.step.test { border-left-color: var(--warn); }
 .step.cache, .step.batch { border-left-color: var(--accent); }
 /* Prices and percentages in a step take its card's colour. */
 .step .fig { font-weight: 650; }
@@ -43,7 +44,7 @@ h1.answer.no .word { color: var(--warn); }
 .badge { white-space: nowrap; }
 .b-holds { color: var(--good); }
 .b-below { color: var(--warn); }
-.b-unrated, .b-current { color: var(--muted); }
+.b-unrated, .b-current, .b-too_few { color: var(--muted); }
 .card > svg { max-width: 600px; margin: 0 auto; }
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
 details.more > summary { margin: 14px 0 10px; }
@@ -97,7 +98,7 @@ svg .whisker line { stroke-width: 1.5; }
 svg .whisker.low-n .stem { stroke-dasharray: 4 3; }
 svg text.label { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
 svg circle.dot { stroke-width: 1.5; }
-{% for verdict, colour in [("holds", "good"), ("below", "warn"), ("unrated", "muted")] %}
+{% for verdict, colour in [("holds", "good"), ("below", "warn"), ("unrated", "muted"), ("too_few", "muted")] %}
 svg .v-{{ verdict }} line { stroke: var(--{{ colour }}); }
 svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour }}); }
 {% endfor %}
@@ -107,7 +108,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <body>
 <svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 z"/></marker></defs></svg>
 {% set h = v.headline %}
-{% macro verdict_badge(verdict) %}<span class="badge b-{{ verdict }}">{{ {"holds": "Pass", "below": "Fail", "unrated": "Not graded", "current": "Current"}[verdict] }}</span>{% endmacro %}
+{% macro verdict_badge(t, short=false) %}<span class="badge b-{{ t.verdict }}">{{ t.short_label if short else t.label }}</span>{% endmacro %}
 {% macro passed(s) %}{% if s.n %}{{ s.passes | tokens }}/{{ s.n | tokens }}{% else %}–{% endif %}{% endmacro %}
 {% macro rate(s) %}{% if s.pass_rate.p_hat is not none %}{{ "%.0f%%" | format(s.pass_rate.p_hat * 100) }}{% else %}–{% endif %}{% endmacro %}
 {% macro range(s) %}{% if s.n %}{{ s.pass_rate.low | pct }} to {{ s.pass_rate.high | pct }}{% else %}–{% endif %}{% endmacro %}
@@ -152,7 +153,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <section class="card">
 <h3>{{ f.feature }}{% if f.prompt_version %} <span class="ver">· {{ f.prompt_version }}</span>{% endif %}</h3>
 {% for t in f.tested %}
-<div class="swap"><span class="from">{{ f.current | model_name }}</span><span class="arrow">→</span><span class="to">{{ t.summary.model | model_name }}</span>{{ verdict_badge(t.verdict) }}</div>
+<div class="swap"><span class="from">{{ f.current | model_name }}</span><span class="arrow">→</span><span class="to">{{ t.summary.model | model_name }}</span>{{ verdict_badge(t) }}</div>
 {% if t.verdict != "current" %}
 <div class="nums">
 <div><div class="label">Cost per 1,000 requests</div><div class="value">{% if t.current_cost is not none %}{{ t.current_cost | usd }} → {% endif %}{{ t.cost | usd }}</div></div>
@@ -169,7 +170,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <div>
 {% if h.answer %}
 <p class="ask"><span class="kind kind-simulate">triage simulate</span>Can a cheaper model do the job?</p>
-<h1 class="answer {{ 'yes' if h.answer.passed else 'no' }}"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true">{% if h.answer.passed %}<path d="M5 12.5l4.5 4.5L19 7.5"/>{% else %}<path d="M7 7l10 10M17 7L7 17"/>{% endif %}</svg><span><span class="word">{{ "Yes:" if h.answer.passed else "No:" }}</span> {{ h.answer.text }}</span></h1>
+<h1 class="answer {{ 'yes' if h.answer.passed else 'no' }}"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true">{% if h.answer.passed %}<path d="M5 12.5l4.5 4.5L19 7.5"/>{% elif h.answer.too_few %}<path d="M6 12h12"/>{% else %}<path d="M7 7l10 10M17 7L7 17"/>{% endif %}</svg><span><span class="word">{{ h.answer.word }}</span> {{ h.answer.text }}</span></h1>
 {% else %}
 <h1><span class="kind kind-simulate">triage simulate</span>Can a cheaper model do the job?</h1>
 {% endif %}
@@ -225,7 +226,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 </div>
 <div class="help">
 <h3>Pass or fail</h3>
-<p>A switch <strong>passes</strong> when the cheaper model's pass rate is at least <strong>{{ v.bar | pct }}</strong> (set your own bar with <code>--min-pass-rate</code>). The <strong>likely range</strong> next to it shows how much that rate could move on other requests (95% confidence). Testing more requests narrows it.</p>
+<p>A switch <strong>passes</strong> when the cheaper model's pass rate is at least <strong>{{ v.bar | pct }}</strong> (set your own bar with <code>--min-pass-rate</code>). With fewer than <strong>{{ v.min_requests | tokens }}</strong> graded requests it is <strong>too few tested</strong>: not a pass or a fail yet (set the minimum with <code>--min-requests</code>). The <strong>likely range</strong> next to it shows how much that rate could move on other requests (95% confidence). Testing more requests narrows it.</p>
 <svg viewBox="0 0 420 110" role="img" aria-label="Example: 23 of 30 passed, likely range 59% to 88%">
   <rect class="safe" x="362" y="30" width="38" height="28"/>
   <line class="grid" x1="20" y1="44" x2="400" y2="44"/>
@@ -254,7 +255,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 </div>
 <div class="help">
 <h3>Reading the steps</h3>
-<p>One card per action, biggest first. <strong>Green</strong>: switch, the cheaper model passed. <strong>Red</strong>: keep your current model. <strong>Blue</strong>: savings that don't change the model. <strong>Grey</strong>: how to make the switch. Monthly figures use the request count you gave with <code>--volume</code>, or assume 1,000 a month.</p>
+<p>One card per action, biggest first. <strong>Green</strong>: switch, the cheaper model passed. <strong>Amber</strong>: test more requests before deciding. <strong>Red</strong>: keep your current model. <strong>Blue</strong>: savings that don't change the model. <strong>Grey</strong>: how to make the switch. Monthly figures use the request count you gave with <code>--volume</code>, or assume 1,000 a month.</p>
 </div>
 </details>
 {% endif %}
@@ -313,7 +314,7 @@ svg circle.v-{{ verdict }} { fill: var(--{{ colour }}); stroke: var(--{{ colour 
 <tbody>
 {% for row in v.rows %}
 {% set f, t = row.feature, row.tested %}
-<tr class="v-row-{{ t.verdict }}" data-saving="{% set amount = t.traffic_saving if v.raw else t.saving %}{{ amount if amount is not none else '' }}" data-share="{{ t.saving_share if t.saving_share is not none else '' }}"><td>{{ f.feature }}{% if f.prompt_version %} <span class="sub">{{ f.prompt_version }}</span>{% endif %}</td><td class="from">{{ f.current | model_name }}</td><td class="to">{{ t.summary.model | model_name }}</td><td class="stat">{{ range(t.summary) }}</td>{% if r.judge_model %}<td class="stat">{{ ci_math(t.summary.agreement) }}</td>{% endif %}{% if v.raw %}<td class="num{% if t.traffic_saving and t.traffic_saving > 0 %} save{% endif %}">{% if t.traffic_saving is not none %}{{ t.traffic_saving | usd }}{% else %}–{% endif %}</td>{% endif %}<td class="num{% if t.saving and t.saving > 0 %} save{% endif %}">{% if t.saving is not none %}{{ t.saving | usd }}{% else %}–{% endif %}</td><td class="num{% if t.saving_share and t.saving_share > 0 %} save{% endif %}">{{ saving(t) }}</td><td>{{ verdict_badge(t.verdict) }}</td>{% if v.any_errored %}<td class="num">{{ t.summary.errored | tokens }}</td>{% endif %}</tr>
+<tr class="v-row-{{ t.verdict }}" data-saving="{% set amount = t.traffic_saving if v.raw else t.saving %}{{ amount if amount is not none else '' }}" data-share="{{ t.saving_share if t.saving_share is not none else '' }}"><td>{{ f.feature }}{% if f.prompt_version %} <span class="sub">{{ f.prompt_version }}</span>{% endif %}</td><td class="from">{{ f.current | model_name }}</td><td class="to">{{ t.summary.model | model_name }}</td><td class="stat">{{ range(t.summary) }}</td>{% if r.judge_model %}<td class="stat">{{ ci_math(t.summary.agreement) }}</td>{% endif %}{% if v.raw %}<td class="num{% if t.traffic_saving and t.traffic_saving > 0 %} save{% endif %}">{% if t.traffic_saving is not none %}{{ t.traffic_saving | usd }}{% else %}–{% endif %}</td>{% endif %}<td class="num{% if t.saving and t.saving > 0 %} save{% endif %}">{% if t.saving is not none %}{{ t.saving | usd }}{% else %}–{% endif %}</td><td class="num{% if t.saving_share and t.saving_share > 0 %} save{% endif %}">{{ saving(t) }}</td><td>{{ verdict_badge(t, short=true) }}</td>{% if v.any_errored %}<td class="num">{{ t.summary.errored | tokens }}</td>{% endif %}</tr>
 {% endfor %}
 </tbody>
 </table></div>

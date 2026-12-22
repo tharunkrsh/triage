@@ -24,6 +24,13 @@ def switch_detail(s: SwitchCandidate) -> str:
             f"Keep {model} for now: {target} costs {share} less{fast} "
             "but fell below your quality bar when tested"
         )
+    if verdict == "too_few" and s.evidence is not None:
+        ev = s.evidence
+        return (
+            f"Test {target} on more requests: only {ev.n:,} of the {ev.min_requests:,} needed "
+            f"{'was' if ev.n == 1 else 'were'} graded, so it is not a pass or a fail yet. "
+            f"It costs {share} less{fast}"
+        )
     if verdict == "unrated":
         return (
             f"{target} was tested on your requests and costs {share} less{fast}; "

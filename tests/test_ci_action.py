@@ -10,7 +10,13 @@ from pathlib import Path
 import pytest
 import yaml
 
-from triage.ci.args import DEFAULT_MIN_PASS_RATE, DEFAULT_OUTPUT_DIR, ActionInputs, build_argv
+from triage.ci.args import (
+    DEFAULT_MIN_PASS_RATE,
+    DEFAULT_MIN_REQUESTS,
+    DEFAULT_OUTPUT_DIR,
+    ActionInputs,
+    build_argv,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 ACTION = yaml.safe_load((ROOT / "action.yml").read_text(encoding="utf-8"))
@@ -79,11 +85,20 @@ def test_required_inputs(name):
 
 
 def test_optional_inputs_and_defaults_match_the_command_builder():
-    for name in ("min-pass-rate", "judge-model", "no-judge", "realtime", "sample", "volume"):
+    for name in (
+        "min-pass-rate",
+        "min-requests",
+        "judge-model",
+        "no-judge",
+        "realtime",
+        "sample",
+        "volume",
+    ):
         assert INPUTS[name]["required"] is False
     for name in ("output-dir", "python-version", "triage-version", "artifact-name"):
         assert INPUTS[name]["required"] is False
     assert float(INPUTS["min-pass-rate"]["default"]) == DEFAULT_MIN_PASS_RATE
+    assert int(INPUTS["min-requests"]["default"]) == DEFAULT_MIN_REQUESTS
     assert INPUTS["output-dir"]["default"] == DEFAULT_OUTPUT_DIR
     assert INPUTS["no-judge"]["default"] == "false"
     assert INPUTS["realtime"]["default"] == "false"
@@ -112,6 +127,7 @@ def test_run_step_passes_yes_and_min_pass_rate():
     assert built[:4] == ["simulate", "replay.jsonl", "--target", "claude-haiku-5-5"]
     assert "--yes" in built
     assert built[built.index("--min-pass-rate") + 1] == "0.9"
+    assert built[built.index("--min-requests") + 1] == "20"
     assert "continue-on-error" not in run  # a failed gate must fail the job
 
 
@@ -195,6 +211,8 @@ def test_example_pull_request_job_is_the_cheap_fast_check():
         "--yes",
         "--min-pass-rate",
         "0.9",
+        "--min-requests",
+        "20",
         "--output-dir",
         "triage-reports",
         "--no-judge",

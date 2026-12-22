@@ -254,9 +254,23 @@ def test_below_pass_rate_compares_the_measured_rate_strictly():
     )
     sonnet, haiku = result.overall
 
-    assert run.below_pass_rate(result, 0.0) == []
-    assert run.below_pass_rate(result, 0.5) == [haiku]
-    assert run.below_pass_rate(result, 1.0) == [haiku]  # Sonnet's 100% meets it
+    assert run.below_pass_rate(result, 0.0, min_requests=1) == []
+    assert run.below_pass_rate(result, 0.5, min_requests=1) == [haiku]
+    assert run.below_pass_rate(result, 1.0, min_requests=1) == [haiku]  # Sonnet's 100% meets it
+
+
+def test_too_few_graded_requests_are_neither_below_nor_passing():
+    outcomes = [make_outcome(f"t{i}", SONNET, det=True) for i in range(19)]
+    outcomes += [make_outcome(f"t{i}", HAIKU, det=i < 10) for i in range(20)]
+    result = summarize_simulation(outcomes, targets=[SONNET, HAIKU])
+    sonnet, haiku = result.overall
+
+    # Sonnet: 19 of 19 passed, one short of the default minimum of 20.
+    assert run.too_few_tested(result) == [sonnet]
+    assert run.below_pass_rate(result, 0.9) == [haiku]  # 10 of 20: enough to fail
+    # Exactly at the minimum counts: 19 graded with a minimum of 19 can pass.
+    assert run.too_few_tested(result, 19) == []
+    assert run.below_pass_rate(result, 0.9, 19) == [haiku]
 
 
 def test_baseline_cost_is_the_mean_logged_cost_per_slice(pricing):

@@ -2,7 +2,8 @@
 
 Costs are per 1,000 requests at standard API rates, so they read as money rather than
 fractions of a cent. A switch passes when its measured pass rate reaches the quality bar;
-the 95% likely range is shown beside it.
+the 95% likely range is shown beside it. With fewer graded requests than the minimum
+(`--min-requests`, default 20) it is "too few tested": not a pass and not a fail.
 """
 
 from __future__ import annotations
@@ -14,10 +15,12 @@ from pydantic import BaseModel, ConfigDict
 
 from triage.report.simulate_charts import SliceChart
 from triage.simulate.models import CandidateSummary
+from triage.simulate.stats import DEFAULT_MIN_REQUESTS, too_few, too_few_label, too_few_short
 
 PER = 1000  # requests per quoted cost
 
-Verdict = Literal["holds", "below", "unrated", "current"]
+Verdict = Literal["holds", "below", "unrated", "current", "too_few"]
+LABELS = {"holds": "Pass", "below": "Fail", "unrated": "Not graded", "current": "Current"}
 
 
 class _View(BaseModel):
@@ -35,6 +38,21 @@ class Tested(_View):
     verdict: Verdict
     # Dollars this switch would have saved on the feature's real spend (`--usage`).
     traffic_saving: Decimal | None = None
+    min_requests: int = DEFAULT_MIN_REQUESTS  # graded requests needed to pass or fail
+
+    @property
+    def label(self) -> str:
+        """The verdict in words: 'Pass', 'Fail', 'Too few tested (2 of 20)' ..."""
+        if self.verdict == "too_few":
+            return too_few_label(self.summary.n, self.min_requests)
+        return LABELS[self.verdict]
+
+    @property
+    def short_label(self) -> str:
+        """The verdict for a narrow table cell: 'Too few (2/20)' instead of the full words."""
+        if self.verdict == "too_few":
+            return too_few_short(self.summary.n, self.min_requests)
+        return LABELS[self.verdict]
 
 
 class FeatureView(_View):
@@ -58,19 +76,32 @@ class ResultRow(_View):
     tested: Tested
 
 
-def verdict_of(row: CandidateSummary, current: str | None, bar: float) -> Verdict:
+def verdict_of(
+    row: CandidateSummary,
+    current: str | None,
+    bar: float,
+    min_requests: int = DEFAULT_MIN_REQUESTS,
+) -> Verdict:
     if current is not None and row.model == current:
         return "current"
     if not row.n:
         return "unrated"
+    # Too few graded requests to call it either way: not a pass, not a fail.
+    if too_few(row.n, min_requests):
+        return "too_few"
     # PASS when the measured pass rate reaches the bar; the likely range is shown beside it.
     return "holds" if (row.pass_rate.p_hat or 0.0) >= bar else "below"
 
 
-def make_tested(row: CandidateSummary, current: str | None, bar: float) -> Tested:
+def make_tested(
+    row: CandidateSummary,
+    current: str | None,
+    bar: float,
+    min_requests: int = DEFAULT_MIN_REQUESTS,
+) -> Tested:
     cost = row.projected_cost_per_task * PER
     base = None if row.baseline_cost_per_task is None else row.baseline_cost_per_task * PER
-    verdict = verdict_of(row, current, bar)
+    verdict = verdict_of(row, current, bar, min_requests)
     compare = base is not None and base > 0 and verdict != "current"
     return Tested(
         summary=row,
@@ -79,6 +110,7 @@ def make_tested(row: CandidateSummary, current: str | None, bar: float) -> Teste
         saving_share=float(1 - cost / base) if compare and base else None,
         saving=base - cost if compare and base is not None else None,
         verdict=verdict,
+        min_requests=min_requests,
     )
 
 

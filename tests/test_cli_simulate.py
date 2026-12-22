@@ -283,7 +283,8 @@ _LOW_2_OF_2 = wilson_interval(2, 2).low
 )
 def test_min_pass_rate_gates_on_the_measured_pass_rate(monkeypatch, tmp_path, minimum, code):
     _client(monkeypatch)
-    args = [] if minimum is None else ["--min-pass-rate", repr(minimum)]
+    # Exactly the 2 graded tasks are required, so only the pass rate decides.
+    args = [] if minimum is None else ["--min-pass-rate", repr(minimum), "--min-requests", "2"]
 
     result = _simulate("-m", SONNET, "--no-judge", *args)
 
@@ -310,9 +311,42 @@ def test_judged_run_gates_on_all_graded_tasks(monkeypatch):
     _client(monkeypatch)
     minimum = (_LOW_2_OF_2 + wilson_interval(4, 4).low) / 2  # needs all four graded
 
-    result = _simulate("-m", SONNET, "--min-pass-rate", str(minimum))
+    result = _simulate("-m", SONNET, "--min-pass-rate", str(minimum), "--min-requests", "4")
 
     assert result.exit_code == 0, result.output
+
+
+def test_too_few_graded_requests_fail_the_gate_and_say_how_many(monkeypatch, tmp_path):
+    _client(monkeypatch)
+
+    result = _simulate("-m", SONNET, "--no-judge", "--min-pass-rate", "0.5")
+
+    # 2 of 2 passed, but 2 graded requests are under the default minimum of 20.
+    assert result.exit_code == 1, result.output
+    assert f"too few tested: {SONNET} (2 of 20): grade at least 20 requests" in result.output
+    assert "below --min-pass-rate" not in result.output
+    assert _reports_exist(tmp_path)
+
+
+def test_min_requests_without_a_bar_changes_the_report_not_the_exit_code(monkeypatch, tmp_path):
+    _client(monkeypatch)
+
+    result = _simulate("-m", SONNET, "--no-judge", "--min-requests", "30")
+
+    assert result.exit_code == 0, result.output
+    md = (tmp_path / REPORTS[0]).read_text(encoding="utf-8")
+    # One graded request per feature: each switch is too few tested, none passes.
+    assert "Too few (1/30)" in md
+    assert "**Not yet:**" in md
+    assert "Switch " not in md
+
+
+def test_min_requests_must_be_at_least_one(monkeypatch):
+    forbid_client(monkeypatch)
+
+    result = _simulate("-m", SONNET, "--no-judge", "--min-requests", "0")
+
+    assert result.exit_code == 2, result.output
 
 
 def test_usage_turns_headline_savings_into_real_dollars(monkeypatch, tmp_path):

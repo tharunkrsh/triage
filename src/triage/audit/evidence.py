@@ -17,7 +17,7 @@ from triage.audit.actions import switch_detail
 from triage.audit.models import Action, AuditResult, SwitchCandidate, SwitchEvidence, Verdict
 from triage.db import Row, UsageDb
 from triage.simulate.models import MIXED_MODELS, SimulationResult
-from triage.simulate.stats import wilson_interval
+from triage.simulate.stats import DEFAULT_MIN_REQUESTS, too_few, wilson_interval
 
 _CANDIDATE_COLUMNS = {
     "idx": "BIGINT",
@@ -59,15 +59,18 @@ ORDER BY idx
 """
 
 
-def _verdict(rate: float | None, min_pass_rate: float | None) -> Verdict:
+def _verdict(rate: float | None, n: int, min_pass_rate: float | None, min_requests: int) -> Verdict:
     # PASS when the measured pass rate reaches the bar, as in `triage simulate`; the 95%
-    # likely range travels with it as information.
+    # likely range travels with it as information. Fewer than `min_requests` graded requests
+    # is neither a pass nor a fail.
     if min_pass_rate is None:
         return "unrated"
+    if too_few(n, min_requests):
+        return "too_few"
     return "holds" if (rate or 0.0) >= min_pass_rate else "below"
 
 
-def _evidence(row: Row, min_pass_rate: float | None) -> SwitchEvidence:
+def _evidence(row: Row, min_pass_rate: float | None, min_requests: int) -> SwitchEvidence:
     n, passes = int(row["n"]), int(row["passes"])
     interval = wilson_interval(passes, n)
     cost = None if n == 0 else UsageDb.usd(Decimal(row["weighted_cost"]) / n)
@@ -76,14 +79,18 @@ def _evidence(row: Row, min_pass_rate: float | None) -> SwitchEvidence:
         n=n,
         passes=passes,
         cost_per_task=cost,
-        verdict=_verdict(interval.p_hat, min_pass_rate),
+        verdict=_verdict(interval.p_hat, n, min_pass_rate, min_requests),
         prompt_versions=int(row["slices"]),
         match="feature_model" if row["exact"] else "feature",
+        min_requests=min_requests,
     )
 
 
 def _pool(
-    candidates: list[SwitchCandidate], sim: SimulationResult, min_pass_rate: float | None
+    candidates: list[SwitchCandidate],
+    sim: SimulationResult,
+    min_pass_rate: float | None,
+    min_requests: int,
 ) -> dict[int, SwitchEvidence]:
     """Evidence by candidate index, for candidates with at least one matching slice."""
     sums = sim.summaries
@@ -111,7 +118,7 @@ def _pool(
             ],
         )
         rows = db.rows(_POOLED, mixed=MIXED_MODELS)
-    return {int(r["idx"]): _evidence(r, min_pass_rate) for r in rows}
+    return {int(r["idx"]): _evidence(r, min_pass_rate, min_requests) for r in rows}
 
 
 def _rerank(actions: list[Action], by_key: dict[tuple[str, str], SwitchCandidate]) -> list[Action]:
@@ -133,11 +140,21 @@ def _rerank(actions: list[Action], by_key: dict[tuple[str, str], SwitchCandidate
 
 
 def attach_evidence(
-    audit: AuditResult, sim: SimulationResult, *, source: str, min_pass_rate: float | None
+    audit: AuditResult,
+    sim: SimulationResult,
+    *,
+    source: str,
+    min_pass_rate: float | None,
+    min_requests: int = DEFAULT_MIN_REQUESTS,
 ) -> AuditResult:
-    """A copy of `audit` with simulated quality on matching switch candidates and actions."""
+    """A copy of `audit` with simulated quality on matching switch candidates and actions.
+
+    A candidate holds only with at least `min_requests` graded requests on its target.
+    """
     candidates = list(audit.switch_candidates)
-    found = _pool(candidates, sim, min_pass_rate) if candidates and sim.summaries else {}
+    found = (
+        _pool(candidates, sim, min_pass_rate, min_requests) if candidates and sim.summaries else {}
+    )
     switches = [
         c.model_copy(update={"evidence": found[i]}) if i in found else c
         for i, c in enumerate(candidates)

@@ -47,6 +47,40 @@ def test_failed_gate_lists_each_model_below_the_bar_without_colour_codes():
     assert "\x1b" not in text
 
 
+def test_too_few_tested_fails_the_gate_with_how_many_are_needed():
+    log = (
+        "\x1b[31mtoo few tested:\x1b[0m claude-haiku-5-5 (2 of 20): grade at least 20 requests\n"
+        + FAILED_LOG.splitlines()[2]
+        + "\n"
+    )
+    text = summary.build_summary(
+        outcome="failure", bar="0.9", report=None, log=log, artifact="a", least="20"
+    )
+    assert "**Gate failed.**" in text
+    assert "Too few tested (it needs at least 20 graded requests):" in text
+    assert "- `claude-haiku-5-5 (2 of 20): grade at least 20 requests`" in text
+    assert "Below the 0.9 bar:" in text
+    assert "- `claude-sonnet-5-5 pass rate 0.647 < 0.9`" in text
+    assert "\x1b" not in text
+
+
+def test_passed_gate_names_the_minimum_requests():
+    text = summary.build_summary(
+        outcome="success", bar="0.9", report=None, log="", artifact="a", least="50"
+    )
+    assert "on at least 50 graded requests" in text
+
+
+def test_main_reads_the_minimum_from_the_action_input(tmp_path, capsysbinary):
+    env = {
+        "TRIAGE_ACTION_OUTCOME": "success",
+        "TRIAGE_ACTION_MIN_REQUESTS": "30",
+        "TRIAGE_ACTION_OUTPUT_DIR": str(tmp_path / "missing"),
+    }
+    assert summary.main(env) == 0
+    assert b"on at least 30 graded requests" in capsysbinary.readouterr().out
+
+
 def test_a_failure_without_gate_lines_is_an_error_not_a_gate_verdict():
     text = build(outcome="failure", report=None, log="replay failed: bad request\n")
     assert "failed before the gate was checked" in text
