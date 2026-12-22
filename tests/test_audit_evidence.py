@@ -125,10 +125,10 @@ def test_zero_n_has_no_cost():
 
 
 @pytest.mark.parametrize(("nudge", "verdict"), [(0.0, "holds"), (1e-9, "below")])
-def test_verdict_uses_the_lower_bound(nudge, verdict):
-    low = wilson_interval(18, 20).low
+def test_verdict_uses_the_measured_pass_rate(nudge, verdict):
+    rate = 18 / 20  # its likely range dips to ~70%, but the measured rate is what's judged
     simulation = sim(summary("chat", n=20, passes=18))
-    ev = only_evidence(attach(audit(candidate("chat")), simulation, min_pass_rate=low + nudge))
+    ev = only_evidence(attach(audit(candidate("chat")), simulation, min_pass_rate=rate + nudge))
     assert ev is not None and ev.verdict == verdict
 
 

@@ -136,7 +136,7 @@ def test_markdown_contents(bleed_result):
 def test_markdown_empty_is_clean(empty_result):
     md = render_markdown(empty_result)
     assert "$0.00" in md
-    assert "No bleed findings" in md
+    assert "Nothing flagged" in md
     assert not re.search(r"(nan|inf|infinity)", md, re.I)  # no 0/0 artefacts
     assert_valid_markdown_tables(md)
 
@@ -175,7 +175,7 @@ def test_html_empty_is_clean(empty_result):
     html = render_html(empty_result)
     assert_valid_html(html)
     assert_self_contained(html)
-    assert "No bleed findings" in html
+    assert "Nothing flagged" in html
     assert "$0.00" in html
 
 
@@ -214,3 +214,46 @@ def test_html_sections_collapse_and_script_stays_inline(bleed_result):
     assert parts >= 4  # the cheaper-model section only appears with candidates
     assert html.count("<summary><h2>") == parts
     assert "<script>" in html and not re.search(r"<script[^>]*\bsrc\s*=", html)
+
+
+def test_audit_tables_drop_columns_that_repeat_on_every_row(bleed_result):
+    html, md = render_html(bleed_result), render_markdown(bleed_result)
+
+    for header in ("<th>When</th>", "<th>Used by</th>", "<th>Family</th>"):
+        assert header not in html
+    for header in ("| When |", "| Used by |", "| Family |"):
+        assert header not in md
+    assert_valid_markdown_tables(md)
+
+
+def test_suggested_max_tokens_shows_only_when_a_row_can_be_lowered(bleed_result):
+    html = render_html(bleed_result)
+    any_lower = any(g.suggested_max_tokens for g in bleed_result.max_tokens_groups)
+
+    assert ('<th class="num">Suggested</th>' in html) == any_lower
+    assert "can't lower" not in html or any_lower
+
+
+def test_top_action_figures_take_their_badge_colour(bleed_result):
+    html = render_html(bleed_result)
+
+    switch = [a for a in bleed_result.top_actions if a.detector == "model_switch"]
+    if switch:
+        assert '<td class="act d-model_switch">' in html
+        assert '<strong class="fig">' in html  # e.g. "95% less"
+    assert ".b-model_switch { color: var(--accent); }" in html  # like its summary tile
+    assert ".b-uncached_repeat { color: var(--good); }" in html
+
+
+def test_top_actions_show_the_current_price_of_the_affected_requests(bleed_result):
+    html, md = render_html(bleed_result), render_markdown(bleed_result)
+
+    assert '<th class="num">Current price</th>' in html and "| Current price |" in md
+    assert '<th class="num">Requests</th><th class="num">Est. savings</th>' not in html
+    for action in bleed_result.top_actions:
+        assert action.current_cost is not None and action.current_cost >= action.estimated_savings
+
+
+def test_both_reports_say_which_command_made_them(bleed_result):
+    html = render_html(bleed_result)
+    assert '<span class="kind kind-audit">triage audit</span>' in html.split("</header>")[0]

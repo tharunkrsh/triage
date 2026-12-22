@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en" data-gbp-per-usd="0.7566">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>triage simulation report</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d1d9e0;
+  --panel: #f6f8fa; --accent: #0969da; --good: #1a7f37; --warn: #9a6700;
+  --series-0: #8c8c8c; --series-1: #2f7fd8; --series-2: #e0854a; --series-3: #00b894;
+  --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
+  --series-8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+    --panel: #151b23; --accent: #4493f8; --good: #3fb950; --warn: #d29922;
+    --series-0: #6e6e6e; --series-1: #3a87e0; --series-2: #d9864f; --series-3: #00a888;
+    --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
+    --series-8: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; padding: 0 16px 56px; background: var(--bg); color: var(--fg);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1080px; margin: 0 auto; }
+header.top {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 24px 0 16px; border-bottom: 1px solid var(--border);
+}
+header.top .logo { flex: none; width: 128px; height: auto; }
+.logo .lg-line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.logo .lg-bar1 { fill: var(--border); }
+.logo .lg-bar2 { fill: var(--accent); }
+.logo .lg-bar3 { fill: var(--fg); }
+svg.logo text.lg-text { fill: var(--fg); font-size: 38px; font-weight: 600; letter-spacing: -0.5px; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+nav.toc {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border);
+}
+nav.toc a {
+  color: var(--muted); text-decoration: none; font-size: 0.85rem; padding: 3px 10px;
+  border: 1px solid var(--border); border-radius: 999px;
+}
+nav.toc a:hover { color: var(--accent); border-color: var(--accent); }
+section.part { scroll-margin-top: 56px; }
+h1 { font-size: 1.9rem; font-weight: 700; line-height: 1.2; margin: 0; letter-spacing: -0.02em; }
+/* Which triage command made this report: inline, so it never adds height to the header. */
+.kind { display: inline-block; vertical-align: middle; margin-right: 10px; padding: 1px 9px; border-radius: 999px;
+  border: 1px solid currentColor; font: 600 0.72rem/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: 0; }
+.kind-audit { color: var(--good); }
+.kind-simulate { color: var(--accent); }
+h1 .kind { position: relative; top: -0.2em; }
+footer.foot { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; }
+footer.foot p { margin: 0 0 6px; }
+h2 { font-size: 1.2rem; margin: 36px 0 10px; letter-spacing: -0.01em; }
+h3 { font-size: 1rem; margin: 22px 0 6px; }
+.meta, .note, .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
+.sub { display: block; font-size: 0.8rem; margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.tile .label { color: var(--muted); font-size: 0.85rem; }
+.tile .value { font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.tile .value small { font-size: 0.55em; font-weight: 500; color: var(--muted); margin-right: 4px; }
+.tile.savings { border-left: 4px solid var(--good); }
+.tile.savings .value { color: var(--good); }
+.tile.switch { border-left: 4px solid var(--accent); }
+.tile.switch .value { color: var(--accent); }
+.callout { border-left: 4px solid var(--accent); background: var(--panel); padding: 10px 14px; border-radius: 4px; }
+.clean { color: var(--good); font-weight: 600; }
+.scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin: 6px 0 12px; }
+.scroll table { margin: 0; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 0.9rem; }
+th, td { border-bottom: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; font-size: 0.8rem; color: var(--muted); }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: var(--panel); }
+td.save { color: var(--good); font-weight: 600; }
+td.save.maybe { color: var(--accent); }
+td.key { color: var(--good); font-weight: 600; }
+/* Figures in a top action take its badge's colour. */
+td.act .fig { font-weight: 650; }
+td.d-uncached_repeat .fig { color: var(--good); }
+td.d-haiku_cliff .fig { color: var(--warn); }
+td.d-model_switch .fig, td.d-unrated .fig { color: var(--accent); }
+td.d-holds .fig { color: var(--good); }
+td.d-below .fig { color: var(--warn); }
+.badge {
+  vertical-align: middle;
+  display: inline-block; margin-top: 3px; padding: 0 8px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 500; border: 1px solid currentColor;
+}
+.b-uncached_repeat { color: var(--good); }  /* like the 'Waste you can cut now' tile */
+.b-haiku_cliff { color: var(--warn); }
+.b-bloated_max_tokens { color: var(--muted); }
+.b-model_switch { color: var(--accent); }  /* like the 'Switch to cheaper models' tile */
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.model { white-space: nowrap; }
+td.when { min-width: 150px; }
+code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.85em; word-break: break-all; }
+details { margin: 0 0 16px; }
+summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
+.charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 16px 24px; align-items: start; }
+@media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.card h3 { margin: 0 0 8px; font-size: 0.95rem; }
+svg { display: block; width: 100%; height: auto; }
+svg.pie { max-width: 520px; margin: 4px auto 8px; }
+svg text.pie-total { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+svg text.pie-sub, svg text.callout-sub { fill: var(--muted); font-size: 14px; }
+svg text.callout { font-size: 17px; font-weight: 600; }
+svg text.callout .pct { fill: var(--muted); font-weight: 500; }
+svg .leader { fill: none; stroke: var(--muted); stroke-opacity: 0.7; stroke-width: 1; }
+svg text.bar-total { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg text { fill: var(--fg); font-size: 12px; }
+svg text.tick { fill: var(--muted); font-size: 11px; }
+svg text.slice-label { font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid { stroke: var(--border); stroke-opacity: 0.55; stroke-dasharray: 2 4; }
+svg .axis { stroke: var(--muted); stroke-opacity: 0.6; }
+svg .hit { fill: transparent; }
+svg .hit:hover { fill: var(--border); fill-opacity: 0.35; }
+svg .mark:hover { opacity: 0.8; }
+.slice { stroke: var(--panel); stroke-width: 2; stroke-linejoin: round; }
+.ring { fill: none; }
+.s0 { fill: var(--series-0); background: var(--series-0); }
+.r0 { stroke: var(--series-0); }
+.s1 { fill: var(--series-1); background: var(--series-1); }
+.r1 { stroke: var(--series-1); }
+.s2 { fill: var(--series-2); background: var(--series-2); }
+.r2 { stroke: var(--series-2); }
+.s3 { fill: var(--series-3); background: var(--series-3); }
+.r3 { stroke: var(--series-3); }
+.s4 { fill: var(--series-4); background: var(--series-4); }
+.r4 { stroke: var(--series-4); }
+.s5 { fill: var(--series-5); background: var(--series-5); }
+.r5 { stroke: var(--series-5); }
+.s6 { fill: var(--series-6); background: var(--series-6); }
+.r6 { stroke: var(--series-6); }
+.s7 { fill: var(--series-7); background: var(--series-7); }
+.r7 { stroke: var(--series-7); }
+.s8 { fill: var(--series-8); background: var(--series-8); }
+.r8 { stroke: var(--series-8); }
+.legend { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend .chip { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.legend .val { color: var(--muted); font-variant-numeric: tabular-nums; }
+.legend.stacked { flex-direction: column; }
+details.part { scroll-margin-top: 56px; margin: 0; }
+details.part > summary { list-style: none; color: inherit; font-size: inherit; }
+details.part > summary::-webkit-details-marker { display: none; }
+details.part > summary h2 { display: inline-block; }
+details.part > summary h2::after { content: "▾"; color: var(--muted); font-size: 0.8em; margin-left: 8px; }
+details.part:not([open]) > summary h2::after { content: "▸"; }
+.intro { margin: 18px 0 0; }
+.intro code { word-break: normal; white-space: nowrap; }
+.help { display: none; border-left: 4px solid var(--accent); background: var(--panel); border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+body.show-help .help, .part.help-open .help { display: block; }
+button.help-q { font-family: inherit; font-size: 0.75rem; font-weight: 600; line-height: 1; width: 1.35rem; height: 1.35rem; margin-left: 6px; vertical-align: middle; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); background: transparent; cursor: pointer; padding: 0; }
+button.help-q:hover, button.help-q[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.help h3 { margin: 4px 0 6px; font-size: 0.95rem; }
+.help p { margin: 0 0 8px; }
+.help strong { color: var(--accent); }
+button.help-toggle { font: inherit; font-size: 0.85rem; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: transparent; cursor: pointer; }
+button.help-toggle[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.nav-right { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.currency { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.currency button { font: inherit; font-size: 0.85rem; padding: 3px 10px; border: none; background: transparent; color: var(--muted); cursor: pointer; }
+.currency button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.steps { display: grid; gap: 10px; margin: 8px 0 4px; }
+.step { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
+.step h3 { margin: 0 0 4px; font-size: 1rem; }
+.step p { margin: 0; }
+.step ol { margin: 4px 0 0; padding-left: 1.3em; }
+.step ol li { margin: 2px 0; }
+.step pre { margin: 8px 0 0; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+.step.switch { border-left-color: var(--good); }
+.step.keep { border-left-color: var(--series-8); }
+.step.test { border-left-color: var(--warn); }
+.step.cache, .step.batch { border-left-color: var(--accent); }
+/* Prices and percentages in a step take its card's colour. */
+.step .fig { font-weight: 650; }
+.step.switch .fig { color: var(--good); }
+.step.cache .fig, .step.batch .fig { color: var(--accent); }
+.tile .value.muted { color: var(--muted); }
+/* The title answers its own question: green for a passing switch, amber when none passed. */
+main.answer-pass { border-top: 3px solid var(--good); }
+main.answer-fail { border-top: 3px solid var(--warn); }
+header.top > div { min-width: 0; }
+header.top .ask { margin: 0 0 4px; color: var(--muted); font-size: 0.95rem; }
+header.top h1.answer { margin: 0; display: flex; align-items: flex-start; gap: 10px; font-size: clamp(1.5rem, 3.2vw, 2rem); line-height: 1.2; }
+h1.answer .mark { width: 1.05em; height: 1.05em; flex: none; margin-top: 0.12em; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+h1.answer.yes .mark { stroke: var(--good); }
+h1.answer.no .mark { stroke: var(--warn); }
+h1.answer.yes .word { color: var(--good); }
+h1.answer.no .word { color: var(--warn); }
+.tile .value small.period { display: block; margin: 2px 0 0; font-size: 0.5em; }
+.tile .value.name { font-size: 1.25rem; line-height: 1.35; padding-top: 4px; }
+.tiles.hero { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin-bottom: 12px; }
+.tile.double { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.tile.double > div + div { border-left: 1px solid var(--border); padding-left: 16px; }
+.tile.risky { border-left: 4px solid var(--warn); }
+.tile.risky .value { color: var(--warn); }
+.tile.savings .value.name, .tile.risky .value.name { color: var(--fg); }
+.badge { white-space: nowrap; }
+.b-holds { color: var(--good); }
+.b-below { color: var(--warn); }
+.b-unrated, .b-current, .b-too_few { color: var(--muted); }
+.card > svg { max-width: 600px; margin: 0 auto; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
+details.more > summary { margin: 14px 0 10px; }
+.card h3 .ver { color: var(--muted); font-weight: 500; }
+.swap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.card h3 + .swap { border-top: none; padding-top: 0; }
+.swap .from, .swap .arrow { color: var(--muted); }
+.swap .to { font-weight: 650; }
+.swap .badge { margin: 0 0 0 auto; }
+.nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.nums .label { color: var(--muted); font-size: 0.78rem; }
+.nums .value { font-size: 1.05rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.nums .value small { font-weight: 500; color: var(--muted); }
+.nums .value.save { color: var(--good); }
+.nums .value.warn { color: var(--warn); }
+.warn-text { color: var(--warn); }
+.floor { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.floor li { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
+.save-text { color: var(--good); font-weight: 600; }
+.sub-inline { color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
+.controls button { font: inherit; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
+.controls button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.controls label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.stat { display: none; }
+body:has(#show-stats:checked) .stat { display: table-cell; }
+body:has(#only-safe:checked) #results-table tbody tr:not(.v-row-holds) { display: none; }
+td.to { font-weight: 600; white-space: nowrap; }
+td.from { color: var(--muted); white-space: nowrap; }
+math { font-size: 1.05em; }
+.fail { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin: 0 0 12px; }
+.fail-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.fail-head .count { color: var(--warn); font-weight: 650; }
+.fail-head .what { flex-basis: 100%; font-weight: 500; }
+.fail-head .score { color: var(--muted); }
+.fail .grader { color: var(--muted); margin: 8px 0 0; font-size: 0.9rem; }
+.fail details { margin: 8px 0 0; }
+.example { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; margin: 10px 0; padding-top: 10px; border-top: 1px dashed var(--border); }
+.example .label { color: var(--muted); font-size: 0.78rem; margin-bottom: 2px; }
+.example pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 0.82rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--panel); border-radius: 6px; padding: 8px 10px; max-height: 220px; overflow: auto; }
+.example .bad pre { border-left: 3px solid var(--warn); }
+.help svg { max-width: 420px; margin: 8px 0; }
+svg .safe { fill: var(--good); fill-opacity: 0.09; }
+svg text.safe-text { fill: var(--good); font-size: 11px; }
+svg .axis { stroke: var(--muted); stroke-opacity: 0.9; stroke-width: 1.5; }
+svg .arrowhead { fill: var(--muted); }
+svg text.axis-title { fill: var(--muted); font-size: 12px; font-weight: 600; }
+svg .current { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg text.current-text { fill: var(--muted); font-size: 11px; }
+svg .whisker line { stroke-width: 1.5; }
+svg .whisker.low-n .stem { stroke-dasharray: 4 3; }
+svg text.label { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+svg circle.dot { stroke-width: 1.5; }
+svg .v-holds line { stroke: var(--good); }
+svg circle.v-holds { fill: var(--good); stroke: var(--good); }
+svg .v-below line { stroke: var(--warn); }
+svg circle.v-below { fill: var(--warn); stroke: var(--warn); }
+svg .v-unrated line { stroke: var(--muted); }
+svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
+svg .v-too_few line { stroke: var(--muted); }
+svg circle.v-too_few { fill: var(--muted); stroke: var(--muted); }
+@media (max-width: 520px) { .tile.double { grid-template-columns: 1fr; } .tile.double > div + div { border-left: none; padding-left: 0; border-top: 1px solid var(--border); padding-top: 10px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 z"/></marker></defs></svg>
+<main class="answer-pass">
+<header class="top">
+<div>
+<p class="ask"><span class="kind kind-simulate">triage simulate</span>Can a cheaper model do the job?</p>
+<h1 class="answer yes"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><span class="word">Yes:</span> Haiku 5.5 can take over invoice-extraction</span></h1>
+</div>
+<svg class="logo" viewBox="4 2 186 58" role="img" aria-label="triage">
+  <path class="lg-line" d="M8 6 H23 V22 H41 V38 H56"/>
+  <rect class="lg-bar1" x="8" y="13" width="12" height="43" rx="2"/>
+  <rect class="lg-bar2" x="26" y="29" width="12" height="27" rx="2"/>
+  <rect class="lg-bar3" x="44" y="45" width="12" height="11" rx="2"/>
+  <text class="lg-text" x="70" y="50" font-size="38" font-weight="600" letter-spacing="-0.5">triage</text>
+</svg>
+</header>
+<nav class="toc" aria-label="Sections">
+<a href="#summary">Summary</a><a href="#next">What to do next</a><a href="#noise-floor">Noise floor</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right"><span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span><button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
+</nav>
+<p class="intro">The cheaper model (<strong>Haiku 5.5</strong>) answered the same 300 real invoice-extraction requests your app sent to <strong>Sonnet 5.5</strong>, from your log file <code>replay.jsonl</code>. Each answer was then checked against your original model's answer by an AI judge (Sonnet 5.5) that didn't know which model wrote it. <strong>Passed</strong> means it was as good as the original.</p>
+
+<details class="part" id="summary" open>
+<summary><h2>Summary <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
+<div class="tiles hero">
+  <div class="tile savings double">
+    <div><div class="label">Biggest saving that passed</div><div class="value"><span class="money" data-usd="9.243061000000">$9.24</span> <small>per 1,000 requests</small></div></div>
+    <div><div class="label">Switch · invoice-extraction</div><div class="value name">Sonnet 5.5 → Haiku 5.5</div></div>
+  </div>
+</div>
+<div class="tiles">
+  <div class="tile savings"><div class="label">Features that can switch</div><div class="value">1 <small>of 1</small></div></div>
+  <div class="tile savings"><div class="label">Typical saving, quality passed</div><div class="value">92% <small>cheaper</small></div></div>
+  <div class="tile"><div class="label">Requests tested</div><div class="value">300</div></div>
+</div>
+<div class="help">
+<h3>Pass or fail</h3>
+<p>A switch <strong>passes</strong> when the cheaper model's pass rate is at least <strong>90.0%</strong> (set your own bar with <code>--min-pass-rate</code>). With fewer than <strong>20</strong> graded requests it is <strong>too few tested</strong>: not a pass or a fail yet (set the minimum with <code>--min-requests</code>). The <strong>likely range</strong> next to it shows how much that rate could move on other requests (95% confidence). Testing more requests narrows it.</p>
+<svg viewBox="0 0 420 110" role="img" aria-label="Example: 23 of 30 passed, likely range 59% to 88%">
+  <rect class="safe" x="362" y="30" width="38" height="28"/>
+  <line class="grid" x1="20" y1="44" x2="400" y2="44"/>
+  <g class="whisker v-below"><line x1="244" y1="44" x2="355" y2="44"/><line x1="244" y1="40" x2="244" y2="48"/><line x1="355" y1="40" x2="355" y2="48"/></g>
+  <circle class="dot v-below" cx="312" cy="44" r="4"/>
+  <text class="tick" x="312" y="20" text-anchor="middle">passed 23/30 (77%)</text>
+  <text class="tick" x="20" y="74">0%</text>
+  <text class="tick" x="244" y="74" text-anchor="middle">59%</text>
+  <text class="tick" x="312" y="74" text-anchor="middle">77%</text>
+  <text class="tick" x="355" y="74" text-anchor="middle">88%</text>
+  <text class="tick" x="400" y="74" text-anchor="end">100%</text>
+  <text class="tick" x="244" y="100">likely range</text>
+  <text class="safe-text" x="400" y="100" text-anchor="end">pass: 90%+</text>
+</svg>
+<p>Example: 23 of 30 passed (77%), under a 90% bar, so it <strong>fails</strong>. On other requests it would likely score 59% to 88%.</p>
+</div>
+</details>
+
+<details class="part" id="next" open>
+<summary><h2>What to do next <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
+<div class="steps">
+<div class="step switch"><h3>Switch invoice-extraction to Haiku 5.5</h3><p>Haiku 5.5 passed 275 of 300 (<strong class="fig">92%</strong>, your bar <strong class="fig">90%</strong>). Saves <strong class="fig money" data-usd="9.24">$9.24</strong> a month at 1,000 requests a month (assumed: set --volume).</p></div>
+<div class="step batch"><h3>Batch invoice-extraction if it can wait</h3><p>If answers can take up to 24 hours (usually under 1), the Batch API halves the price: saves <strong class="fig money" data-usd="5.01">$5.01</strong> a month at 1,000 requests a month (assumed: set --volume).</p></div>
+<div class="step howto"><h3>How to switch</h3><ol><li>Find the line in your code that calls Claude for invoice-extraction.</li><li>Change model=&#34;claude-sonnet-5-5&#34; to model=&#34;claude-haiku-5-5&#34;. That is the whole change.</li><li>After any prompt change, run triage simulate again: it catches a regression before your users do.</li><li>Many features to switch? A gateway (LiteLLM, OpenRouter, Portkey) sets each feature&#39;s model in config instead of code.</li></ol></div>
+</div>
+<div class="help">
+<h3>Reading the steps</h3>
+<p>One card per action, biggest first. <strong>Green</strong>: switch, the cheaper model passed. <strong>Amber</strong>: test more requests before deciding. <strong>Red</strong>: keep your current model. <strong>Blue</strong>: savings that don't change the model. <strong>Grey</strong>: how to make the switch. Monthly figures use the request count you gave with <code>--volume</code>, or assume 1,000 a month.</p>
+</div>
+</details>
+
+<details class="part" id="noise-floor" open>
+<summary><h2>Noise floor <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
+<ul class="floor">
+<li><strong>invoice-extraction</strong> <span class="sub-inline">v4</span>: Sonnet 5.5 agrees with itself 100% of the time [likely 99–100%]. Haiku 5.5&#39;s 92% is about 92% of what&#39;s achievable.</li>
+</ul>
+<div class="help">
+<h3>What the noise floor is</h3>
+<p>Your current model answered the same requests again and the <strong>same judge</strong> graded it, exactly like the cheaper models. Models don't give the same answer twice, so even the original rarely scores 100%. No cheaper model can be expected to beat this figure. It is <strong>context only</strong>: it is never offered as a switch and the 90.0% bar does not move.</p>
+</div>
+</details>
+
+<details class="part" id="savings" open>
+<summary><h2>Savings by feature <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
+<div class="features">
+<section class="card">
+<h3>invoice-extraction <span class="ver">· v4</span></h3>
+<div class="swap"><span class="from">Sonnet 5.5</span><span class="arrow">→</span><span class="to">Haiku 5.5</span><span class="badge b-holds">Pass</span></div>
+<div class="nums">
+<div><div class="label">Cost per 1,000 requests</div><div class="value"><span class="money" data-usd="10.029446667000">$10.03</span> → <span class="money" data-usd="0.786385667000">$0.79</span></div></div>
+<div><div class="label">Saving</div><div class="value save">92%</div></div>
+<div><div class="label">Passed</div><div class="value">275/300 <small>(92%)</small></div></div>
+</div>
+<svg viewBox="0 0 560 300" role="img" aria-label="Pass rate against cost per 1,000 requests">
+  <rect class="safe" x="56" y="28" width="480" height="21.6"/>
+  <text class="safe-text" x="536" y="18" text-anchor="end">Pass: 90%+</text>
+  <line class="grid" x1="56" y1="244.0" x2="536" y2="244.0"/>
+  <text class="tick" x="48" y="248.0" text-anchor="end">0%</text>
+  <line class="grid" x1="56" y1="190.0" x2="536" y2="190.0"/>
+  <text class="tick" x="48" y="194.0" text-anchor="end">25%</text>
+  <line class="grid" x1="56" y1="136.0" x2="536" y2="136.0"/>
+  <text class="tick" x="48" y="140.0" text-anchor="end">50%</text>
+  <line class="grid" x1="56" y1="82.0" x2="536" y2="82.0"/>
+  <text class="tick" x="48" y="86.0" text-anchor="end">75%</text>
+  <line class="grid" x1="56" y1="28.0" x2="536" y2="28.0"/>
+  <text class="tick" x="48" y="32.0" text-anchor="end">100%</text>
+  <line class="axis" x1="56" y1="244" x2="56" y2="12" marker-end="url(#arrow)"/>
+  <line class="axis" x1="56" y1="244" x2="552" y2="244" marker-end="url(#arrow)"/>
+  <text class="axis-title" x="66" y="18">Higher-quality answers</text>
+  <text class="axis-title" x="550" y="282" text-anchor="end">More expensive (per 1,000 requests)</text>
+  <text class="tick" x="70.0" y="261" text-anchor="middle"><tspan class="money" data-usd="0.0" data-fmt="tick">$0</tspan></text>
+  <text class="tick" x="296.0" y="261" text-anchor="middle"><tspan class="money" data-usd="7.5" data-fmt="tick">$7.50</tspan></text>
+  <text class="tick" x="522.0" y="261" text-anchor="middle"><tspan class="money" data-usd="15.0" data-fmt="tick">$15</tspan></text>
+  <line class="current" x1="372.22" y1="28" x2="372.22" y2="244"/>
+  <text class="current-text" x="366.22" y="236" text-anchor="end">Now: Sonnet 5.5</text>
+  <g class="whisker v-holds">
+    <line class="stem" x1="93.7" y1="40.33" x2="93.7" y2="53.95"/>
+    <line x1="89.7" y1="40.33" x2="97.7" y2="40.33"/>
+    <line x1="89.7" y1="53.95" x2="97.7" y2="53.95"/>
+  </g>
+  <circle class="dot v-holds" data-model="claude-haiku-5-5" cx="93.7" cy="46.0" r="4"><title>Haiku 5.5</title></circle>
+  <text class="label" x="103.7" y="50.0" text-anchor="start">Haiku 5.5</text>
+</svg>
+</section>
+</div>
+<div class="help">
+<h3>Reading the charts</h3>
+<p>Each dot is a cheaper model you could switch to. <strong>Up</strong> means more of its answers passed; <strong>right</strong> means it costs more. The bar through the dot is its <strong>likely range</strong>, and the shaded band is the <strong>pass zone</strong>. The dashed line is what your <strong>current model</strong> costs. A green dot passed; amber failed.</p>
+<h3>Features and versions</h3>
+<p>A <strong>feature</strong> is the tag in your logs for the part of your product that sent the request, such as a ticket classifier or a code-review bot. The <strong>version</strong> (v3, v5) is the prompt version you logged, so a new prompt is judged on its own. Features are sorted by saving; past the first six, the rest fold away.</p>
+<h3>Costs</h3>
+<p>Costs are <strong>per 1,000 requests</strong> at standard API prices, from the tokens each model actually used. Your current model's cost comes from the token counts in your logs. Running this test used the Batch API (half price) and cost <span class="money" data-usd="3.734301850000">$3.73</span>.</p>
+</div>
+</details>
+
+<details class="part" id="results" open>
+<summary><h2>All results <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
+<div class="controls">
+<span>Sort by</span><button type="button" data-sort="saving" data-table="#results-table" aria-pressed="true">$ saved</button><button type="button" data-sort="share" data-table="#results-table" aria-pressed="false">% saved</button>
+<label><input type="checkbox" id="only-safe"> Only passing switches</label>
+<label><input type="checkbox" id="show-stats"> Show likely ranges and grader agreement</label>
+</div>
+<div class="scroll"><table id="results-table">
+<thead><tr><th>Feature</th><th>Now</th><th>Tested</th><th class="stat">Likely range</th><th class="stat">Grader agreement</th><th class="num">$ saved per 1,000</th><th class="num">% saved</th><th>Verdict</th></tr></thead>
+<tbody>
+<tr class="v-row-holds" data-saving="9.243061000000" data-share="0.9215923177908255"><td>invoice-extraction <span class="sub">v4</span></td><td class="from">Sonnet 5.5</td><td class="to">Haiku 5.5</td><td class="stat">88.0% to 94.3%</td><td class="stat"><math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>91.7%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>88.0%</mn><mo>,</mo><mn>94.3%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>300</mn></math></td><td class="num save"><span class="money" data-usd="9.243061000000">$9.24</span></td><td class="num save">92%</td><td><span class="badge b-holds">Pass</span></td></tr>
+</tbody>
+</table></div>
+<div class="help">
+<h3>What these tables are</h3>
+<p><strong>All results</strong> has one row per feature and cheaper model: what it would save and whether it passed. Pass rates are in the cards above.</p>
+<h3>Likely range</h3>
+<p>With a limited number of requests, the pass rate you measured could be off by luck. The <strong>likely range</strong> is where the true rate very likely (95%) sits. Tick <strong>Show likely ranges</strong> to see it.</p>
+<h3>Grader agreement</h3>
+<p>How often the grader and triage's own format checks gave the <strong>same verdict</strong> on the same answer: <math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>91.7%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>88.0%</mn><mo>,</mo><mn>94.3%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>300</mn></math>. High agreement means the grader's scores can be trusted.</p>
+</div>
+</details>
+
+<details class="part" id="insights" open>
+<summary><h2>Insights <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
+<h3>Most expensive requests</h3>
+<details class="more">
+<summary>invoice-extraction · v4: top 5, up to <span class="money" data-usd="0.025450000000">$0.03</span> each</summary>
+<div class="scroll"><table>
+<thead><tr><th>Request</th><th class="num">Prompt</th><th class="num">Answer</th><th class="num">Cost now</th></tr></thead>
+<tbody>
+<tr><td><code>invoice-84422507</code><span class="sub">Invoice no: 84422507 Date of issue: 12/08/2019 Seller: Client: Shelton Inc Watson, White and Lawrence 6718 Esparza Bridge 5575 Santiago Extension Lake Waltermou…</span></td><td class="num">2,170</td><td class="num">2,111</td><td class="num"><span class="money" data-usd="0.025450000000">$0.03</span></td></tr>
+<tr><td><code>invoice-93035437</code><span class="sub">Invoice no: 93035437 Date of issue: 07/23/2017 Seller: Client: Barber LLC Matthews-Bautista 46149 Allen Field 826 Mark Ford Apt. 796 Lake Christopherfort, NV 45…</span></td><td class="num">2,104</td><td class="num">1,546</td><td class="num"><span class="money" data-usd="0.019668000000">$0.02</span></td></tr>
+<tr><td><code>invoice-65524700</code><span class="sub">Invoice no: 65524700 Date of issue: 02/23/2020 Seller: Client: Kirk-Green Hall-Cole 7858 Christopher Pass 18526 Smith Loop Wellsside, KY 32616 Lake Jeremiah, VT…</span></td><td class="num">2,079</td><td class="num">1,550</td><td class="num"><span class="money" data-usd="0.019658000000">$0.02</span></td></tr>
+<tr><td><code>invoice-80918693</code><span class="sub">Invoice no: 80918693 Date of issue: 06/19/2020 Seller: Client: Charles-Parsons Jacobs, Patterson and Church 52021 Austin Pike 95607 Sharon Walk Chrisfurt, MN 19…</span></td><td class="num">2,002</td><td class="num">1,543</td><td class="num"><span class="money" data-usd="0.019434000000">$0.02</span></td></tr>
+<tr><td><code>invoice-28294642</code><span class="sub">Invoice no: 28294642 Date of issue: 04/26/2018 Seller: Client: Shah-Hancock Meyer-Ramirez 5293 Rodgers Ports 525 Torres Ford Apt. 425 South Anne, ND 43365 New S…</span></td><td class="num">2,105</td><td class="num">1,505</td><td class="num"><span class="money" data-usd="0.019260000000">$0.02</span></td></tr>
+</tbody>
+</table></div>
+</details>
+<div class="help">
+<h3>Reading the insights</h3>
+<p><strong>Most expensive requests</strong> lists each feature's priciest calls on your current model: the first place to look for oversized prompts or answers.</p>
+</div>
+</details>
+
+<details class="part" id="failures" open>
+<summary><h2>Failures <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">client › address: &#34;217 Veronica Glen Floydton, AZ 76011&#34; → &#34;217 Veronica Glen, Floydton, AZ 76011&#34;; line_items #1 › description: &#34;…ds 30cm/12inch Round Pad…&#34; → &#34;…ds 30cm/12in ch Round Pad…&#34;; seller › address: &#34;…phanie Inlet East James,…&#34; → &#34;…phanie Inlet, East James,…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate failed to rejoin the split word in item 1 and left &#34;30cm/12in ch Round Pad&#34; where the baseline correctly gives &#34;30cm/12inch Round Pad&#34;, which breaks an explicit rule. It also inserted commas into the seller and client addresses that are not in the printed text. The numbers, dates, totals and other descriptions match the baseline.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-12456262</code></div><pre>Invoice no: 12456262
+
+Date of issue:          02/22/2012
+
+Seller:                                     Client:
+Williams and Sons                           Medina-Kennedy
+655 Stephanie Inlet                         217 Veronica Glen
+East James, DC 00603                        Floydton, AZ 76011
+
+Tax Id: 999-73-7345                         Tax Id: 924-94-5998
+IBAN: GB44WCRF64229286775104
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                                   …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;12456262&#34;,&#34;issue_date&#34;:&#34;2012-02-22&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Williams and Sons&#34;,&#34;address&#34;:&#34;655 Stephanie Inlet East James, DC 00603&#34;,&#34;tax_id&#34;:&#34;999-73-7345&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Medina-Kennedy&#34;,&#34;address&#34;:&#34;217 Veronica Glen Floydton, AZ 76011&#34;,&#34;tax_id&#34;:&#34;924-94-5998&#34;},&#34;iban&#34;:&#34;GB44WCRF64229286775104&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;3 Pieces Fluffy Faux Fur Seat Pads 30cm/12inch Round Pad Floor Carpets&#34;,&#34;quantity&#34;:4,&#34;unit_net_price&#34;:14.66,&#34;net_worth&#34;:58.64,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:64.5},{&#34;description&#34;:&#34;Yilong 8x10ft Hand knotted Wool Carpets Home Decor Modern Vil…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;12456262&#34;,&#34;issue_date&#34;:&#34;2012-02-22&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Williams and Sons&#34;,&#34;address&#34;:&#34;655 Stephanie Inlet, East James, DC 00603&#34;,&#34;tax_id&#34;:&#34;999-73-7345&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Medina-Kennedy&#34;,&#34;address&#34;:&#34;217 Veronica Glen, Floydton, AZ 76011&#34;,&#34;tax_id&#34;:&#34;924-94-5998&#34;},&#34;iban&#34;:&#34;GB44WCRF64229286775104&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;3 Pieces Fluffy Faux Fur Seat Pads 30cm/12in ch Round Pad Floor Carpets&#34;,&#34;quantity&#34;:4,&#34;unit_net_price&#34;:14.66,&#34;net_worth&#34;:58.64,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:64.50},{&#34;description&#34;:&#34;Yilong 8x10ft Hand knotted Wool Carpets Home Decor Modern…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">client › address: &#34;…go Extension Port Rebecc…&#34; → &#34;…go Extension, Port Rebecc…&#34;; line_items #2 › description: &#34;…er Intel i5v 8GV 1Tbv WIN…&#34; → &#34;…er Intel i5v8GV 1Tbv WIN…&#34;; line_items #6 › description: &#34;…Core 2216 2. .6GHz /8GB/25…&#34; → &#34;…Core 2216 2.6GHz /8GB/25…&#34; (+1 more)</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate merges &#34;i5v&#34; and &#34;8GV&#34; into &#34;i5v8GV&#34; in item 2, although the line break was a word separator (the baseline keeps &#34;i5v 8GV&#34;). It also changes item 6&#39;s &#34;2. .6GHz&#34; to &#34;2.6GHz&#34; and adds commas to both addresses that are not printed on the invoice. The numbers, dates and totals match the baseline, but these description and address errors break the copy-exactly and rejoin-without-altering rules.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-84422507</code></div><pre>Invoice no: 84422507
+
+Date of issue:          12/08/2019
+
+Seller:                                     Client:
+Shelton Inc                                 Watson, White and Lawrence
+6718 Esparza Bridge                         5575 Santiago Extension
+Lake Waltermouth, MS 38936                  Port Rebeccamouth, MI 17974
+
+Tax Id: 925-76-2898                         Tax Id: 961-79-5330
+IBAN: GB90LFJV64626371402095
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                        …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;84422507&#34;,&#34;issue_date&#34;:&#34;2019-12-08&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Shelton Inc&#34;,&#34;address&#34;:&#34;6718 Esparza Bridge Lake Waltermouth, MS 38936&#34;,&#34;tax_id&#34;:&#34;925-76-2898&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Watson, White and Lawrence&#34;,&#34;address&#34;:&#34;5575 Santiago Extension Port Rebeccamouth, MI 17974&#34;,&#34;tax_id&#34;:&#34;961-79-5330&#34;},&#34;iban&#34;:&#34;GB90LFJV64626371402095&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;HP Windows 10 Pro Desktop Computer Intel QUAD CORE i5 Wifi, Keyboard &amp; Mouse&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:169.95,&#34;net_worth&#34;:169.95,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:186.95},{&#34;description&#34;:&#34;Alarco Gaming PC Desktop…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;84422507&#34;,&#34;issue_date&#34;:&#34;2019-12-08&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Shelton Inc&#34;,&#34;address&#34;:&#34;6718 Esparza Bridge, Lake Waltermouth, MS 38936&#34;,&#34;tax_id&#34;:&#34;925-76-2898&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Watson, White and Lawrence&#34;,&#34;address&#34;:&#34;5575 Santiago Extension, Port Rebeccamouth, MI 17974&#34;,&#34;tax_id&#34;:&#34;961-79-5330&#34;},&#34;iban&#34;:&#34;GB90LFJV64626371402095&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;HP Windows 10 Pro Desktop Computer Intel QUAD CORE i5 Wifi, Keyboard &amp; Mouse&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:169.95,&#34;net_worth&#34;:169.95,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:186.95},{&#34;description&#34;:&#34;Alarco Gaming PC Deskt…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;…stine Branch Suite 192 L…&#34; → &#34;…stine Branch, Suite 192 L…&#34;; seller › address: &#34;…kins Springs Dudleyport,…&#34; → &#34;…kins Springs, Dudleyport,…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All numbers, dates, IDs, description and totals match the baseline. However, the candidate inserted commas into the addresses (&#39;Watkins Springs, Dudleyport&#39; and &#39;Christine Branch, Suite 192&#39;) that are not printed in the source. The rules require names and addresses to be copied exactly as printed, so this is a small but real fidelity violation, and the baseline joined the lines with a space instead.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-94885760</code></div><pre>Invoice no: 94885760
+
+Date of issue:          08/22/2012
+
+Seller:                                     Client:
+Crawford, Acosta and Solomon                Chen-Ortega
+65675 Watkins Springs                       451 Christine Branch
+Dudleyport, GA 24388                        Suite 192 Lisahaven, NY 75573
+
+Tax Id: 995-99-2920                         Tax Id: 974-99-3914
+IBAN: GB36ENEJ21422561399911
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                        …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;94885760&#34;,&#34;issue_date&#34;:&#34;2012-08-22&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Crawford, Acosta and Solomon&#34;,&#34;address&#34;:&#34;65675 Watkins Springs Dudleyport, GA 24388&#34;,&#34;tax_id&#34;:&#34;995-99-2920&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Chen-Ortega&#34;,&#34;address&#34;:&#34;451 Christine Branch Suite 192 Lisahaven, NY 75573&#34;,&#34;tax_id&#34;:&#34;974-99-3914&#34;},&#34;iban&#34;:&#34;GB36ENEJ21422561399911&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Nike 747998-401 Team Hustle D7 Kids Blue Mid Top Basketball Shoes Size 4Y US&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:10.99,&#34;net_worth&#34;:54.95,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:60.45}],&#34;totals&#34;:{&#34;net&#34;:54.95,&#34;vat&#34;:5.5,&#34;gross&#34;:60.45…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;94885760&#34;,&#34;issue_date&#34;:&#34;2012-08-22&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Crawford, Acosta and Solomon&#34;,&#34;address&#34;:&#34;65675 Watkins Springs, Dudleyport, GA 24388&#34;,&#34;tax_id&#34;:&#34;995-99-2920&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Chen-Ortega&#34;,&#34;address&#34;:&#34;451 Christine Branch, Suite 192 Lisahaven, NY 75573&#34;,&#34;tax_id&#34;:&#34;974-99-3914&#34;},&#34;iban&#34;:&#34;GB36ENEJ21422561399911&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Nike 747998-401 Team Hustle D7 Kids Blue Mid Top Basketball Shoes Size 4Y US&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:10.99,&#34;net_worth&#34;:54.95,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:60.45}],&#34;totals&#34;:{&#34;net&#34;:54.95,&#34;vat&#34;:5.5,&#34;gross&#34;:60.…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;…avala Forges Sullivanbur…&#34; → &#34;…avala Forges, Sullivanbur…&#34;; seller › address: &#34;40533 Joseph Summit Davistown, ME 15851&#34; → &#34;40533 Joseph Summit, Davistown, ME 15851&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All numbers, dates, IDs, descriptions and totals match the baseline. The candidate inserts commas into both addresses (&#34;Joseph Summit, Davistown&#34;, &#34;Zavala Forges, Sullivanbury&#34;) that are not in the source. The system prompt requires addresses to be copied exactly as printed, and the baseline only joins the lines with a space.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-28610769</code></div><pre>Invoice no: 28610769
+
+Date of issue:          06/19/2017
+
+Seller:                                     Client:
+Martin Inc                                  Eaton Ltd
+40533 Joseph Summit                         84559 Zavala Forges
+Davistown, ME 15851                         Sullivanbury, TN 83437
+
+Tax Id: 927-99-7937                         Tax Id: 963-94-0760
+IBAN: GB11PTYT82637652514320
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                                  …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;28610769&#34;,&#34;issue_date&#34;:&#34;2017-06-19&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Martin Inc&#34;,&#34;address&#34;:&#34;40533 Joseph Summit Davistown, ME 15851&#34;,&#34;tax_id&#34;:&#34;927-99-7937&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Eaton Ltd&#34;,&#34;address&#34;:&#34;84559 Zavala Forges Sullivanbury, TN 83437&#34;,&#34;tax_id&#34;:&#34;963-94-0760&#34;},&#34;iban&#34;:&#34;GB11PTYT82637652514320&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Nintendo 64 N64 Console Complete in Box Mint Beautiful! From Japan!&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:269.99,&#34;net_worth&#34;:1349.95,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:1484.95},{&#34;description&#34;:&#34;\&#34;New\&#34; Nintendo 3DS XL New Black Handheld Console (RED-001) w/ C…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;28610769&#34;,&#34;issue_date&#34;:&#34;2017-06-19&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Martin Inc&#34;,&#34;address&#34;:&#34;40533 Joseph Summit, Davistown, ME 15851&#34;,&#34;tax_id&#34;:&#34;927-99-7937&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Eaton Ltd&#34;,&#34;address&#34;:&#34;84559 Zavala Forges, Sullivanbury, TN 83437&#34;,&#34;tax_id&#34;:&#34;963-94-0760&#34;},&#34;iban&#34;:&#34;GB11PTYT82637652514320&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Nintendo 64 N64 Console Complete in Box Mint Beautiful! From Japan!&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:269.99,&#34;net_worth&#34;:1349.95,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:1484.95},{&#34;description&#34;:&#34;\&#34;New\&#34; Nintendo 3DS XL New Black Handheld Console (RED-001) w/…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #3 › description: &#34;12,95&#34; → &#34;&#34;; line_items #3 › unit_net_price: 0 → 12.95; line_items #4 › description: &#34;200,00&#34; → &#34;&#34; (+3 more)</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: For items 3-5 the candidate moves 12,95, 200,00 and 30,00 out of the description column into unit_net_price, leaving descriptions empty. The printed Net price column is blank for those rows, so the rules call for unit_net_price 0 and the printed text kept as the description, as the baseline does. Everything else matches, but this is a substantive data error on three line items.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-17548173</code></div><pre>Invoice no: 17548173
+
+Date of issue:          10/20/2012
+
+Seller:                                     Client:
+Shaw and Sons                               Conrad, Smith and Watkins
+7192 Jessica Inlet                          83986 Potter Ford
+Apt. 960 Karenhaven, GA 67765               Suite 216 Jessicatown, KY 23742
+
+Tax Id: 941-82-2136                         Tax Id: 904-86-6711
+IBAN: GB93UZRN614151415520236090
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                       …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;17548173&#34;,&#34;issue_date&#34;:&#34;2012-10-20&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Shaw and Sons&#34;,&#34;address&#34;:&#34;7192 Jessica Inlet Apt. 960 Karenhaven, GA 67765&#34;,&#34;tax_id&#34;:&#34;941-82-2136&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Conrad, Smith and Watkins&#34;,&#34;address&#34;:&#34;83986 Potter Ford Suite 216 Jessicatown, KY 23742&#34;,&#34;tax_id&#34;:&#34;904-86-6711&#34;},&#34;iban&#34;:&#34;GB93UZRN614151415520236090&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Wall Mounted Upside Down Wine Bottle Rack Goblet Glass Holder Storage Organizer&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:14.98,&#34;net_worth&#34;:14.98,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:16.48},{&#34;description&#34;:&#34;Wine Openers.Heavy …</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;17548173&#34;,&#34;issue_date&#34;:&#34;2012-10-20&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Shaw and Sons&#34;,&#34;address&#34;:&#34;7192 Jessica Inlet Apt. 960 Karenhaven, GA 67765&#34;,&#34;tax_id&#34;:&#34;941-82-2136&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Conrad, Smith and Watkins&#34;,&#34;address&#34;:&#34;83986 Potter Ford Suite 216 Jessicatown, KY 23742&#34;,&#34;tax_id&#34;:&#34;904-86-6711&#34;},&#34;iban&#34;:&#34;GB93UZRN614151415520236090&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Wall Mounted Upside Down Wine Bottle Rack Goblet Glass Holder Storage Organizer&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:14.98,&#34;net_worth&#34;:14.98,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:16.48},{&#34;description&#34;:&#34;Wine Openers.Heavy …</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;2308 Sarah Island South Larry, NH 84344&#34; → &#34;2308 Sarah Island, South Larry, NH 84344&#34;; seller › address: &#34;9294 Tina Plains East Emily, IL 26489&#34; → &#34;9294 Tina Plains, East Emily, IL 26489&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All amounts, dates, IDs, the IBAN, currency and rejoined descriptions match the baseline. However, the candidate inserted commas into both addresses (&#39;9294 Tina Plains, East Emily...&#39;, &#39;2308 Sarah Island, South Larry...&#39;) that are not printed, which breaks the rule to copy addresses exactly as printed and differs from the baseline&#39;s space-joined lines.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-16581981</code></div><pre>Invoice no: 16581981
+
+Date of issue:          07/26/2016
+
+Seller:                                     Client:
+Barber LLC                                  Case, Wagner and Johnson
+9294 Tina Plains                            2308 Sarah Island
+East Emily, IL 26489                        South Larry, NH 84344
+
+Tax Id: 921-84-3806                         Tax Id: 921-84-3388
+IBAN: GB67JWCS29906137954735
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                      …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;16581981&#34;,&#34;issue_date&#34;:&#34;2016-07-26&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Barber LLC&#34;,&#34;address&#34;:&#34;9294 Tina Plains East Emily, IL 26489&#34;,&#34;tax_id&#34;:&#34;921-84-3806&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Case, Wagner and Johnson&#34;,&#34;address&#34;:&#34;2308 Sarah Island South Larry, NH 84344&#34;,&#34;tax_id&#34;:&#34;921-84-3388&#34;},&#34;iban&#34;:&#34;GB67JWCS29906137954735&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;NEW TOMMY HILFIGER RED WHITE BLUE #5 COLOR BLOCK BEACH SANDALS BOYS KIDS 8/9&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:34.5,&#34;net_worth&#34;:172.5,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:189.75},{&#34;description&#34;:&#34;Kid&#39;s Unicorn Sunglasses Girls Rainbow Mythical Fas…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;16581981&#34;,&#34;issue_date&#34;:&#34;2016-07-26&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Barber LLC&#34;,&#34;address&#34;:&#34;9294 Tina Plains, East Emily, IL 26489&#34;,&#34;tax_id&#34;:&#34;921-84-3806&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Case, Wagner and Johnson&#34;,&#34;address&#34;:&#34;2308 Sarah Island, South Larry, NH 84344&#34;,&#34;tax_id&#34;:&#34;921-84-3388&#34;},&#34;iban&#34;:&#34;GB67JWCS29906137954735&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;NEW TOMMY HILFIGER RED WHITE BLUE #5 COLOR BLOCK BEACH SANDALS BOYS KIDS 8/9&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:34.5,&#34;net_worth&#34;:172.5,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:189.75},{&#34;description&#34;:&#34;Kid&#39;s Unicorn Sunglasses Girls Rainbow Mythical F…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #2 › description: &#34;…t Medallion Porch Hand K…&#34; → &#34;…t Medallion on Porch Hand K…&#34;; line_items #3 › description: &#34;…de Carpet Kid Friendly Ha…&#34; → &#34;…de Carpet Kindly Friendly Ha…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: Numbers, dates, IDs and totals match the baseline, but two descriptions are wrong. Item 2 gains an extra word, giving &#34;Medallion on Porch&#34; instead of &#34;Medallion Porch&#34;. Item 3 becomes &#34;Kindly Friendly&#34; instead of &#34;Kid Friendly&#34;. Both break the rule to rejoin split words without adding or changing words.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-78984257</code></div><pre>Invoice no: 78984257
+
+Date of issue:          10/20/2019
+
+Seller:                                     Client:
+Hernandez, Brown and Rodriguez              Petersen-Best
+965 Kelly Rue                               0532 Thomas Views
+Apt. 663 Burnston, NE 43142                 Alexistown, ID 76053
+
+Tax Id: 930-82-7616                         Tax Id: 938-81-5983
+IBAN: GB40ZQFP78280907734742
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                                  …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;78984257&#34;,&#34;issue_date&#34;:&#34;2019-10-20&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Hernandez, Brown and Rodriguez&#34;,&#34;address&#34;:&#34;965 Kelly Rue Apt. 663 Burnston, NE 43142&#34;,&#34;tax_id&#34;:&#34;930-82-7616&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Petersen-Best&#34;,&#34;address&#34;:&#34;0532 Thomas Views Alexistown, ID 76053&#34;,&#34;tax_id&#34;:&#34;938-81-5983&#34;},&#34;iban&#34;:&#34;GB40ZQFP78280907734742&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Rectangle Area Rug Wood Grain Carpet Mat for Living Room Bedroom - 180x60cm&#34;,&#34;quantity&#34;:3,&#34;unit_net_price&#34;:32.81,&#34;net_worth&#34;:98.43,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:108.27},{&#34;description&#34;:&#34;YILONG 4&#39;x6&#39; Vintage Handmade Carpet Me…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;78984257&#34;,&#34;issue_date&#34;:&#34;2019-10-20&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Hernandez, Brown and Rodriguez&#34;,&#34;address&#34;:&#34;965 Kelly Rue Apt. 663 Burnston, NE 43142&#34;,&#34;tax_id&#34;:&#34;930-82-7616&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Petersen-Best&#34;,&#34;address&#34;:&#34;0532 Thomas Views Alexistown, ID 76053&#34;,&#34;tax_id&#34;:&#34;938-81-5983&#34;},&#34;iban&#34;:&#34;GB40ZQFP78280907734742&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Rectangle Area Rug Wood Grain Carpet Mat for Living Room Bedroom - 180x60cm&#34;,&#34;quantity&#34;:3,&#34;unit_net_price&#34;:32.81,&#34;net_worth&#34;:98.43,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:108.27},{&#34;description&#34;:&#34;YILONG 4&#39;x6&#39; Vintage Handmade Carpet Me…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">line_items #1 › description: &#34;…ss sleeveless, size UK 12&#34; → &#34;…ss sleeveles, size UK 12&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All numbers, dates, IDs, currency and totals match the baseline. The first line item&#39;s description differs: the candidate has &#34;sleeveles&#34; as it appears in the text layer, while the baseline has &#34;sleeveless&#34;. This is a text-field mismatch with the baseline in an extraction task that requires exact values, although the candidate&#39;s reading is arguably faithful to the literal input.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-40345107</code></div><pre>Invoice no: 40345107
+
+Date of issue:          04/02/2013
+
+Seller:                                     Client:
+Thomas-Mitchel                              Roberts-Wolfe
+21128 Castillo Dale                         20334 Anne Point
+Suite 547 Stephensborough, UT 28006         Apt. 522 West Sean, SC 35533
+
+Tax Id: 904-75-2423                         Tax Id: 933-91-1306
+IBAN: GB87WTNX68187420702306
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                           …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;40345107&#34;,&#34;issue_date&#34;:&#34;2013-04-02&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Thomas-Mitchel&#34;,&#34;address&#34;:&#34;21128 Castillo Dale Suite 547 Stephensborough, UT 28006&#34;,&#34;tax_id&#34;:&#34;904-75-2423&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Roberts-Wolfe&#34;,&#34;address&#34;:&#34;20334 Anne Point Apt. 522 West Sean, SC 35533&#34;,&#34;tax_id&#34;:&#34;933-91-1306&#34;},&#34;iban&#34;:&#34;GB87WTNX68187420702306&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;New Wallis black floral midi dress sleeveless, size UK 12&#34;,&#34;quantity&#34;:2,&#34;unit_net_price&#34;:38,&#34;net_worth&#34;:76,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:83.6},{&#34;description&#34;:&#34;Caslon Blue White Sleeveless Belted Ruffle Rayon Dress Sz L&#34;…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;40345107&#34;,&#34;issue_date&#34;:&#34;2013-04-02&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Thomas-Mitchel&#34;,&#34;address&#34;:&#34;21128 Castillo Dale Suite 547 Stephensborough, UT 28006&#34;,&#34;tax_id&#34;:&#34;904-75-2423&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Roberts-Wolfe&#34;,&#34;address&#34;:&#34;20334 Anne Point Apt. 522 West Sean, SC 35533&#34;,&#34;tax_id&#34;:&#34;933-91-1306&#34;},&#34;iban&#34;:&#34;GB87WTNX68187420702306&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;New Wallis black floral midi dress sleeveles, size UK 12&#34;,&#34;quantity&#34;:2,&#34;unit_net_price&#34;:38.00,&#34;net_worth&#34;:76.00,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:83.60},{&#34;description&#34;:&#34;Caslon Blue White Sleeveless Belted Ruffle Rayon Dress…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">client › address: &#34;USS Kaufman FPO AP 23378&#34; → &#34;FPO AP 23378&#34;; client › name: &#34;Rogers-Brown&#34; → &#34;Rogers-Brown USS Kaufman&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate splits the client name and address differently from the baseline. It gives name &#34;Rogers-Brown USS Kaufman&#34; and address &#34;FPO AP 23378&#34;, while the baseline gives name &#34;Rogers-Brown&#34; and address &#34;USS Kaufman FPO AP 23378&#34;. &#34;USS Kaufman&#34; is part of the address, so the candidate&#39;s client name is wrong and its address is truncated. All other fields match the baseline.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-59336079</code></div><pre>Invoice no: 59336079
+
+Date of issue:          01/09/2012
+
+Seller:                                     Client:
+Perry, Brown and Hudson                     Rogers-Brown USS Kaufman FPO AP 23378
+2180 Huffman Curve                          
+Jackville, ND 19375                         
+
+Tax Id: 914-78-6724                         Tax Id: 955-90-1162
+IBAN: GB73RSAW75064180740470
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                                    worth
+1    …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;59336079&#34;,&#34;issue_date&#34;:&#34;2012-01-09&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Perry, Brown and Hudson&#34;,&#34;address&#34;:&#34;2180 Huffman Curve Jackville, ND 19375&#34;,&#34;tax_id&#34;:&#34;914-78-6724&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Rogers-Brown&#34;,&#34;address&#34;:&#34;USS Kaufman FPO AP 23378&#34;,&#34;tax_id&#34;:&#34;955-90-1162&#34;},&#34;iban&#34;:&#34;GB73RSAW75064180740470&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;300,000 PLR Articles, 2,000 E-books + More&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:1.99,&#34;net_worth&#34;:1.99,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:2.19}],&#34;totals&#34;:{&#34;net&#34;:1.99,&#34;vat&#34;:0.2,&#34;gross&#34;:2.19}}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;59336079&#34;,&#34;issue_date&#34;:&#34;2012-01-09&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Perry, Brown and Hudson&#34;,&#34;address&#34;:&#34;2180 Huffman Curve Jackville, ND 19375&#34;,&#34;tax_id&#34;:&#34;914-78-6724&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Rogers-Brown USS Kaufman&#34;,&#34;address&#34;:&#34;FPO AP 23378&#34;,&#34;tax_id&#34;:&#34;955-90-1162&#34;},&#34;iban&#34;:&#34;GB73RSAW75064180740470&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;300,000 PLR Articles, 2,000 E-books + More&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:1.99,&#34;net_worth&#34;:1.99,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:2.19}],&#34;totals&#34;:{&#34;net&#34;:1.99,&#34;vat&#34;:0.2,&#34;gross&#34;:2.19}}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">client › address: &#34;…Marcia Lodge Port Markvi…&#34; → &#34;…Marcia Lodge, Port Markvi…&#34;; line_items #2 › description: &#34;…Area Rug Soft Mat Palm Le…&#34; → &#34;…Area Rug Sofa Mat Palm Le…&#34;; seller › address: &#34;…08 Corey Key East Bobbym…&#34; → &#34;…08 Corey Key, East Bobbym…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: Line 2&#39;s description differs from the baseline. The candidate writes &#34;Area Rug Sofa Mat Palm Leaves&#34;, but the source reads &#34;Area Rug So / ft Mat&#34;, which rejoins to &#34;Soft Mat&#34;. This breaks the rule to rejoin split words without changing any, and it is an error in a copied text field. The candidate also adds commas to both addresses, which is a minor deviation from copying them exactly as printed. All numbers, dates and totals match the baseline.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-86602235</code></div><pre>Invoice no: 86602235
+
+Date of issue:          04/03/2021
+
+Seller:                                     Client:
+Yoder Inc                                   Barnes-Morton
+0908 Corey Key                              329 Marcia Lodge
+East Bobbymouth, KY 79023                   Port Markview, AL 25138
+
+Tax Id: 928-77-9757                         Tax Id: 915-79-3513
+IBAN: GB71QJNA44395529511929
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                                …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;86602235&#34;,&#34;issue_date&#34;:&#34;2021-04-03&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Yoder Inc&#34;,&#34;address&#34;:&#34;0908 Corey Key East Bobbymouth, KY 79023&#34;,&#34;tax_id&#34;:&#34;928-77-9757&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Barnes-Morton&#34;,&#34;address&#34;:&#34;329 Marcia Lodge Port Markview, AL 25138&#34;,&#34;tax_id&#34;:&#34;915-79-3513&#34;},&#34;iban&#34;:&#34;GB71QJNA44395529511929&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Pond Scenery Fish Area Rugs Kitchen Rug Bedroom Floor Mat Non-slip Carpet Decor&#34;,&#34;quantity&#34;:3,&#34;unit_net_price&#34;:13.73,&#34;net_worth&#34;:41.19,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:45.31},{&#34;description&#34;:&#34;Nordic Braided Tassels Sofa Rugs Area Rug Soft Mat Palm …</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;86602235&#34;,&#34;issue_date&#34;:&#34;2021-04-03&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Yoder Inc&#34;,&#34;address&#34;:&#34;0908 Corey Key, East Bobbymouth, KY 79023&#34;,&#34;tax_id&#34;:&#34;928-77-9757&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Barnes-Morton&#34;,&#34;address&#34;:&#34;329 Marcia Lodge, Port Markview, AL 25138&#34;,&#34;tax_id&#34;:&#34;915-79-3513&#34;},&#34;iban&#34;:&#34;GB71QJNA44395529511929&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Pond Scenery Fish Area Rugs Kitchen Rug Bedroom Floor Mat Non-slip Carpet Decor&#34;,&#34;quantity&#34;:3,&#34;unit_net_price&#34;:13.73,&#34;net_worth&#34;:41.19,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:45.31},{&#34;description&#34;:&#34;Nordic Braided Tassels Sofa Rugs Area Rug Sofa Mat Pal…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #4 › description: &#34;…e Top Lapis Floral Inlay…&#34; → &#34;…e Top Lapis Lazuli Floral Inlay…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate&#39;s line item 4 description reads &#34;Lapis Lazuli Floral Inlay&#34;, but the invoice prints &#34;Lapis Flor / al Inlay&#34;, which rejoins to &#34;Lapis Floral Inlay&#34;. The candidate added the word &#34;Lazuli&#34;, which breaks the rule against adding words. The baseline has this description right. All other fields and numbers match the baseline.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-80036269</code></div><pre>Invoice no: 80036269
+
+Date of issue:          02/27/2018
+
+Seller:                                     Client:
+Mccarty-Mcgee                               Hull, Page and Perez
+6898 Marshall Radial                        865 Marissa River
+Youngmouth, KY 32938                        Suite 364 West Christopher, KS 80815
+
+Tax Id: 983-98-4047                         Tax Id: 907-74-5378
+IBAN: GB71TLWQ752375237996090641
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                       …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;80036269&#34;,&#34;issue_date&#34;:&#34;2018-02-27&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Mccarty-Mcgee&#34;,&#34;address&#34;:&#34;6898 Marshall Radial Youngmouth, KY 32938&#34;,&#34;tax_id&#34;:&#34;983-98-4047&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Hull, Page and Perez&#34;,&#34;address&#34;:&#34;865 Marissa River Suite 364 West Christopher, KS 80815&#34;,&#34;tax_id&#34;:&#34;907-74-5378&#34;},&#34;iban&#34;:&#34;GB71TLWQ752375237996090641&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;48 Inch Marble Dinning Table Lapis Lazuli Stone Hall Table with Geometrical Art&#34;,&#34;quantity&#34;:3,&#34;unit_net_price&#34;:3400,&#34;net_worth&#34;:10200,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:11220},{&#34;description&#34;:&#34;6&#39;x3&#39; Marble Dining Table H…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;80036269&#34;,&#34;issue_date&#34;:&#34;2018-02-27&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Mccarty-Mcgee&#34;,&#34;address&#34;:&#34;6898 Marshall Radial Youngmouth, KY 32938&#34;,&#34;tax_id&#34;:&#34;983-98-4047&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Hull, Page and Perez&#34;,&#34;address&#34;:&#34;865 Marissa River Suite 364 West Christopher, KS 80815&#34;,&#34;tax_id&#34;:&#34;907-74-5378&#34;},&#34;iban&#34;:&#34;GB71TLWQ752375237996090641&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;48 Inch Marble Dinning Table Lapis Lazuli Stone Hall Table with Geometrical Art&#34;,&#34;quantity&#34;:3.00,&#34;unit_net_price&#34;:3400.00,&#34;net_worth&#34;:10200.00,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:11220.00},{&#34;description&#34;:&#34;6&#39;x3&#39; Marble Di…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #3 › description: &#34;… Black Japan X&#34; → &#34;… Black JapanX&#34;; seller › address: &#34;237 Steven Views Lake Robert, MI 28151&#34; → &#34;237 Steven Views, Lake Robert, MI 28151&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate rejoined line 3 incorrectly as &#34;Japan&#34; + &#34;X&#34; = &#34;JapanX&#34;. The invoice prints &#34;Japan X&#34; as two words, and the baseline keeps the space. The system rules say never to change words, so this is a description error. The address also has an added comma after &#34;Views&#34;, which is not in the source, though that is minor. All numeric fields match the baseline.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-20653012</code></div><pre>Invoice no: 20653012
+
+Date of issue:          08/03/2013
+
+Seller:                                     Client:
+Smith and Sons                              Coleman Inc
+237 Steven Views                            44067 Woods Meadows
+Lake Robert, MI 28151                       Suite 659 Mariamouth, UT 44968
+
+Tax Id: 912-86-5998                         Tax Id: 918-88-4124
+IBAN: GB46MLEX00282137220677
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                        …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;20653012&#34;,&#34;issue_date&#34;:&#34;2013-08-03&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Smith and Sons&#34;,&#34;address&#34;:&#34;237 Steven Views Lake Robert, MI 28151&#34;,&#34;tax_id&#34;:&#34;912-86-5998&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Coleman Inc&#34;,&#34;address&#34;:&#34;44067 Woods Meadows Suite 659 Mariamouth, UT 44968&#34;,&#34;tax_id&#34;:&#34;918-88-4124&#34;},&#34;iban&#34;:&#34;GB46MLEX00282137220677&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Sony PlayStation 1 PS1 Console model scph-7501&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:14.99,&#34;net_worth&#34;:14.99,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:16.49},{&#34;description&#34;:&#34;Nintendo 64 Console with Box, Foam and extra oem controller&#34;,&#34;quantity&#34;:4,&#34;uni…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;20653012&#34;,&#34;issue_date&#34;:&#34;2013-08-03&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Smith and Sons&#34;,&#34;address&#34;:&#34;237 Steven Views, Lake Robert, MI 28151&#34;,&#34;tax_id&#34;:&#34;912-86-5998&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Coleman Inc&#34;,&#34;address&#34;:&#34;44067 Woods Meadows Suite 659 Mariamouth, UT 44968&#34;,&#34;tax_id&#34;:&#34;918-88-4124&#34;},&#34;iban&#34;:&#34;GB46MLEX00282137220677&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Sony PlayStation 1 PS1 Console model scph-7501&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:14.99,&#34;net_worth&#34;:14.99,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:16.49},{&#34;description&#34;:&#34;Nintendo 64 Console with Box, Foam and extra oem controller&#34;,&#34;quantity&#34;:4,&#34;un…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">line_items #2 › description: &#34;…ing PC 4.2GHZ Computer 8G…&#34; → &#34;…ing PC 4.2GHz Computer 8G…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All numbers, dates, IDs, totals and currency match the baseline, and the numeric formatting differences (2.00 vs 2) are equivalent in JSON. In item 2, the candidate wrote &#34;4.2GHz&#34; where the printed text rejoins to &#34;4.2GHZ&#34; (&#34;4.2GH&#34; + &#34;Z&#34;). That changes the printed text and breaks the rule against altering words, so the description does not match the baseline.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-76330023</code></div><pre>Invoice no: 76330023
+
+Date of issue:          05/04/2018
+
+Seller:                                     Client:
+Baker-Jackson                               Obrien Ltd
+656 Erica Hills                             246 Huff Forest
+Port Danielleborough, NV 55762              Freemantown, NC 87868
+
+Tax Id: 950-81-6113                         Tax Id: 967-73-1985
+IBAN: GB07LTFN50234175514194
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                                    wo…</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;76330023&#34;,&#34;issue_date&#34;:&#34;2018-05-04&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Baker-Jackson&#34;,&#34;address&#34;:&#34;656 Erica Hills Port Danielleborough, NV 55762&#34;,&#34;tax_id&#34;:&#34;950-81-6113&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Obrien Ltd&#34;,&#34;address&#34;:&#34;246 Huff Forest Freemantown, NC 87868&#34;,&#34;tax_id&#34;:&#34;967-73-1985&#34;},&#34;iban&#34;:&#34;GB07LTFN50234175514194&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Custom Built Gaming Computer&#34;,&#34;quantity&#34;:2,&#34;unit_net_price&#34;:217.5,&#34;net_worth&#34;:435,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:478.5},{&#34;description&#34;:&#34;AMD Custom Ryzen 5 Quad Core Gaming PC 4.2GHZ Computer 8GB 1TB AM4 DDR4 Vega 11&#34;,&#34;quantity&#34;:2,&#34;unit_net_p…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;76330023&#34;,&#34;issue_date&#34;:&#34;2018-05-04&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Baker-Jackson&#34;,&#34;address&#34;:&#34;656 Erica Hills Port Danielleborough, NV 55762&#34;,&#34;tax_id&#34;:&#34;950-81-6113&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Obrien Ltd&#34;,&#34;address&#34;:&#34;246 Huff Forest Freemantown, NC 87868&#34;,&#34;tax_id&#34;:&#34;967-73-1985&#34;},&#34;iban&#34;:&#34;GB07LTFN50234175514194&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Custom Built Gaming Computer&#34;,&#34;quantity&#34;:2.00,&#34;unit_net_price&#34;:217.50,&#34;net_worth&#34;:435.00,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:478.50},{&#34;description&#34;:&#34;AMD Custom Ryzen 5 Quad Core Gaming PC 4.2GHz Computer 8GB 1TB AM4 DDR4 Vega 11&#34;,&#34;quantity&#34;:2.00,…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #5 › description: &#34;…ss sleeveless, size UK 12&#34; → &#34;…ss sleeveles, size UK 12&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate&#39;s last description reads &#34;sleeveles, size UK 12&#34; where the baseline has &#34;sleeveless, size UK 12&#34;. The source line wraps as &#34;sleeveles&#34; / &#34;, size UK 12&#34;, and the system prompt requires rejoining split words into what was printed. Because the invoice prints &#34;sleeveles&#34;, the candidate&#39;s output is arguably a literal copy, but the baseline treats the dropped &#34;s&#34; as a text-layer split. The two responses therefore disagree on this description. Every other field matches, and the extra trailing zeros in the numbers are equivalent in JSON.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-96556696</code></div><pre>Invoice no: 96556696
+
+Date of issue:          02/25/2016
+
+Seller:                                     Client:
+Paul, Wilson and Gonzalez                   Miller PLC
+PSC 4919, Box                               401 Leblanc Isle
+0544 APO AA 74617                           Suite 451 Port Kellimouth, NJ 99074
+
+Tax Id: 904-99-6839                         Tax Id: 989-74-6088
+IBAN: GB38GKTZ20354077719295
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                       …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;96556696&#34;,&#34;issue_date&#34;:&#34;2016-02-25&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Paul, Wilson and Gonzalez&#34;,&#34;address&#34;:&#34;PSC 4919, Box 0544 APO AA 74617&#34;,&#34;tax_id&#34;:&#34;904-99-6839&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Miller PLC&#34;,&#34;address&#34;:&#34;401 Leblanc Isle Suite 451 Port Kellimouth, NJ 99074&#34;,&#34;tax_id&#34;:&#34;989-74-6088&#34;},&#34;iban&#34;:&#34;GB38GKTZ20354077719295&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Lilly Pulitzer 8 Sunkissed with Glow Janice Shift Dress&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:56.89,&#34;net_worth&#34;:284.45,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:312.9},{&#34;description&#34;:&#34;LAUREN RALPH LAUREN Womens Landette V-Neck A-Line Dress Size 6 …</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;96556696&#34;,&#34;issue_date&#34;:&#34;2016-02-25&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Paul, Wilson and Gonzalez&#34;,&#34;address&#34;:&#34;PSC 4919, Box 0544 APO AA 74617&#34;,&#34;tax_id&#34;:&#34;904-99-6839&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Miller PLC&#34;,&#34;address&#34;:&#34;401 Leblanc Isle Suite 451 Port Kellimouth, NJ 99074&#34;,&#34;tax_id&#34;:&#34;989-74-6088&#34;},&#34;iban&#34;:&#34;GB38GKTZ20354077719295&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Lilly Pulitzer 8 Sunkissed with Glow Janice Shift Dress&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:56.89,&#34;net_worth&#34;:284.45,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:312.90},{&#34;description&#34;:&#34;LAUREN RALPH LAUREN Womens Landette V-Neck A-Line Dress Size 6…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #3 › description: &#34;…B 120GB SSD+ 1TB Win10 WI…&#34; → &#34;…B 120GB SSD+1TB Win10 WI…&#34;; line_items #4 › description: &#34;…GX-212JC 1.2 GHZ 4GB RAM …&#34; → &#34;…GX-212JC 1.2GHZ 4GB RAM …&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate matches the baseline on all numbers, dates, IDs and totals. It differs in two descriptions: it writes &#34;SSD+1TB&#34; and &#34;1.2GHZ&#34; where the baseline has &#34;SSD+ 1TB&#34; and &#34;1.2 GHZ&#34;. The text wraps at a fixed 44 characters, so the break may have hidden a space, and the candidate dropped it. That breaks the rule against changing printed words, so the candidate does not match the baseline&#39;s substance.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-18393770</code></div><pre>Invoice no: 18393770
+
+Date of issue:          07/16/2013
+
+Seller:                                     Client:
+Taylor-Davis                                Gonzalez Inc
+00031 Brandon Avenue                        7477 Brown Track
+Suite 927 Port Maria, NY 76164              Apt. 960 Harrisonport, WA 92732
+
+Tax Id: 940-84-1757                         Tax Id: 955-82-1765
+IBAN: GB05ZDDE225122512717367417
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                     …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;18393770&#34;,&#34;issue_date&#34;:&#34;2013-07-16&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Taylor-Davis&#34;,&#34;address&#34;:&#34;00031 Brandon Avenue Suite 927 Port Maria, NY 76164&#34;,&#34;tax_id&#34;:&#34;940-84-1757&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Gonzalez Inc&#34;,&#34;address&#34;:&#34;7477 Brown Track Apt. 960 Harrisonport, WA 92732&#34;,&#34;tax_id&#34;:&#34;955-82-1765&#34;},&#34;iban&#34;:&#34;GB05ZDDE225122512717367417&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Vintage Microsolutions Pentium 133mhz Desktop Tower PC Windows 95 5.25 Floppy&#34;,&#34;quantity&#34;:3,&#34;unit_net_price&#34;:390,&#34;net_worth&#34;:1170,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:1287},{&#34;description&#34;:&#34;Qaud core J3160 Dual Lan industrial m…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;18393770&#34;,&#34;issue_date&#34;:&#34;2013-07-16&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Taylor-Davis&#34;,&#34;address&#34;:&#34;00031 Brandon Avenue Suite 927 Port Maria, NY 76164&#34;,&#34;tax_id&#34;:&#34;940-84-1757&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Gonzalez Inc&#34;,&#34;address&#34;:&#34;7477 Brown Track Apt. 960 Harrisonport, WA 92732&#34;,&#34;tax_id&#34;:&#34;955-82-1765&#34;},&#34;iban&#34;:&#34;GB05ZDDE225122512717367417&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Vintage Microsolutions Pentium 133mhz Desktop Tower PC Windows 95 5.25 Floppy&#34;,&#34;quantity&#34;:3,&#34;unit_net_price&#34;:390,&#34;net_worth&#34;:1170,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:1287},{&#34;description&#34;:&#34;Qaud core J3160 Dual Lan industrial m…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #1 › description: &#34;…tors Hardwar&#34; → &#34;…tors Hardware&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate changed the description from the printed &#34;Hardwar&#34; to &#34;Hardware&#34;. The system prompt says never to add, drop or change words, and the invoice text ends with &#34;Hardwar&#34;, so the baseline&#39;s &#34;Hardwar&#34; is correct. The other fields match the baseline; the candidate&#39;s 1.00 and 14.00 are numerically identical to 1 and 14.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-61268082</code></div><pre>Invoice no: 61268082
+
+Date of issue:          10/23/2013
+
+Seller:                                     Client:
+Henson, Mccarthy and Hart                   Garcia Group
+536 Brown Spurs                             21728 Ponce Village
+Guzmantown, KS 65560                        Smithborough, RI 20583
+
+Tax Id: 902-96-7256                         Tax Id: 922-88-3427
+IBAN: GB31PWOD75130126134701
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                               …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;61268082&#34;,&#34;issue_date&#34;:&#34;2013-10-23&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Henson, Mccarthy and Hart&#34;,&#34;address&#34;:&#34;536 Brown Spurs Guzmantown, KS 65560&#34;,&#34;tax_id&#34;:&#34;902-96-7256&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Garcia Group&#34;,&#34;address&#34;:&#34;21728 Ponce Village Smithborough, RI 20583&#34;,&#34;tax_id&#34;:&#34;922-88-3427&#34;},&#34;iban&#34;:&#34;GB31PWOD75130126134701&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;6 Pack Metal Plated Table Locks Dining Training Table Buckles Connectors Hardwar&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:12.73,&#34;net_worth&#34;:12.73,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:14}],&#34;totals&#34;:{&#34;net&#34;:12.73,&#34;vat&#34;:1.27,&#34;gross&#34;:14}}</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;61268082&#34;,&#34;issue_date&#34;:&#34;2013-10-23&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Henson, Mccarthy and Hart&#34;,&#34;address&#34;:&#34;536 Brown Spurs Guzmantown, KS 65560&#34;,&#34;tax_id&#34;:&#34;902-96-7256&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Garcia Group&#34;,&#34;address&#34;:&#34;21728 Ponce Village Smithborough, RI 20583&#34;,&#34;tax_id&#34;:&#34;922-88-3427&#34;},&#34;iban&#34;:&#34;GB31PWOD75130126134701&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;6 Pack Metal Plated Table Locks Dining Training Table Buckles Connectors Hardware&#34;,&#34;quantity&#34;:1.00,&#34;unit_net_price&#34;:12.73,&#34;net_worth&#34;:12.73,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:14.00}],&#34;totals&#34;:{&#34;net&#34;:12.73,&#34;vat&#34;:1.27,&#34;gross&#34;:14.00}}</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;…nders Meadow Suite 899 E…&#34; → &#34;…nders Meadow, Suite 899 E…&#34;; seller › address: &#34;…andall Lakes Lake Emilyb…&#34; → &#34;…andall Lakes, Lake Emilyb…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All numbers, dates, descriptions, IDs and totals match the baseline. The only difference is addresses: the candidate inserts commas (&#34;41123 Randall Lakes, Lake Emilyborough&#34; and &#34;6847 Sanders Meadow, Suite 899&#34;) that are not in the printed text, which breaks the rule to copy addresses exactly as printed. The baseline joins the lines with a space instead.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-51089508</code></div><pre>Invoice no: 51089508
+
+Date of issue:          12/30/2018
+
+Seller:                                     Client:
+Sullivan, Li and Lindsey                    Matthews, Taylor and Robinson
+41123 Randall Lakes                         6847 Sanders Meadow
+Lake Emilyborough, AL 98737                 Suite 899 East Donaldfort, DC 14910
+
+Tax Id: 914-73-0791                         Tax Id: 983-83-7636
+IBAN: GB54LCON36950544268072
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                 …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;51089508&#34;,&#34;issue_date&#34;:&#34;2018-12-30&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Sullivan, Li and Lindsey&#34;,&#34;address&#34;:&#34;41123 Randall Lakes Lake Emilyborough, AL 98737&#34;,&#34;tax_id&#34;:&#34;914-73-0791&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Matthews, Taylor and Robinson&#34;,&#34;address&#34;:&#34;6847 Sanders Meadow Suite 899 East Donaldfort, DC 14910&#34;,&#34;tax_id&#34;:&#34;983-83-7636&#34;},&#34;iban&#34;:&#34;GB54LCON36950544268072&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;3D Printed Mat Vortex Illusion Living room Rug Carpet Floors Doors Round Mat&#34;,&#34;quantity&#34;:4,&#34;unit_net_price&#34;:11.63,&#34;net_worth&#34;:46.52,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:51.17},{&#34;description&#34;:&#34;Rectan…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;51089508&#34;,&#34;issue_date&#34;:&#34;2018-12-30&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Sullivan, Li and Lindsey&#34;,&#34;address&#34;:&#34;41123 Randall Lakes, Lake Emilyborough, AL 98737&#34;,&#34;tax_id&#34;:&#34;914-73-0791&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Matthews, Taylor and Robinson&#34;,&#34;address&#34;:&#34;6847 Sanders Meadow, Suite 899 East Donaldfort, DC 14910&#34;,&#34;tax_id&#34;:&#34;983-83-7636&#34;},&#34;iban&#34;:&#34;GB54LCON36950544268072&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;3D Printed Mat Vortex Illusion Living room Rug Carpet Floors Doors Round Mat&#34;,&#34;quantity&#34;:4,&#34;unit_net_price&#34;:11.63,&#34;net_worth&#34;:46.52,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:51.17},{&#34;description&#34;:&#34;Rect…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;… Kerr Bypass Apt. 003 Co…&#34; → &#34;… Kerr Bypass, Apt. 003 Co…&#34;; seller › address: &#34;…shall Island Shawnboroug…&#34; → &#34;…shall Island, Shawnboroug…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All numbers, dates, descriptions and tax IDs match the baseline, including net_worth 0 for the blank cell on item 3. But the candidate adds commas to both addresses (&#34;65449 Marshall Island, Shawnborough&#34; and &#34;95913 Kerr Bypass, Apt. 003&#34;), which are not in the printed text. The rules require copying addresses exactly as printed, so these are real deviations and the candidate is not a clean substitute.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-19852419</code></div><pre>Invoice no: 19852419
+
+Date of issue:          12/11/2020
+
+Seller:                                     Client:
+Marsh-Baker                                 Sanders and Sons
+65449 Marshall Island                       95913 Kerr Bypass
+Shawnborough, DE 70972                      Apt. 003 Cookton, DC 28347
+
+Tax Id: 951-86-9945                         Tax Id: 939-90-8634
+IBAN: GB12CWNC99131926790721
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                         …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;19852419&#34;,&#34;issue_date&#34;:&#34;2020-12-11&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Marsh-Baker&#34;,&#34;address&#34;:&#34;65449 Marshall Island Shawnborough, DE 70972&#34;,&#34;tax_id&#34;:&#34;951-86-9945&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Sanders and Sons&#34;,&#34;address&#34;:&#34;95913 Kerr Bypass Apt. 003 Cookton, DC 28347&#34;,&#34;tax_id&#34;:&#34;939-90-8634&#34;},&#34;iban&#34;:&#34;GB12CWNC99131926790721&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Fast i5 RGB Gaming Desktop PC Computer nVidia Gefore WiFi Fortnite GTAV PUBG IG3&#34;,&#34;quantity&#34;:4,&#34;unit_net_price&#34;:510,&#34;net_worth&#34;:2040,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:2244},{&#34;description&#34;:&#34;Optiplex Desktop Computer PC - Intel Core 2 Du…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;19852419&#34;,&#34;issue_date&#34;:&#34;2020-12-11&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Marsh-Baker&#34;,&#34;address&#34;:&#34;65449 Marshall Island, Shawnborough, DE 70972&#34;,&#34;tax_id&#34;:&#34;951-86-9945&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Sanders and Sons&#34;,&#34;address&#34;:&#34;95913 Kerr Bypass, Apt. 003 Cookton, DC 28347&#34;,&#34;tax_id&#34;:&#34;939-90-8634&#34;},&#34;iban&#34;:&#34;GB12CWNC99131926790721&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Fast i5 RGB Gaming Desktop PC Computer nVidia Gefore WiFi Fortnite GTAV PUBG IG3&#34;,&#34;quantity&#34;:4,&#34;unit_net_price&#34;:510,&#34;net_worth&#34;:2040,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:2244},{&#34;description&#34;:&#34;Optiplex Desktop Computer PC - Intel Core 2 …</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">line_items #1 › description: &#34;…on &#34;PREORDER&#34;&#34; → &#34;…on &#34;PREORDER &#34;&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate matches the baseline on every number, date, ID, address and the other two descriptions. The one difference is item 1, where it keeps a stray space inside the quotes (&#34;PREORDER &#34;). The system prompt tells the model to rejoin split pieces into the words as printed, and the baseline gives &#34;PREORDER&#34; with no space, so the candidate&#39;s description is wrong and doesn&#39;t match the baseline.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-10299181</code></div><pre>Invoice no: 10299181
+
+Date of issue:          04/13/2020
+
+Seller:                                     Client:
+Tran-Dunn                                   Barber Inc
+60465 Juan Haven                            25260 Hood Knolls
+Apt. 964 East Samuel, WI 61269              Apt. 321 New Luisside, OK 45681
+
+Tax Id: 921-87-5383                         Tax Id: 992-79-0481
+IBAN: GB38AAT149025002029065
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                          …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;10299181&#34;,&#34;issue_date&#34;:&#34;2020-04-13&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Tran-Dunn&#34;,&#34;address&#34;:&#34;60465 Juan Haven Apt. 964 East Samuel, WI 61269&#34;,&#34;tax_id&#34;:&#34;921-87-5383&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Barber Inc&#34;,&#34;address&#34;:&#34;25260 Hood Knolls Apt. 321 New Luisside, OK 45681&#34;,&#34;tax_id&#34;:&#34;992-79-0481&#34;},&#34;iban&#34;:&#34;GB38AAT149025002029065&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;PlayStation 5 Console Disc Version \&#34;PREORDER\&#34;&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:899.99,&#34;net_worth&#34;:899.99,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:989.99},{&#34;description&#34;:&#34;nes nintendo entertainment system console system With 500 In 1 Cartridge…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;10299181&#34;,&#34;issue_date&#34;:&#34;2020-04-13&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Tran-Dunn&#34;,&#34;address&#34;:&#34;60465 Juan Haven Apt. 964 East Samuel, WI 61269&#34;,&#34;tax_id&#34;:&#34;921-87-5383&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Barber Inc&#34;,&#34;address&#34;:&#34;25260 Hood Knolls Apt. 321 New Luisside, OK 45681&#34;,&#34;tax_id&#34;:&#34;992-79-0481&#34;},&#34;iban&#34;:&#34;GB38AAT149025002029065&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;PlayStation 5 Console Disc Version \&#34;PREORDER \&#34;&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:899.99,&#34;net_worth&#34;:899.99,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:989.99},{&#34;description&#34;:&#34;nes nintendo entertainment system console system With 500 In 1 Cartridg…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">client › address: &#34;832 Shane Gateway West Justin, CA 49833&#34; → &#34;832 Shane Gateway, West Justin, CA 49833&#34;; line_items #7 › vat_rate_percent: 10 → 0; seller › address: &#34;…iams Squares Deborahmout…&#34; → &#34;…iams Squares, Deborahmout…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate sets vat_rate_percent to 0 for item 7, but the invoice prints 10% for that line (only the net worth is blank), so this is a factual error; the baseline correctly has 10. It also inserts commas at address line breaks that are not in the printed text, which is minor.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-58303988</code></div><pre>Invoice no: 58303988
+
+Date of issue:          08/20/2016
+
+Seller:                                     Client:
+Deleon and Sons                             Howard-Mueller
+59702 Williams Squares                      832 Shane Gateway
+Deborahmouth, MN 59310                      West Justin, CA 49833
+
+Tax Id: 977-88-8573                         Tax Id: 976-70-4509
+IBAN: GB35JITN30457821754442
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                                …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;58303988&#34;,&#34;issue_date&#34;:&#34;2016-08-20&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Deleon and Sons&#34;,&#34;address&#34;:&#34;59702 Williams Squares Deborahmouth, MN 59310&#34;,&#34;tax_id&#34;:&#34;977-88-8573&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Howard-Mueller&#34;,&#34;address&#34;:&#34;832 Shane Gateway West Justin, CA 49833&#34;,&#34;tax_id&#34;:&#34;976-70-4509&#34;},&#34;iban&#34;:&#34;GB35JITN30457821754442&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;27 Inches Carnelian Stone Inlay Marble Coffee Table Top White Patio Sofa Table&#34;,&#34;quantity&#34;:2,&#34;unit_net_price&#34;:720,&#34;net_worth&#34;:1440,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:1584},{&#34;description&#34;:&#34;Semi precious Stone Work Inlaid Dinning Table Top …</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;58303988&#34;,&#34;issue_date&#34;:&#34;2016-08-20&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Deleon and Sons&#34;,&#34;address&#34;:&#34;59702 Williams Squares, Deborahmouth, MN 59310&#34;,&#34;tax_id&#34;:&#34;977-88-8573&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Howard-Mueller&#34;,&#34;address&#34;:&#34;832 Shane Gateway, West Justin, CA 49833&#34;,&#34;tax_id&#34;:&#34;976-70-4509&#34;},&#34;iban&#34;:&#34;GB35JITN30457821754442&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;27 Inches Carnelian Stone Inlay Marble Coffee Table Top White Patio Sofa Table&#34;,&#34;quantity&#34;:2,&#34;unit_net_price&#34;:720,&#34;net_worth&#34;:1440,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:1584},{&#34;description&#34;:&#34;Semi precious Stone Work Inlaid Dinning Table To…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;…atrina Falls Suite 150 C…&#34; → &#34;…atrina Falls, Suite 150 C…&#34;; seller › address: &#34;…r Trafficway South Dusti…&#34; → &#34;…r Trafficway, South Dusti…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All amounts, dates, IDs, currency and the rejoined descriptions match the baseline, and 2.00 vs 2 is numerically identical. However, the candidate inserted commas into both addresses (&#39;Keller Trafficway, South Dustin&#39; and &#39;Katrina Falls, Suite 150&#39;) that are not printed on the invoice, which violates the rule to copy addresses exactly as printed.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-25596256</code></div><pre>Invoice no: 25596256
+
+Date of issue:          10/14/2020
+
+Seller:                                     Client:
+Choi Inc                                    Boyd, Davis and Mason
+4261 Keller Trafficway                      277 Katrina Falls
+South Dustin, UT 84981                      Suite 150 Carterton, RI 56751
+
+Tax Id: 946-71-9972                         Tax Id: 989-92-4630
+IBAN: GB95UXLL05973666430772
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                 …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;25596256&#34;,&#34;issue_date&#34;:&#34;2020-10-14&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Choi Inc&#34;,&#34;address&#34;:&#34;4261 Keller Trafficway South Dustin, UT 84981&#34;,&#34;tax_id&#34;:&#34;946-71-9972&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Boyd, Davis and Mason&#34;,&#34;address&#34;:&#34;277 Katrina Falls Suite 150 Carterton, RI 56751&#34;,&#34;tax_id&#34;:&#34;989-92-4630&#34;},&#34;iban&#34;:&#34;GB95UXLL05973666430772&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Diadora Youth Boys Avanti MD JR Soccer Cleats Size 2.5 Yellow Black NEW&#34;,&#34;quantity&#34;:2,&#34;unit_net_price&#34;:19.99,&#34;net_worth&#34;:39.98,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:43.98},{&#34;description&#34;:&#34;Fila Boys Skele-Toes Bay RNR 3 Black Running …</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;25596256&#34;,&#34;issue_date&#34;:&#34;2020-10-14&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Choi Inc&#34;,&#34;address&#34;:&#34;4261 Keller Trafficway, South Dustin, UT 84981&#34;,&#34;tax_id&#34;:&#34;946-71-9972&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Boyd, Davis and Mason&#34;,&#34;address&#34;:&#34;277 Katrina Falls, Suite 150 Carterton, RI 56751&#34;,&#34;tax_id&#34;:&#34;989-92-4630&#34;},&#34;iban&#34;:&#34;GB95UXLL05973666430772&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Diadora Youth Boys Avanti MD JR Soccer Cleats Size 2.5 Yellow Black NEW&#34;,&#34;quantity&#34;:2.00,&#34;unit_net_price&#34;:19.99,&#34;net_worth&#34;:39.98,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:43.98},{&#34;description&#34;:&#34;Fila Boys Skele-Toes Bay RNR 3 Black Run…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">seller › address: &#34;6606 Dunn Alley Lake Sarah, ID 19002&#34; → &#34;6606 Dunn Alley, Lake Sarah, ID 19002&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All amounts, dates, descriptions, IBAN, tax IDs and totals match the baseline; the trailing zeros (99.00 vs 99) are numerically identical. The candidate&#39;s seller address adds a comma (&#34;6606 Dunn Alley, Lake Sarah&#34;) that isn&#39;t in the source, where the baseline joins the lines with a space. That breaks the &#34;copy exactly as printed&#34; rule and gives a different string for the address field.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-79426901</code></div><pre>Invoice no: 79426901
+
+Date of issue:          02/09/2015
+
+Seller:                                     Client:
+Morrison, Hernandez and Hayes               Perez PLC
+6606 Dunn Alley                             PSC 0469, Box
+Lake Sarah, ID 19002                        8452 APO AA 24755
+
+Tax Id: 948-75-5821                         Tax Id: 974-73-5480
+IBAN: GB30TPHC72501170235860
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                                    worth
+1  …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;79426901&#34;,&#34;issue_date&#34;:&#34;2015-02-09&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Morrison, Hernandez and Hayes&#34;,&#34;address&#34;:&#34;6606 Dunn Alley Lake Sarah, ID 19002&#34;,&#34;tax_id&#34;:&#34;948-75-5821&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Perez PLC&#34;,&#34;address&#34;:&#34;PSC 0469, Box 8452 APO AA 24755&#34;,&#34;tax_id&#34;:&#34;974-73-5480&#34;},&#34;iban&#34;:&#34;GB30TPHC72501170235860&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;AMD Custom Built Quad Core Ryzen 5 Gaming PC Computer 8GB DDR4 Vega 11 SSD&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:599.99,&#34;net_worth&#34;:2999.95,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:3299.95},{&#34;description&#34;:&#34;Custom Build Dell Desktop Computer i5 I 16GB I2TB I S…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;79426901&#34;,&#34;issue_date&#34;:&#34;2015-02-09&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Morrison, Hernandez and Hayes&#34;,&#34;address&#34;:&#34;6606 Dunn Alley, Lake Sarah, ID 19002&#34;,&#34;tax_id&#34;:&#34;948-75-5821&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Perez PLC&#34;,&#34;address&#34;:&#34;PSC 0469, Box 8452 APO AA 24755&#34;,&#34;tax_id&#34;:&#34;974-73-5480&#34;},&#34;iban&#34;:&#34;GB30TPHC72501170235860&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;AMD Custom Built Quad Core Ryzen 5 Gaming PC Computer 8GB DDR4 Vega 11 SSD&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:599.99,&#34;net_worth&#34;:2999.95,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:3299.95},{&#34;description&#34;:&#34;Custom Build Dell Desktop Computer i5 I 16GB I2TB I …</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #4 › description: &#34;…0 Super Game Gamer Master Gam…&#34; → &#34;…0 Super Gamer Master Gam…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate drops the word &#34;Game&#34; in item 4, giving &#34;Super Gamer Master&#34; where the source reads &#34;Super Game Gam&#34; + &#34;er Master&#34; and the baseline has &#34;Super Game Gamer Master&#34;. This breaks the rule never to drop words. Every other field matches the baseline.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-65673716</code></div><pre>Invoice no: 65673716
+
+Date of issue:          12/24/2017
+
+Seller:                                     Client:
+Kemp and Sons                               Shaffer-Craig
+93150 Wolf Expressway                       5518 Cindy Ville
+Apt. 415 South Victorbury, NJ 09179         Apt. 118 Elizabethmouth, MA 80380
+
+Tax Id: 957-75-0578                         Tax Id: 998-85-3429
+IBAN: GB33DHDN31437695958879
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                      …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;65673716&#34;,&#34;issue_date&#34;:&#34;2017-12-24&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Kemp and Sons&#34;,&#34;address&#34;:&#34;93150 Wolf Expressway Apt. 415 South Victorbury, NJ 09179&#34;,&#34;tax_id&#34;:&#34;957-75-0578&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Shaffer-Craig&#34;,&#34;address&#34;:&#34;5518 Cindy Ville Apt. 118 Elizabethmouth, MA 80380&#34;,&#34;tax_id&#34;:&#34;998-85-3429&#34;},&#34;iban&#34;:&#34;GB33DHDN31437695958879&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Gaming PC Desktop Computer Intel i7 RGB GTX 1660, 16GB RAM, 2TB HDD, 240GB SSD&#34;,&#34;quantity&#34;:4,&#34;unit_net_price&#34;:779.99,&#34;net_worth&#34;:3119.96,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:3431.96},{&#34;description&#34;:&#34;Desktop Computer AMD …</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;65673716&#34;,&#34;issue_date&#34;:&#34;2017-12-24&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Kemp and Sons&#34;,&#34;address&#34;:&#34;93150 Wolf Expressway Apt. 415 South Victorbury, NJ 09179&#34;,&#34;tax_id&#34;:&#34;957-75-0578&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Shaffer-Craig&#34;,&#34;address&#34;:&#34;5518 Cindy Ville Apt. 118 Elizabethmouth, MA 80380&#34;,&#34;tax_id&#34;:&#34;998-85-3429&#34;},&#34;iban&#34;:&#34;GB33DHDN31437695958879&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Gaming PC Desktop Computer Intel i7 RGB GTX 1660, 16GB RAM, 2TB HDD, 240GB SSD&#34;,&#34;quantity&#34;:4,&#34;unit_net_price&#34;:779.99,&#34;net_worth&#34;:3119.96,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:3431.96},{&#34;description&#34;:&#34;Desktop Computer AMD …</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;…ardo Mission South Jonat…&#34; → &#34;…ardo Mission, South Jonat…&#34;; seller › address: &#34;…Angela Plaza New Cindyfo…&#34; → &#34;…Angela Plaza, New Cindyfo…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All numbers, dates, IBAN, tax IDs, currency, descriptions and totals match the baseline, and trailing zeros such as 844.40 are numerically equal. However, the candidate inserts commas into both addresses (&#34;Angela Plaza, New Cindyfort&#34;) that are not in the printed text, while the baseline joins the lines with a space. This breaks the explicit rule to copy addresses exactly as printed.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-49464905</code></div><pre>Invoice no: 49464905
+
+Date of issue:          07/21/2012
+
+Seller:                                     Client:
+Johnson-Higgins                             Macdonald-Hampton
+72171 Angela Plaza                          34443 Ricardo Mission
+New Cindyfort, FL 82248                     South Jonathan, AK 18373
+
+Tax Id: 942-80-1240                         Tax Id: 907-77-3442
+IBAN: GB85ERDG65292515798989
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                      …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;49464905&#34;,&#34;issue_date&#34;:&#34;2012-07-21&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Johnson-Higgins&#34;,&#34;address&#34;:&#34;72171 Angela Plaza New Cindyfort, FL 82248&#34;,&#34;tax_id&#34;:&#34;942-80-1240&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Macdonald-Hampton&#34;,&#34;address&#34;:&#34;34443 Ricardo Mission South Jonathan, AK 18373&#34;,&#34;tax_id&#34;:&#34;907-77-3442&#34;},&#34;iban&#34;:&#34;GB85ERDG65292515798989&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Gaming PC Desktop Computer 158GB 120GB SSD+1 TB Win10 WIFI +Keyboard&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:168.88,&#34;net_worth&#34;:844.4,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:928.84},{&#34;description&#34;:&#34;Gaming PC Desktop Computer RGB Intel i7, RTX 20…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;49464905&#34;,&#34;issue_date&#34;:&#34;2012-07-21&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Johnson-Higgins&#34;,&#34;address&#34;:&#34;72171 Angela Plaza, New Cindyfort, FL 82248&#34;,&#34;tax_id&#34;:&#34;942-80-1240&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Macdonald-Hampton&#34;,&#34;address&#34;:&#34;34443 Ricardo Mission, South Jonathan, AK 18373&#34;,&#34;tax_id&#34;:&#34;907-77-3442&#34;},&#34;iban&#34;:&#34;GB85ERDG65292515798989&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Gaming PC Desktop Computer 158GB 120GB SSD+1 TB Win10 WIFI +Keyboard&#34;,&#34;quantity&#34;:5,&#34;unit_net_price&#34;:168.88,&#34;net_worth&#34;:844.40,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:928.84},{&#34;description&#34;:&#34;Gaming PC Desktop Computer RGB Intel i7, RTX…</pre></div>
+</div>
+</details>
+</div>
+<div class="fail">
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">client › address: &#34;…dia Mountain Apt. 279 Ch…&#34; → &#34;…dia Mountain, Apt. 279 Ch…&#34;; line_items #1 › description: &#34;… Skennerton- Signed Editi…&#34; → &#34;… Skennerton-Signed Editi…&#34;; seller › address: &#34;…zalez Greens West Patric…&#34; → &#34;…zalez Greens, West Patric…&#34;</span></div>
+<details>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: All numbers, dates, currency and totals match the baseline. But the candidate changes text that should be copied exactly. It inserts commas into both addresses (&#34;Gonzalez Greens, West Patrick&#34;, &#34;Claudia Mountain, Apt.&#34;) that were not printed, and it drops the space in &#34;Skennerton- Signed Edition&#34;, giving &#34;Skennerton-Signed Edition&#34;. These break the copy-exactly and rejoin-without-changing-words rules, so exact-match checks on address and description would fail.</p>
+<div class="example">
+<div><div class="label">Request <code>invoice-98605220</code></div><pre>Invoice no: 98605220
+
+Date of issue:          03/17/2016
+
+Seller:                                     Client:
+Hernandez, Green and Lloyd                  Matthews-Roman
+92340 Gonzalez Greens                       0773 Claudia Mountain
+West Patrick, CO 12332                      Apt. 279 Chenstad, CO 51180
+
+Tax Id: 953-72-5962                         Tax Id: 978-83-2347
+IBAN: GB75NNPW12043314244332
+
+ITEMS
+No.   Description                                   Qty    UM     Net price   Net worth   VAT [%]   Gross
+                                                                                      …</pre></div>
+<div><div class="label">Your original answer</div><pre>{&#34;invoice_number&#34;:&#34;98605220&#34;,&#34;issue_date&#34;:&#34;2016-03-17&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Hernandez, Green and Lloyd&#34;,&#34;address&#34;:&#34;92340 Gonzalez Greens West Patrick, CO 12332&#34;,&#34;tax_id&#34;:&#34;953-72-5962&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Matthews-Roman&#34;,&#34;address&#34;:&#34;0773 Claudia Mountain Apt. 279 Chenstad, CO 51180&#34;,&#34;tax_id&#34;:&#34;978-83-2347&#34;},&#34;iban&#34;:&#34;GB75NNPW12043314244332&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Book: The Lee-Enfield by lan Skennerton- Signed Edition&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:94.95,&#34;net_worth&#34;:94.95,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:104.45},{&#34;description&#34;:&#34;Basic River Canoeing&#34;,&#34;quantity&#34;:3,&#34;unit_net_pri…</pre></div>
+<div class="bad"><div class="label">Haiku 5.5's answer</div><pre>{&#34;invoice_number&#34;:&#34;98605220&#34;,&#34;issue_date&#34;:&#34;2016-03-17&#34;,&#34;seller&#34;:{&#34;name&#34;:&#34;Hernandez, Green and Lloyd&#34;,&#34;address&#34;:&#34;92340 Gonzalez Greens, West Patrick, CO 12332&#34;,&#34;tax_id&#34;:&#34;953-72-5962&#34;},&#34;client&#34;:{&#34;name&#34;:&#34;Matthews-Roman&#34;,&#34;address&#34;:&#34;0773 Claudia Mountain, Apt. 279 Chenstad, CO 51180&#34;,&#34;tax_id&#34;:&#34;978-83-2347&#34;},&#34;iban&#34;:&#34;GB75NNPW12043314244332&#34;,&#34;currency&#34;:&#34;USD&#34;,&#34;line_items&#34;:[{&#34;description&#34;:&#34;Book: The Lee-Enfield by lan Skennerton-Signed Edition&#34;,&#34;quantity&#34;:1,&#34;unit_net_price&#34;:94.95,&#34;net_worth&#34;:94.95,&#34;vat_rate_percent&#34;:10,&#34;gross_worth&#34;:104.45},{&#34;description&#34;:&#34;Basic River Canoeing&#34;,&#34;quantity&#34;:3,&#34;unit_net_pr…</pre></div>
+</div>
+</details>
+</div>
+<div class="help">
+<h3>What counts as a failure</h3>
+<p>Each line is one failed answer: <strong>what was different</strong> from your original (field: original → cheaper model), or what broke. Open it for the grader's reason and the request and both answers side by side.</p>
+<h3>Errors</h3>
+<p>Requests that errored, expired or were canceled have no answer to grade. They are counted separately, never as failures.</p>
+</div>
+</details>
+<footer class="foot">
+<p>£ figures use 0.7566 GBP per USD (mid-market, 2026-11-16); costs are computed in USD.</p><p>Source: <code>replay.jsonl</code> · Generated 2026-12-18 16:24 UTC</p>
+</footer>
+</main>
+<script>
+// Inline and offline: collapsible sections, the "How to read" toggle and table sorting.
+(function () {
+  var parts = Array.prototype.slice.call(document.querySelectorAll("details.part"));
+  function current() {
+    var here = parts[0];
+    parts.forEach(function (p) { if (p.getBoundingClientRect().top <= 120) here = p; });
+    return here;
+  }
+  document.querySelectorAll('nav.toc a[href^="#"]').forEach(function (a) {
+    a.addEventListener("click", function () {
+      var target = document.querySelector(a.getAttribute("href"));
+      if (target && target.tagName === "DETAILS") target.open = true;
+    });
+  });
+  var toggle = document.querySelector("button.help-toggle");
+  if (toggle) {
+    toggle.addEventListener("click", function () {
+      var on = document.body.classList.toggle("show-help");
+      toggle.setAttribute("aria-pressed", on ? "true" : "false");
+      var here = current();
+      if (on && here) {
+        here.open = true;
+        var help = here.querySelector(".help");
+        if (help) help.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    });
+  }
+  // A "?" beside a section heading opens that section's help only.
+  document.querySelectorAll("button.help-q").forEach(function (q) {
+    q.addEventListener("click", function (event) {
+      event.preventDefault(); // inside <summary>: don't fold the section
+      event.stopPropagation();
+      var part = q.closest("details.part");
+      if (!part) return;
+      part.open = true;
+      var on = part.classList.toggle("help-open");
+      q.setAttribute("aria-pressed", on ? "true" : "false");
+      var help = part.querySelector(".help");
+      if (on && help) help.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  });
+  document.querySelectorAll("[data-sort]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var key = button.getAttribute("data-sort");
+      var body = document.querySelector(button.getAttribute("data-table") + " tbody");
+      var value = function (row) {
+        var n = parseFloat(row.getAttribute("data-" + key));
+        return isNaN(n) ? -Infinity : n;
+      };
+      Array.prototype.slice.call(body.rows)
+        .sort(function (a, b) { return value(b) - value(a) || 0; })
+        .forEach(function (row) { body.appendChild(row); });
+      document.querySelectorAll("[data-sort]").forEach(function (other) {
+        other.setAttribute("aria-pressed", other === button ? "true" : "false");
+      });
+    });
+  });
+})();
+// The $/£ switch: amounts carry their USD value; the rate comes from pricing.yaml.
+(function () {
+  var rate = parseFloat(document.documentElement.getAttribute("data-gbp-per-usd"));
+  var buttons = document.querySelectorAll("[data-currency]");
+  if (!rate || !buttons.length) return;
+  function format(usd, currency, tick) {
+    var value = currency === "GBP" ? usd * rate : usd;
+    var symbol = currency === "GBP" ? "\u00a3" : "$";
+    var sign = value < 0 ? "-" : "";
+    var size = Math.abs(value);
+    if (tick) {
+      if (size === 0) return symbol + "0";
+      if (size >= 10) return sign + symbol + Math.round(size).toLocaleString("en-US");
+      return sign + symbol + (size >= 0.1 ? size.toFixed(2) : size.toPrecision(3));
+    }
+    if (size > 0 && size < 0.005) return sign + "<" + symbol + "0.01";
+    var text = size.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return symbol + sign + text;
+  }
+  function show(currency) {
+    document.querySelectorAll(".money").forEach(function (el) {
+      el.textContent = format(parseFloat(el.getAttribute("data-usd")), currency, el.getAttribute("data-fmt") === "tick");
+    });
+    buttons.forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-currency") === currency ? "true" : "false");
+    });
+    try { localStorage.setItem("triage-currency", currency); } catch (e) { /* storage blocked */ }
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () { show(b.getAttribute("data-currency")); });
+  });
+  var saved = null;
+  try { saved = localStorage.getItem("triage-currency"); } catch (e) { /* storage blocked */ }
+  if (saved === "GBP") show("GBP");
+})();
+</script>
+</body>
+</html>

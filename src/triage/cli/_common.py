@@ -15,25 +15,58 @@ from triage.timefilter import FORMATS_HELP, TimeWindow
 console = Console()
 _MAX_ISSUES_SHOWN = 10
 
+INPUT_PANEL = "Input"
+OUTPUT_PANEL = "Output"
+
 FormatOption = Annotated[
     str | None,
-    typer.Option("--format", help=f"Override auto-detection: {', '.join(ADAPTERS)}."),
+    typer.Option(
+        "--format",
+        metavar="FORMAT",
+        rich_help_panel=INPUT_PANEL,
+        help=f"Read the input as this format instead of detecting it: {', '.join(ADAPTERS)}.",
+    ),
 ]
-StrictOption = Annotated[bool, typer.Option("--strict", help="Fail on the first invalid row.")]
+StrictOption = Annotated[
+    bool,
+    typer.Option(
+        "--strict",
+        rich_help_panel=INPUT_PANEL,
+        help="Stop at the first invalid row or unreadable file. Default: skip it with a warning.",
+    ),
+]
 SinceOption = Annotated[
     str | None,
-    typer.Option("--since", help=f"Only rows at or after this UTC time: {FORMATS_HELP}."),
+    typer.Option(
+        "--since",
+        metavar="WHEN",
+        rich_help_panel=INPUT_PANEL,
+        help=f"Only rows at or after this time (UTC): {FORMATS_HELP} before now. "
+        "Default: no limit.",
+    ),
 ]
 UntilOption = Annotated[
     str | None,
-    typer.Option("--until", help="Only rows before this UTC time (same formats as --since)."),
+    typer.Option(
+        "--until",
+        metavar="WHEN",
+        rich_help_panel=INPUT_PANEL,
+        help="Only rows before this time (UTC), in the same formats as --since. Default: no limit.",
+    ),
 ]
 NoJsonOption = Annotated[
-    bool, typer.Option("--no-json", help="Skip the machine-readable JSON report.")
+    bool,
+    typer.Option("--no-json", rich_help_panel=OUTPUT_PANEL, help="Don't write the JSON report."),
 ]
 OutputDirOption = Annotated[
     Path | None,
-    typer.Option("--output-dir", "-o", help="Where to write the reports (default: cwd)."),
+    typer.Option(
+        "--output-dir",
+        "-o",
+        metavar="DIR",
+        rich_help_panel=OUTPUT_PANEL,
+        help="Folder for the reports; created if missing. Default: the current folder.",
+    ),
 ]
 # A str, so that glob patterns reach the ingest path resolver untouched.
 UsagePath = Annotated[

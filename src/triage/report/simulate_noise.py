@@ -26,7 +26,6 @@ class NoiseFloorView(_View):
     summary: CandidateSummary  # the original model's replays, as graded
     self_graded: bool  # the judge is the original model: it graded its own model's answers
     text: str  # "Opus 5.5 agrees with itself 88% of the time [likely 76–94%]. ..."
-    flag: str | None = None  # the self-grading warning, when it applies
 
 
 def _pct(x: float) -> str:
@@ -68,16 +67,6 @@ def floor_text(summary: CandidateSummary, tested: Sequence[Tested]) -> str:
     return " ".join(lines)
 
 
-def self_grading_flag(summary: CandidateSummary) -> str:
-    who, _ = _who(summary)
-    if summary.model == MIXED_MODELS:
-        who = "one of your original models"
-    return (
-        f"The judge is {who} too, so here it graded its own model's answers: "
-        "this figure may be lenient."
-    )
-
-
 def floor_note(t: Tested, floor: CandidateSummary | None) -> str:
     """One sentence for 'what to do next' when a candidate sits inside the noise floor's range.
 
@@ -90,14 +79,12 @@ def floor_note(t: Tested, floor: CandidateSummary | None) -> str:
     if not floor.pass_rate.low <= p <= floor.pass_rate.high:
         return ""
     if floor.model == MIXED_MODELS:
-        who, reaches, original = "your original models", "reach against themselves", "their"
+        who, agrees, self_ = "your original models", "agree", "themselves"
     else:
-        name = model_name(floor.model)
-        who, reaches, original = name, "reaches against itself", f"{name}'s"
+        who, agrees, self_ = model_name(floor.model), "agrees", "itself"
     return (
-        f" {model_name(t.summary.model)}'s {_pct(p)} sits inside the range {who} {reaches} "
-        f"({_range(floor)}), so most of the gap to the original is {original} own "
-        "inconsistency."
+        f" Even {who} only {agrees} with {self_} {_range(floor)} of the time, so most of the "
+        "gap is the original's own inconsistency."
     )
 
 
@@ -138,7 +125,6 @@ def noise_floor_views(
                 summary=floor,
                 self_graded=graded_self,
                 text=floor_text(floor, f.tested),
-                flag=self_grading_flag(floor) if graded_self else None,
             )
         )
     return views

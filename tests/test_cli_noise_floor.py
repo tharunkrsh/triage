@@ -118,7 +118,7 @@ def test_paid_run_reports_the_noise_floor_apart_from_the_candidates(monkeypatch,
 
     assert "Noise floor (your current model against itself; the bar stays):" in output
     assert "Opus 5.5 agrees with itself 0% of the time" in output
-    assert "may be lenient" in output  # the Opus judge graded Opus's own replays
+    assert "may be lenient" not in output
     markdown = _read(tmp_path / MD)
     assert "## Noise floor" in markdown
     assert "drifted" not in markdown  # noise-floor misses are not failure examples

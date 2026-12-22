@@ -67,7 +67,7 @@ def test_audit_defaults_to_cwd(tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     assert (tmp_path / MD).is_file()
     assert (tmp_path / HTML).is_file()
-    assert "No bleed findings" in (tmp_path / MD).read_text(encoding="utf-8")
+    assert "Nothing flagged" in (tmp_path / MD).read_text(encoding="utf-8")
 
 
 def test_audit_console_export(tmp_path):
@@ -84,7 +84,7 @@ def test_audit_empty_file(tmp_path):
     assert result.exit_code == 0, result.output
     md = (tmp_path / MD).read_text(encoding="utf-8")
     assert "$0.00" in md
-    assert "No bleed findings" in md
+    assert "Nothing flagged" in md
     assert (tmp_path / HTML).is_file()
 
 
@@ -190,6 +190,34 @@ def test_audit_with_simulation_adds_quality(tmp_path, switch_pricing):
     assert "Switches with simulated quality" in result.output
 
 
+@pytest.mark.parametrize(
+    ("flags", "verdict"), [((), "too_few"), (("--min-requests", "5"), "holds")]
+)
+def test_audit_with_too_few_simulated_requests_never_holds(
+    tmp_path, switch_pricing, flags, verdict
+):
+    _write_sim(tmp_path / "sim", "summarise", n=5, passes=5)
+    out = tmp_path / "out"
+    result = audit(
+        str(AUDIT_FIXTURES / "bleed.jsonl"),
+        *("-o", str(out), "--with-simulation", str(tmp_path / "sim")),
+        *("--min-pass-rate", "0.8", *flags),
+    )
+    assert result.exit_code == 0, result.output
+    saved = load_audit(out)
+    rated = [s for s in saved.switch_candidates if s.evidence is not None]
+    assert rated and rated[0].evidence.verdict == verdict
+    md = (out / MD).read_text(encoding="utf-8")
+    assert ("too few tested (5 of 20)" in md) == (verdict == "too_few")
+
+
+def test_min_requests_needs_with_simulation(tmp_path):
+    result = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), "--min-requests", "5")
+    assert result.exit_code != 0
+    assert "--with-simulation" in result.output
+    assert not (tmp_path / MD).exists()
+
+
 def test_min_pass_rate_needs_with_simulation(tmp_path):
     result = audit(
         str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(tmp_path), "--min-pass-rate", "0.5"
@@ -247,7 +275,7 @@ def test_audit_future_since_gives_empty_report(tmp_path):
     result = audit(bleed, "--output-dir", str(tmp_path), "--since", "2999-01-01")
     assert result.exit_code == 0, result.output
     md = (tmp_path / MD).read_text(encoding="utf-8")
-    assert "$0.00" in md and "No bleed findings" in md
+    assert "$0.00" in md and "Nothing flagged" in md
     assert load_audit(tmp_path).rows == 0
 
 
@@ -309,7 +337,7 @@ def test_gate_breach_exits_1_after_writing_reports(tmp_path):
     for name in (MD, HTML, JSON):
         assert (tmp_path / name).is_file()
     assert "--max-savings" in result.output
-    assert "sha256:repeat-a" in result.output
+    assert "summarise instructions" in result.output
 
 
 def test_gate_just_over_exact_savings_is_a_breach(tmp_path):
@@ -359,3 +387,23 @@ def test_gate_clean_fixture_passes_a_zero_limit(tmp_path):
     result = audit(str(AUDIT_FIXTURES / "clean.jsonl"), "-o", str(tmp_path), "--max-savings", "0")
     assert result.exit_code == 0, result.output
     assert (tmp_path / MD).is_file()
+
+
+def test_several_simulation_runs_each_add_their_own_features(tmp_path, switch_pricing):
+    """Runs that tested different features combine; each keeps its own verdict."""
+    _write_sim(tmp_path / "a", "summarise", n=50, passes=49)
+    _write_sim(tmp_path / "b", "classify", n=50, passes=10)
+    out = tmp_path / "out"
+    with_both = ["--with-simulation", str(tmp_path / "a"), "--with-simulation", str(tmp_path / "b")]
+
+    bar = ["--min-pass-rate", "0.8"]
+    result = audit(str(AUDIT_FIXTURES / "bleed.jsonl"), "-o", str(out), *with_both, *bar)
+
+    assert result.exit_code == 0, result.output
+    saved = load_audit(out)
+    verdicts = {s.feature: s.evidence.verdict for s in saved.switch_candidates if s.evidence}
+    assert verdicts.get("summarise") == "holds"
+    if "classify" in {s.feature for s in saved.switch_candidates}:
+        assert verdicts.get("classify") == "below"
+    assert str(tmp_path / "a") in saved.simulation_source
+    assert str(tmp_path / "b") in saved.simulation_source

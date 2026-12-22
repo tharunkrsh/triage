@@ -8,6 +8,8 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from triage.aliases import short_id
 from triage.audit.models import Seen, SwitchEvidence
+from triage.db import UNKNOWN_KEY
+from triage.model_names import display_name
 from triage.simulate.models import MIXED_MODELS, WilsonInterval
 from triage.timefilter import TimeWindow
 
@@ -45,7 +47,8 @@ def span(seen: Seen) -> str:
 
 
 def short_list(values: Sequence[str]) -> str:
-    return ", ".join(short_id(v) for v in values)
+    """IDs as short labels; unknown ones are left out rather than shown as "(unknown)"."""
+    return ", ".join(short_id(v) for v in values if v != UNKNOWN_KEY)
 
 
 def usd(value: Decimal | float | int) -> str:
@@ -113,13 +116,4 @@ def model_name(model: str | None) -> str:
         return "Unknown"
     if model == MIXED_MODELS:
         return "Mixed models"
-    parts = model.split("-")
-    if parts[0] != "claude" or len(parts) < 2:
-        return model
-    if len(parts[-1]) == 8 and parts[-1].isdigit():  # a snapshot date
-        parts = parts[:-1]
-    words = [p for p in parts[1:] if p.isalpha()]
-    numbers = [p for p in parts[1:] if p.isdigit()]
-    if len(words) != 1 or len(words) + len(numbers) != len(parts) - 1:
-        return model
-    return f"{words[0].title()} {'.'.join(numbers)}".strip()
+    return display_name(model)

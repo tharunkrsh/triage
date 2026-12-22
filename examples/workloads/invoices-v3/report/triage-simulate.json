@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "kind": "simulate",
+  "triage_version": "1.3.0",
+  "source": "replay.jsonl",
+  "generated_at": "2026-12-18T14:06:09.002110Z",
+  "result": {
+    "source": "replay.jsonl",
+    "targets": [
+      "claude-haiku-5-5"
+    ],
+    "judge_model": "claude-sonnet-5-5",
+    "summaries": [
+      {
+        "feature": "invoice-extraction",
+        "prompt_version": "v3",
+        "model": "claude-haiku-5-5",
+        "n": 300,
+        "passes": 142,
+        "errored": 0,
+        "pass_rate": {
+          "successes": 142,
+          "n": 300,
+          "p_hat": 0.47333333333333333,
+          "low": 0.41752799159808596,
+          "high": 0.5298129913351266,
+          "z": 1.96
+        },
+        "sim_cost": "0.123863350000",
+        "projected_cost_per_task": "0.000825755667",
+        "cost_per_success": "0.001744554225",
+        "agreement": {
+          "successes": 142,
+          "n": 300,
+          "p_hat": 0.47333333333333333,
+          "low": 0.41752799159808596,
+          "high": 0.5298129913351266,
+          "z": 1.96
+        },
+        "on_frontier": true,
+        "logged_model": "claude-sonnet-5-5",
+        "baseline_cost_per_task": "0.010215046667"
+      }
+    ],
+    "overall": [
+      {
+        "feature": null,
+        "prompt_version": null,
+        "model": "claude-haiku-5-5",
+        "n": 300,
+        "passes": 142,
+        "errored": 0,
+        "pass_rate": {
+          "successes": 142,
+          "n": 300,
+          "p_hat": 0.47333333333333333,
+          "low": 0.41752799159808596,
+          "high": 0.5298129913351266,
+          "z": 1.96
+        },
+        "sim_cost": "0.123863350000",
+        "projected_cost_per_task": "0.000825755667",
+        "cost_per_success": "0.001744554225",
+        "agreement": {
+          "successes": 142,
+          "n": 300,
+          "p_hat": 0.47333333333333333,
+          "low": 0.41752799159808596,
+          "high": 0.5298129913351266,
+          "z": 1.96
+        },
+        "on_frontier": true,
+        "logged_model": null,
+        "baseline_cost_per_task": "0.010215046667"
+      }
+    ],
+    "agreement": {
+      "successes": 142,
+      "n": 300,
+      "p_hat": 0.47333333333333333,
+      "low": 0.41752799159808596,
+      "high": 0.5298129913351266,
+      "z": 1.96
+    },
+    "total_sim_cost": "3.900236350000",
+    "realtime": false,
+    "insights": [
+      {
+        "feature": "invoice-extraction",
+        "prompt_version": "v3",
+        "requests": 300,
+        "avg_input_tokens": 1921,
+        "system_prompt_tokens": 340,
+        "avg_output_tokens": 637,
+        "max_tokens": 4096,
+        "largest_output_tokens": 2434,
+        "suggested_max_tokens": null,
+        "baseline_refusals": 0,
+        "models": [
+          {
+            "model": "claude-haiku-5-5",
+            "answers": 300,
+            "avg_output_tokens": 1267,
+            "refusals": 0
+          }
+        ],
+        "priciest": [
+          {
+            "task_id": "invoice-92627663",
+            "cost": "0.023390000000",
+            "input_tokens": 2175,
+            "output_tokens": 1904,
+            "request": "Invoice no: 92627663 Date of issue: 05/12/2018 Seller: Client: Solis Group Nguyen, Ray and Allen 161 Michael Squares 415 Kenneth Locks Fernandezmouth, OK 58557 …"
+          },
+          {
+            "task_id": "invoice-80028090",
+            "cost": "0.022526000000",
+            "input_tokens": 2118,
+            "output_tokens": 1829,
+            "request": "Invoice no: 80028090 Date of issue: 11/20/2018 Seller: Client: Shaw-Miller Burke-Gordon 41968 Kevin Locks Unit 0044 Box Vaughnhaven, NC 80627 4449 DPO AA 80093 …"
+          },
+          {
+            "task_id": "invoice-12456262",
+            "cost": "0.020248000000",
+            "input_tokens": 2119,
+            "output_tokens": 1601,
+            "request": "Invoice no: 12456262 Date of issue: 02/22/2012 Seller: Client: Williams and Sons Medina-Kennedy 655 Stephanie Inlet 217 Veronica Glen East James, DC 00603 Floyd…"
+          },
+          {
+            "task_id": "invoice-86602235",
+            "cost": "0.020126000000",
+            "input_tokens": 2168,
+            "output_tokens": 1579,
+            "request": "Invoice no: 86602235 Date of issue: 04/03/2021 Seller: Client: Yoder Inc Barnes-Morton 0908 Corey Key 329 Marcia Lodge East Bobbymouth, KY 79023 Port Markview, …"
+          },
+          {
+            "task_id": "invoice-43846862",
+            "cost": "0.020114000000",
+            "input_tokens": 2202,
+            "output_tokens": 1571,
+            "request": "Invoice no: 43846862 Date of issue: 01/10/2017 Seller: Client: Phillips PLC USCGC Harrington FPO AE 01096 Elliott, Moreno and Garcia 085 Schmitt Loaf Apt. 207 K…"
+          }
+        ]
+      }
+    ],
+    "noise_floor": [
+      {
+        "feature": "invoice-extraction",
+        "prompt_version": "v3",
+        "model": "claude-sonnet-5-5",
+        "n": 300,
+        "passes": 281,
+        "errored": 0,
+        "pass_rate": {
+          "successes": 281,
+          "n": 300,
+          "p_hat": 0.9366666666666666,
+          "low": 0.9032079605174259,
+          "high": 0.9590834439512181,
+          "z": 1.96
+        },
+        "sim_cost": "1.539607000000",
+        "projected_cost_per_task": "0.010264046667",
+        "cost_per_success": "0.010958056940",
+        "agreement": {
+          "successes": 281,
+          "n": 300,
+          "p_hat": 0.9366666666666666,
+          "low": 0.9032079605174259,
+          "high": 0.9590834439512181,
+          "z": 1.96
+        },
+        "on_frontier": false,
+        "logged_model": "claude-sonnet-5-5",
+        "baseline_cost_per_task": null
+      }
+    ]
+  }
+}

@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from decimal import Decimal
 
 from triage.audit import actions, caching, cliff, max_tokens, spend, switch
+from triage.audit.flagged import count_flagged
 from triage.audit.models import AuditResult
 from triage.models import UsageRecord
 from triage.pricing import PricingTable
@@ -43,6 +44,7 @@ def run_audit(
         cliffs = cliff.find(db, table.cliff_rate_multipliers())
         bloated = max_tokens.find(db, thresholds)
         switches = switch.find(db)
+        flagged = count_flagged(db, uncached, float(thresholds.bloated_max_tokens_ratio))
 
     savings = sum((f.estimated_savings for f in [*uncached, *cliffs.findings]), Decimal(0))
     return AuditResult(
@@ -52,6 +54,7 @@ def run_audit(
         top_n=thresholds.top_n,
         priority=totals.priority,
         uncached_repeats=uncached,
+        flagged_requests=flagged,
         haiku_cliff=cliffs.findings,
         bloated_max_tokens=bloated.findings,
         cliff_groups=cliffs.groups,

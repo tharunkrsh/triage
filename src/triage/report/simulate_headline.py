@@ -11,7 +11,7 @@ from decimal import Decimal
 from statistics import median
 
 from triage.models import Seen
-from triage.report.format import span
+from triage.report.format import model_name, span
 from triage.report.simulate_rows import FeatureView, ResultRow, Tested, _View
 from triage.simulate.volume import UsageVolume
 
@@ -23,14 +23,27 @@ class Pick(_View):
     tested: Tested
 
 
+class Answer(_View):
+    """The report title's one-line answer to "Can a cheaper model do the job?"."""
+
+    passed: bool
+    text: str  # "Haiku 5.5 can take over invoice-extraction", after "Yes:" or "No:"
+    # No switch passed, but a cheaper one had too few graded requests to judge: "Not yet:".
+    too_few: bool = False
+
+    @property
+    def word(self) -> str:
+        if self.passed:
+            return "Yes:"
+        return "Not yet:" if self.too_few else "No:"
+
+
 class Headline(_View):
+    answer: Answer | None = None  # None when nothing was graded against a bar
     features: int
     safe_features: int
     biggest_safe: Pick | None  # largest dollar saving that passed the bar
-    biggest_any: Pick | None  # largest dollar saving overall, when it isn't proven safe
-    # Largest saving whose answers mostly held (pass rate at or above the bar) but whose
-    # likely range dips under it: shown when nothing is proven safe.
-    biggest_borderline: Pick | None = None
+    biggest_any: Pick | None  # largest dollar saving overall, when it didn't pass
     # Median of each feature's best saving among all tested switches, proven safe or not.
     typical_any_share: float | None = None
     typical_safe_share: float | None  # median of each feature's best safe saving
@@ -54,13 +67,46 @@ def _pick(rows: Sequence[ResultRow], raw: bool) -> Pick | None:
     return Pick(feature=best.feature, tested=best.tested)
 
 
-def _borderline(rows: Sequence[ResultRow], bar: float, raw: bool) -> Pick | None:
-    close = [
-        r
-        for r in rows
-        if r.tested.verdict == "below" and (r.tested.summary.pass_rate.p_hat or 0) >= bar
-    ]
-    return _pick(close, raw)
+def _not_yet(few: Sequence[ResultRow]) -> Answer:
+    """No switch passed, but cheaper ones had too few graded requests to say either way."""
+    if len(few) == 1:
+        t, feature = few[0].tested, few[0].feature.feature
+        text = f"{t.label[0].lower()}{t.label[1:]} to judge {model_name(t.summary.model)}"
+        return Answer(passed=False, too_few=True, text=f"{text} on {feature}")
+    minimum = few[0].tested.min_requests
+    return Answer(
+        passed=False,
+        too_few=True,
+        text=f"too few tested to judge {len(few)} switches; each needs {minimum:,} graded requests",
+    )
+
+
+def _answer(rows: Sequence[ResultRow], best: Pick | None, features: int) -> Answer | None:
+    graded = [r for r in rows if r.tested.verdict in ("holds", "below")]
+    few = [r for r in rows if r.tested.verdict == "too_few" and (r.tested.saving or 0) > 0]
+    if not graded and not few:
+        return None
+    winners = {
+        (r.feature.feature, r.feature.prompt_version)
+        for r in graded
+        if r.tested.verdict == "holds" and (r.tested.saving or 0) > 0
+    }
+    if best is not None and len(winners) == 1:
+        new = model_name(best.tested.summary.model)
+        return Answer(passed=True, text=f"{new} can take over {best.feature.feature}")
+    if winners:
+        return Answer(
+            passed=True, text=f"{len(winners)} of {features} features can move to a cheaper model"
+        )
+    if few:
+        return _not_yet(few)
+    tested = {(r.feature.feature, r.feature.current) for r in graded}
+    if any(current is None for _, current in tested):
+        return None  # no logged original model: nothing to compare a saving against
+    if len(tested) == 1:
+        ((feature, current),) = tested
+        return Answer(passed=False, text=f"keep {feature} on {model_name(current)}")
+    return Answer(passed=False, text="no cheaper model passed; keep your current models")
 
 
 def headline(
@@ -72,29 +118,27 @@ def headline(
 ) -> Headline:
     raw = volume is not None and any(r.tested.traffic_saving is not None for r in rows)
     safe_rows = [r for r in rows if r.tested.verdict == "holds"]
-    biggest_safe, biggest_any = _pick(safe_rows, raw), _pick(rows, raw)
-    biggest_borderline = None if biggest_safe else _borderline(rows, bar, raw)
+    # Too few tested is not "quality fell short": it stays out of the riskier tiles.
+    judged = [r for r in rows if r.tested.verdict != "too_few"]
+    biggest_safe, biggest_any = _pick(safe_rows, raw), _pick(judged, raw)
     if biggest_any is not None and biggest_any.tested.verdict == "holds":
         biggest_any = None  # the safe tile already shows it
-    if biggest_any is not None and biggest_borderline is not None:
-        if biggest_any.tested == biggest_borderline.tested:
-            biggest_any = None  # the borderline tile already shows it
-    any_shares = [
-        max(t.saving_share for t in f.tested if t.saving_share is not None)
+    judged_shares = [
+        [t.saving_share for t in f.tested if t.verdict != "too_few" and t.saving_share is not None]
         for f in features
-        if any(t.saving_share is not None for t in f.tested)
     ]
+    any_shares = [max(shares) for shares in judged_shares if shares]
     best_safe_shares = [
         max(t.saving_share for t in f.tested if t.verdict == "holds" and t.saving_share is not None)
         for f in features
         if any(t.verdict == "holds" and t.saving_share is not None for t in f.tested)
     ]
     return Headline(
+        answer=_answer(rows, biggest_safe, len(features)),
         features=len(features),
         safe_features=len({(r.feature.feature, r.feature.prompt_version) for r in safe_rows}),
         biggest_safe=biggest_safe,
         biggest_any=biggest_any,
-        biggest_borderline=biggest_borderline,
         typical_any_share=median(any_shares) if any_shares else None,
         typical_safe_share=median(best_safe_shares) if best_safe_shares else None,
         requests=requests,

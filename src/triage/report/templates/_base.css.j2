@@ -1,7 +1,7 @@
 :root {
   --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d1d9e0;
   --panel: #f6f8fa; --accent: #0969da; --good: #1a7f37; --warn: #9a6700;
-  --series-0: #8c8c8c; --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --series-0: #8c8c8c; --series-1: #2f7fd8; --series-2: #e0854a; --series-3: #00b894;
   --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
   --series-8: #ec4647;
 }
@@ -9,7 +9,7 @@
   :root {
     --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
     --panel: #151b23; --accent: #4493f8; --good: #3fb950; --warn: #d29922;
-    --series-0: #6e6e6e; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --series-0: #6e6e6e; --series-1: #3a87e0; --series-2: #d9864f; --series-3: #00a888;
     --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
     --series-8: #eb6263;
   }
@@ -42,6 +42,12 @@ nav.toc a {
 nav.toc a:hover { color: var(--accent); border-color: var(--accent); }
 section.part { scroll-margin-top: 56px; }
 h1 { font-size: 1.9rem; font-weight: 700; line-height: 1.2; margin: 0; letter-spacing: -0.02em; }
+/* Which triage command made this report: inline, so it never adds height to the header. */
+.kind { display: inline-block; vertical-align: middle; margin-right: 10px; padding: 1px 9px; border-radius: 999px;
+  border: 1px solid currentColor; font: 600 0.72rem/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: 0; }
+.kind-audit { color: var(--good); }
+.kind-simulate { color: var(--accent); }
+h1 .kind { position: relative; top: -0.2em; }
 footer.foot { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; }
 footer.foot p { margin: 0 0 6px; }
 h2 { font-size: 1.2rem; margin: 36px 0 10px; letter-spacing: -0.01em; }
@@ -68,15 +74,23 @@ tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover td { background: var(--panel); }
 td.save { color: var(--good); font-weight: 600; }
 td.save.maybe { color: var(--accent); }
+td.key { color: var(--good); font-weight: 600; }
+/* Figures in a top action take its badge's colour. */
+td.act .fig { font-weight: 650; }
+td.d-uncached_repeat .fig { color: var(--good); }
+td.d-haiku_cliff .fig { color: var(--warn); }
+td.d-model_switch .fig, td.d-unrated .fig { color: var(--accent); }
+td.d-holds .fig { color: var(--good); }
+td.d-below .fig { color: var(--warn); }
 .badge {
   vertical-align: middle;
   display: inline-block; margin-top: 3px; padding: 0 8px; border-radius: 999px;
   font-size: 0.75rem; font-weight: 500; border: 1px solid currentColor;
 }
-.b-uncached_repeat { color: var(--accent); }
+.b-uncached_repeat { color: var(--good); }  /* like the 'Waste you can cut now' tile */
 .b-haiku_cliff { color: var(--warn); }
 .b-bloated_max_tokens { color: var(--muted); }
-.b-model_switch { color: var(--series-7); }
+.b-model_switch { color: var(--accent); }  /* like the 'Switch to cheaper models' tile */
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.model { white-space: nowrap; }
 td.when { min-width: 150px; }
@@ -84,23 +98,31 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 details { margin: 0 0 16px; }
 summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
-.charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 16px 24px; align-items: start; }
+.charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 16px 24px; align-items: start; }
 @media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
 .card h3 { margin: 0 0 8px; font-size: 0.95rem; }
 svg { display: block; width: 100%; height: auto; }
-svg.pie { max-width: 220px; margin: 0 auto 8px; }
+svg.pie { max-width: 520px; margin: 4px auto 8px; }
+svg text.pie-total { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+svg text.pie-sub, svg text.callout-sub { fill: var(--muted); font-size: 14px; }
+svg text.callout { font-size: 17px; font-weight: 600; }
+svg text.callout .pct { fill: var(--muted); font-weight: 500; }
+svg .leader { fill: none; stroke: var(--muted); stroke-opacity: 0.7; stroke-width: 1; }
+svg text.bar-total { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 svg text { fill: var(--fg); font-size: 12px; }
 svg text.tick { fill: var(--muted); font-size: 11px; }
 svg text.slice-label { font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
-svg .grid { stroke: var(--border); stroke-opacity: 0.7; }
+svg .grid { stroke: var(--border); stroke-opacity: 0.55; stroke-dasharray: 2 4; }
 svg .axis { stroke: var(--muted); stroke-opacity: 0.6; }
 svg .hit { fill: transparent; }
 svg .hit:hover { fill: var(--border); fill-opacity: 0.35; }
 svg .mark:hover { opacity: 0.8; }
-.slice { stroke: var(--panel); stroke-width: 2; }
+.slice { stroke: var(--panel); stroke-width: 2; stroke-linejoin: round; }
+.ring { fill: none; }
 {% for n in range(9) %}
 .s{{ n }} { fill: var(--series-{{ n }}); background: var(--series-{{ n }}); }
+.r{{ n }} { stroke: var(--series-{{ n }}); }
 {% endfor %}
 .legend { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; }
 .legend li { display: flex; align-items: center; gap: 6px; }
@@ -116,7 +138,9 @@ details.part:not([open]) > summary h2::after { content: "▸"; }
 .intro { margin: 18px 0 0; }
 .intro code { word-break: normal; white-space: nowrap; }
 .help { display: none; border-left: 4px solid var(--accent); background: var(--panel); border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
-body.show-help .help { display: block; }
+body.show-help .help, .part.help-open .help { display: block; }
+button.help-q { font-family: inherit; font-size: 0.75rem; font-weight: 600; line-height: 1; width: 1.35rem; height: 1.35rem; margin-left: 6px; vertical-align: middle; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); background: transparent; cursor: pointer; padding: 0; }
+button.help-q:hover, button.help-q[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .help h3 { margin: 4px 0 6px; font-size: 0.95rem; }
 .help p { margin: 0 0 8px; }
 .help strong { color: var(--accent); }

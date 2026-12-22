@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from triage.models import Seen  # defined there so triage.db can build it; re-exported here
 from triage.simulate.models import USD, WilsonInterval
+from triage.simulate.stats import DEFAULT_MIN_REQUESTS
 from triage.timefilter import TimeWindow
 
 
@@ -41,7 +42,9 @@ class UncachedRepeat(_Result):
     model: str
     requests: int
     cacheable_tokens: int  # shortest prompt in the group: a safe lower bound on the prefix
-    current_cost: Decimal
+    # What these requests cost in full (input and output), before any fix.
+    request_cost: Decimal = Decimal(0)
+    current_cost: Decimal  # the repeated prompt's share of that, which caching discounts
     cached_cost: Decimal
     estimated_savings: Decimal
 
@@ -104,7 +107,8 @@ class MaxTokensGroup(_Result):
     seen: Seen = Field(default_factory=Seen)
 
 
-Verdict = Literal["holds", "below", "unrated"]
+# 'too_few': fewer graded requests than `min_requests`, so neither a pass nor a fail.
+Verdict = Literal["holds", "below", "unrated", "too_few"]
 
 
 class SwitchEvidence(_Result):
@@ -120,6 +124,8 @@ class SwitchEvidence(_Result):
     verdict: Verdict  # 'unrated' without --min-pass-rate
     prompt_versions: int  # prompt_version slices pooled
     match: Literal["feature_model", "feature"]  # 'feature': no slice logged on this model
+    # Graded requests needed before the switch can hold (`--min-requests`).
+    min_requests: int = Field(default=DEFAULT_MIN_REQUESTS, ge=1)
 
 
 class SwitchCandidate(_Result):
@@ -171,6 +177,7 @@ class Action(_Result):
     requests: int
     detail: str
     estimated_savings: Decimal
+    current_cost: Decimal | None = None  # what the affected requests cost now, in full
     untested: bool = False  # model switches: savings hold only if quality does
     evidence: SwitchEvidence | None = None  # model switches with simulated quality
 
@@ -208,6 +215,8 @@ class AuditResult(_Result):
     window: TimeWindow | None = None  # --since/--until; None audits every row
     excluded_untimed: int = 0  # rows dropped by `window` for having no timestamp
     excluded_outside: int = 0  # timed rows dropped by `window`
+    # Requests behind any uncached-prompt, cliff or max_tokens finding, each counted once.
+    flagged_requests: int = 0
 
     @property
     def finding_count(self) -> int:

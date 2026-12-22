@@ -5,28 +5,73 @@
   </picture>
 </h1>
 
-Find where your Claude API spend is leaking, then test whether a cheaper model can do the job,
-using the logs you already have.
+**I wanted to cut my API spend, so I built a tool to test if a cheaper model could do the same work.**
 
-- **`triage audit`** reads usage logs, Anthropic Console exports or Claude Code session logs
-  and flags waste such as:
-  - repeated prompts sent uncached
-  - requests over a long-context price cliff
-  - oversized `max_tokens`
-  - spend concentration
-  It runs offline, makes no API calls and needs no prompt text.
+[![Watch the 3-minute triage demo](docs/demo/demo-thumbnail.jpg)](https://tharunkrsh.github.io/media/triage-demo.mp4)
 
-- **`triage simulate`** replays logged single-turn requests against other Claude models (on the
-  Message Batches API at half price, or in minutes with `--realtime`), grades the answers, and
-  compares cost with pass rate. Pass rates always come with a 95% confidence interval (Wilson
-  score) and sample size, and can gate a CI job. The report opens with plain-English next
-  steps: which switches are safe, what each saves a month, and how to make the change.
+*Click to watch the 3-minute demo, with sound: both example apps below, start to finish.*
 
-- **`triage route`** learns from a saved simulate run which individual requests the cheaper
-  model handles, measured on held-out requests, and writes a `route.json` your app can load
-  in plain Python to send only those requests to it.
+## The problem
 
-There is no proxy, SDK wrapper or hosted service: no third-party server ever touches your data.
+Most apps on the Claude API send every request to one model, picked early and never
+revisited. They also pay for waste nobody sees:
+
+- the same long instructions resent with every request, without prompt caching
+- `max_tokens` set far above what answers actually use
+- requests that cross a long-context price tier
+
+A smaller model is far cheaper (Haiku 5.5 costs a fortieth of Opus 5.5 per token), but
+switching is a gamble. If answers get worse, you usually find out from your users.
+
+## What triage does
+
+It works from the logs your app already has. There is no proxy, SDK wrapper or hosted
+service, and no change to your code.
+
+- **`triage audit`: where does the money go?** It reads your usage logs, Anthropic Console
+  exports or Claude Code session logs, and shows spend by model, feature and prompt, plus the
+  fixes worth making first: repeated prompts sent uncached, oversized `max_tokens`, requests
+  over a long-context price cliff, spend concentrated in one place. It runs offline, makes no
+  API calls and never needs your prompt text.
+
+- **`triage simulate`: can a cheaper model do this job?** It replays requests your app really
+  sent on cheaper Claude models, and an AI judge that doesn't know which model wrote what
+  compares each answer with your original model's. You get a pass or fail against a bar you
+  set (90% by default), what the switch saves a month, and the one-line change to make it.
+  It runs on the Message Batches API at half price, or in minutes with `--realtime`, and can
+  gate a CI job.
+
+- **`triage route`: switch some requests, not all.** From a simulate run, it learns which
+  individual requests the cheaper model handles, checks that on requests it hasn't seen, and
+  writes a `route.json` your app loads in plain Python to send only those requests to it.
+
+## What it found on two example apps
+
+Both apps run on synthetic data with real Claude answers
+([`examples/workloads/`](examples/workloads/)):
+
+- **Invoice extraction on Sonnet 5.5: switch.** Haiku 5.5 matched Sonnet on 274 of 300
+  invoices (91%, bar 90%) at 93% lower cost: $9.35 saved per 1,000 requests.
+- **Ticket routing on Opus 5.5: don't switch, cache.** Haiku 5.5 matched Opus on only 182 of
+  300 tickets (61%), so triage says keep Opus. But the audit found the same 1,574-token
+  instructions resent with every request. With them cached, the same 300 requests cost
+  $1.85 instead of $4.90, and the answers don't change.
+
+## In plain terms
+
+AI models come in sizes. The biggest are the most capable and cost the most per word. Plenty
+of everyday jobs, like sorting a support ticket or reading the numbers off an invoice, may not
+need the biggest one, but it's hard to know without trying, and trying it on real customers is
+risky.
+
+triage tries it on yesterday's work instead. It takes requests your app has already handled,
+gives them to a cheaper model, and has a judge check whether the answers match. You get a yes
+or no and a price before anything changes for your users. Separately, it reads the bill line
+by line and points out money spent for nothing.
+
+**Who it's for:** developers and teams running apps on the Claude API whose bill matters,
+anyone deciding whether Haiku or Sonnet is good enough for a job, and CI pipelines that
+should catch a quality drop before it ships.
 
 ![triage audit running on real Claude Code logs, then the HTML report](docs/demo/audit-demo.gif)
 
@@ -34,16 +79,11 @@ There is no proxy, SDK wrapper or hosted service: no third-party server ever tou
 names anonymised, costs are what the same tokens would cost on the API).
 [Full-quality video](docs/demo/audit-demo.mp4).*
 
-**Try it on realistic workloads:** [`examples/workloads/`](examples/workloads/) has three
-logged Claude apps with real answers: support-ticket routing (Opus 5.5), invoice extraction
-(Sonnet 5.5) and contract review (Opus 5.5), built from public datasets.
-
 ![triage audit HTML report](docs/audit-report.png)
 
 *The full HTML report for synthetic data, with readable names from
-[`examples/sample-names.yaml`](examples/sample-names.yaml).*
-
-<!-- Demo video: add the Loom link here once it is recorded. -->
+[`examples/sample-names.yaml`](examples/sample-names.yaml). The examples also include a third
+app, contract review on Opus 5.5, built from public datasets.*
 
 Try it from a clone (offline, no API key):
 
@@ -72,39 +112,361 @@ cd triage
 uv run triage --help
 ```
 
-## Quickstart
+## Contents
 
-The commands below use small synthetic files from `tests/fixtures/`. From an installed tool,
-drop the `uv run` prefix and point at your own files.
+- [Quick start](#quick-start): [audit your spend](#audit-your-spend-offline-free) and
+  [test a cheaper model](#test-a-cheaper-model-paid)
+- [Features and options](#features-and-options): every command and flag, grouped as
+  [common](#common-options), [audit](#audit-options) and [simulate](#simulate-options)
+- [Guides](#guides): one task each, from reading a report to gating CI
+- [Input format](#input-format), [how grading works](#how-grading-works),
+  [architecture](#architecture)
 
-### Audit spend (offline, free)
+In the terminal, `triage COMMAND --help` lists the same options, grouped, with examples.
 
-```bash
-uv run triage audit tests/fixtures/ingest/sample.jsonl -o reports/
-```
+## Quick start
 
-```text
-          Audit: sample.jsonl
-┌─────────────────────────────┬───────┐
-│ Total spend                 │ $0.08 │
-│ Estimated savings           │ $0.05 │
-│ Priority Tier tokens ($0)   │     0 │
-│ Uncached repeated prompts   │     0 │
-│ 100k-token cliff requests   │     1 │
-│ Bloated max_tokens requests │     2 │
-└─────────────────────────────┴───────┘
-Wrote reports/triage-audit.md
-Wrote reports/triage-audit.html
-Wrote reports/triage-audit.json
-```
+From a clone, the commands below run on small synthetic files in `tests/fixtures/` and
+`examples/`. From an installed tool, drop the `uv run` prefix and point at your own files.
+
+### Audit your spend (offline, free)
+
+You need a usage log, an Anthropic Console usage export or a folder of Claude Code logs
+([formats](#input-format)). No API key.
+
+1. Run the audit:
+
+   ```bash
+   uv run triage audit tests/fixtures/ingest/sample.jsonl -o reports/
+   ```
+
+   ```text
+             Audit: sample.jsonl
+   ┌─────────────────────────────┬───────┐
+   │ Total spend                 │ $0.08 │
+   │ Waste you can cut now       │ $0.05 │
+   │ Priority Tier tokens ($0)   │     0 │
+   │ Uncached repeated prompts   │     0 │
+   │ 100k-token cliff requests   │     1 │
+   │ Bloated max_tokens requests │     2 │
+   └─────────────────────────────┴───────┘
+   Wrote reports/triage-audit.md
+   Wrote reports/triage-audit.html
+   Wrote reports/triage-audit.json
+   ```
+
+2. Open `reports/triage-audit.html`. It starts with the fixes worth making first. See
+   [Read an audit report](#read-an-audit-report).
+
+Next: [audit a time window](#audit-a-time-window),
+[name your keys and prompts](#name-keys-workspaces-and-prompts),
+[audit Claude Code usage](#audit-claude-code-usage) or
+[fail a CI job on spend](#fail-a-ci-job-when-spend-crosses-a-limit). Every audit flag is in
+[Audit options](#audit-options).
+
+### Test a cheaper model (paid)
+
+You need a replay file: logged requests with the answers your app got
+([format](#input-format)).
+
+1. Estimate the price and the time. This is free and needs no API key:
+
+   ```bash
+   uv run triage simulate examples/sample-replay.jsonl -t claude-haiku-5-5 -t claude-sonnet-5-5 --dry-run
+   ```
+
+   ```text
+                          Estimated Batch API spend
+   ┌─────────────────────┬───────────┬──────────┬──────────┬─────────────┐
+   │ Model               │ Role      │ Requests │ Expected │ Upper bound │
+   ├─────────────────────┼───────────┼──────────┼──────────┼─────────────┤
+   │ claude-haiku-5-5    │ candidate │       30 │   <$0.01 │      <$0.01 │
+   │ claude-sonnet-5-5   │ candidate │       30 │    $0.01 │       $0.08 │
+   │ claude-sonnet-5-5 * │ judge     │       60 │    $0.17 │       $1.28 │
+   │ Total               │           │      120 │    $0.18 │       $1.36 │
+   └─────────────────────┴───────────┴──────────┴──────────┴─────────────┘
+                     * token counts partly approximated
+   Dry run: nothing was submitted.
+   ```
+
+   `examples/sample-replay.jsonl` holds 30 synthetic tasks (support triage, ticket tagging
+   and code review) matching the features in the sample usage log. The upper bound assumes
+   every response runs to `max_tokens`; input token counts are still estimates.
+
+2. Run it. This spends money on the Anthropic API:
+
+   ```bash
+   export ANTHROPIC_API_KEY=...        # PowerShell: $env:ANTHROPIC_API_KEY = "..."
+   uv run triage simulate replay.jsonl -t haiku-5-5 -t sonnet-5-5 -o reports/
+   ```
+
+   `triage` prints the estimate and the expected time and, in an interactive terminal, asks
+   before submitting. **Without a terminal (CI, pipes) it proceeds without asking**, so run
+   `--dry-run` first.
+
+3. Open `reports/triage-simulate.html`. Its "What to do next" gives each feature a
+   [verdict](#verdicts) and one step: switch, test more requests, or keep. See
+   [Read "What to do next"](#read-what-to-do-next).
+
+   <details>
+   <summary>Sample simulation report</summary>
+
+   ![triage simulation HTML report](docs/simulate-report.png)
+
+   *Top of the HTML report for the [support-tickets workload](examples/workloads/support-tickets/):
+   60 logged Opus 5.5 requests replayed on Haiku 5.5 and Sonnet 5.5 and graded by Opus, all
+   real model answers (17 Dec 2026). Neither cheaper model held up, so the report says keep
+   Opus, and points to the savings that don't touch quality: prompt caching and the Batch
+   API.*
+
+   </details>
+
+Next: [choose speed or cost](#choose-speed-or-cost---realtime-and---no-judge),
+[gate CI on quality](#gate-ci-on-quality---min-pass-rate) or
+[redraw the reports for free](#rebuild-reports-for-free-triage-report). Every simulate flag
+is in [Simulate options](#simulate-options).
+
+## Features and options
+
+Every command and flag, with its default. The [guides](#guides) show them in use.
+
+### Common options
+
+#### Inputs
+
+`audit`, `simulate` and `ingest` take a single file, a folder (searched recursively for
+`.jsonl` and `.ndjson` files) or a glob pattern, including `**`. Quote globs so the shell
+leaves them alone. More in [Read many files at once](#read-many-files-at-once-folders-and-globs);
+file formats are in [Input format](#input-format).
+
+| Option | Commands | What it does | Default |
+| --- | --- | --- | --- |
+| `--format FORMAT` | audit, ingest | Read the input as `console-csv`, `console-json`, `jsonl` or `claude-code` instead of detecting it | Detected |
+| `--strict` | audit, ingest | Stop at the first invalid row or unreadable file | Skip it with a warning |
+| `--since WHEN`, `--until WHEN` | audit, ingest | Keep only rows in this UTC window. `WHEN` is an ISO date, an ISO datetime or `7d`, `24h`, `30m`, `2w` before now. See [Audit a time window](#audit-a-time-window) | No limit |
+
+#### Output and reports
+
+| Option | Commands | What it does | Default |
+| --- | --- | --- | --- |
+| `--output-dir DIR`, `-o DIR` | audit, simulate, report, route | Folder for the reports; created if missing | The current folder (`report`, `route`: the run folder) |
+| `--no-json` | audit, simulate | Don't write the JSON report. See [Use the JSON output](#use-the-json-output) | Written |
+| `--version` | triage | Print the version and exit | |
+
+What each command writes into that folder:
+
+| Command | Files |
+| --- | --- |
+| `audit` | `triage-audit.md`, `triage-audit.html`, `triage-audit.json` |
+| `simulate` (paid run) | `triage-simulate.md`, `.html`, `.json` and `triage-simulate-outcomes.jsonl`. A dry run writes nothing |
+| `report` | `triage-simulate.md` and `.html`, again |
+| `route` | `route.json`, `triage-route.md`, `triage-route.html` |
+
+The HTML reports are self-contained single files. The JSON files and the outcomes file are
+described in [Use the JSON output](#use-the-json-output).
+
+#### Report options
+
+`triage report FOLDER` redraws a simulate run's reports from the files the run saved: no API
+key, no network, no cost. Every flag left out falls back to what the run used. See
+[Rebuild reports for free](#rebuild-reports-for-free-triage-report).
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--replay FILE_OR_GLOB` | The replay file the run used. Adds request text to the failure examples and the caching and Batch API tips | The path the run read it from |
+| `--min-pass-rate RATE` | The [bar](#verdicts) (0 to 1) a switch must reach | The run's, else 0.9 |
+| `--min-requests N` | Graded requests a switch needs before it can pass | The run's, else 20 |
+| `--volume FEATURE=N` | Requests a month for one feature, for the monthly savings; repeat per feature | The run's, else 1,000 a month |
+| `--usage PATH` | Usage log or Console export: headline savings in real dollars over its period | The run's |
+
+#### Ingest
+
+`triage ingest PATH` previews how a file, folder or glob will be parsed: format, rows, time
+range, models and issues. It writes nothing. It takes `--format`, `--strict`, `--since` and
+`--until` from [Inputs](#inputs).
+
+### Audit options
+
+`triage audit PATH` reads usage logs offline and writes the reports. It makes no API calls and
+never needs prompt text.
+
+What it finds (thresholds are in the `audit:` section of [`pricing.yaml`](pricing.yaml)):
+
+| Finding | What it means | Dollar figure |
+| --- | --- | --- |
+| Uncached repeated prompts | The same system prompt of 1,024+ tokens sent 2+ times without prompt caching | What 5-minute caching saves |
+| Long-context price cliff | Requests whose prompt crosses a model's long-context price tier, such as Haiku 5.5 above 100,000 prompt tokens | The extra paid over the base rate |
+| Oversized `max_tokens` | `max_tokens` over 4× the output, with a suggested value per setting | None: it reserves rate limit, not money |
+| Cheaper model candidates | Each feature's tokens priced on the next model down. Untested until you [add measured quality](#add-measured-quality-to-the-audit) | An upper bound, shown apart from the savings total |
+| Priority Tier tokens | Tokens served on Priority Tier, which cost $0 at the margin | None |
+| Spend breakdown | Spend by model family, model, feature, API key and workspace, how concentrated it is, and spend over time | Totals |
+
+"Waste you can cut now" is uncached repeats plus cliff crossings. How to read each finding:
+[Read an audit report](#read-an-audit-report).
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--aliases FILE` | YAML file of readable names for API keys, workspaces and system prompts. See [Name keys, workspaces and prompts](#name-keys-workspaces-and-prompts) | IDs are shortened |
+| `--alias ID=NAME` | Name one ID; repeatable, wins over `--aliases` | |
+| `--with-simulation FILE` | A simulate run's `triage-simulate.json`, or its folder: adds measured pass rates to the switch candidates. Repeat for runs that tested different features. See [Add measured quality to the audit](#add-measured-quality-to-the-audit) | |
+| `--min-pass-rate RATE` | Needs `--with-simulation`. A switch holds when its measured pass rate reaches `RATE` (0 to 1) | No bar: switches are unrated |
+| `--min-requests N` | Needs `--with-simulation`. Graded requests a switch needs before it can hold | 20 |
+| `--max-savings USD` | Exit 1, after writing the reports, when the waste you can cut now exceeds `USD`. See [Fail a CI job when spend crosses a limit](#fail-a-ci-job-when-spend-crosses-a-limit) | No gate |
+| `--max-spend USD` | Exit 1, after writing the reports, when total spend exceeds `USD` | No gate |
+| `--max-switch-savings USD` | Exit 1, after writing the reports, when model-switch savings (untested) exceed `USD` | No gate |
+
+`audit` also takes the [input](#inputs) and [output](#output-and-reports) options.
+
+### Simulate options
+
+`triage simulate PATH -t MODEL` replays the requests in a replay file ([format](#input-format))
+on each cheaper model, then grades the answers ([how](#how-grading-works)). It runs on the
+Batch API at half price unless you add `--realtime`.
+
+#### Verdicts
+
+Each cheaper model gets a verdict on each feature:
+
+- **Pass**: its measured pass rate reaches the bar (`--min-pass-rate`, 90% by default).
+- **Fail**: its measured pass rate is below the bar.
+- **Too few tested (N of 20)**: it has fewer graded requests than `--min-requests` (20 by
+  default). That is not a pass and not a fail: the report never counts it as a switch, and its
+  next step says how many more requests to test.
+- **Not graded**: nothing graded it, for example `--no-judge` on a feature with no format
+  checks.
+
+The 95% likely range is shown beside every pass rate. It says how much the rate could move on
+other requests, and testing more requests narrows it. It never changes the verdict.
+
+#### Simulate flags
+
+**What to test**
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--target MODEL`, `-t MODEL` (or `-m`) | Cheaper model to test, such as `claude-haiku-5-5` or `haiku-5-5`. Repeat to compare several | Required |
+| `--judge-model MODEL` | Model that grades the answers; never one of the tested models | `claude-sonnet-5-5`, or `claude-opus-5-5` when Sonnet 5.5 is tested |
+| `--no-judge` | Run only the format checks (valid JSON, schema, tool calls): cheaper and faster, but no quality verdict | Judge on |
+| `--sample N` | Replay a random subset of `N` requests | All of them |
+| `--seed SEED` | Random seed for `--sample`: the same seed picks the same subset | 0 |
+
+**Cost and speed**
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--dry-run` | Print the estimated price and time, then stop. Free; needs no API key | |
+| `--realtime` | Send requests now over the Messages API: minutes instead of up to hours, at standard price (about 2× the Batch API). See [Choose speed or cost](#choose-speed-or-cost---realtime-and---no-judge) | Batch API |
+| `--yes`, `-y` | Skip the spend confirmation. Without a terminal it never asks | Asks in a terminal |
+
+**Quality bar**
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--min-pass-rate RATE` | The bar (0 to 1) a switch must reach. Also a gate: exit 1 if any target's measured pass rate is below it, or it was too few tested. See [Gate CI on quality](#gate-ci-on-quality---min-pass-rate) | The report uses 0.9; no gate |
+| `--min-requests N` | Graded requests a target needs before it can pass. Fewer is **Too few tested (N of 20)** | 20 |
+| `--noise-floor` | Also replay your original model and grade it the same way, to show how often it agrees with itself. Context only: the bar doesn't move. See [Check how consistent your current model is](#check-how-consistent-your-current-model-is---noise-floor) | Off |
+
+**Monthly savings**
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--volume FEATURE=N` | Requests a month for one feature, for the monthly savings in "What to do next". Repeat per feature, for example `--volume ticket-routing=40000` | 1,000 a month |
+| `--usage PATH` | Usage log or Console export: the report's headline savings become real dollars over its period | |
+
+**Output**
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--no-outcomes` | Don't write `triage-simulate-outcomes.jsonl`, the per-request results that `triage report` and `triage route` read. See [Use the JSON output](#use-the-json-output) | Written |
+
+`simulate` also takes `-o` and `--no-json` from [Output and reports](#output-and-reports).
+
+**Exit codes.** 0 when the run finishes and passes any gate. 1 when a target fails
+`--min-pass-rate` or was too few tested, or when the run fails (unreadable input, an API or
+judge error). 2 for an invalid flag value. Reports are written before a gate failure, and a
+dry run never applies the gate.
+
+#### Route options
+
+`triage route RUN_FOLDER` learns, from a saved simulate run, which individual requests the
+cheaper model handles, and writes a `route.json` your app loads. It needs the optional
+`route` extra (scikit-learn) and is free and offline. See
+[Send only some requests to the cheaper model](#send-only-some-requests-to-the-cheaper-model-triage-route).
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--candidate MODEL` | The cheaper model to route to | Needed only if the run tested several |
+| `--feature NAME` | The feature to learn | Needed only if the run has several |
+| `--prompt-version VERSION` | The prompt version to learn; versions are never pooled | Needed only if the feature ran several |
+| `--replay FILE_OR_GLOB` | The replay file the run used, for the request text and logged costs | The path the run read it from |
+| `--min-quality RATE` | Quality (0 to 1) the routed traffic must keep | 0.9 |
+| `--folds K` | Cross-validation folds; every figure is measured on held-out requests | 5 |
+| `--seed SEED` | Seed for the folds and the model | 0 |
+
+**Exit codes.** 0 done, 1 error, 2 too few labelled requests (fewer than 100, or fewer than
+20 that pass or 20 that fail) or an invalid flag value.
+
+#### GitHub Action inputs
+
+The repository is also a GitHub Action that runs `triage simulate` as a quality gate. See
+[Gate pull requests in CI](#gate-pull-requests-in-ci-github-action) for a workflow and what it
+costs.
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `replay` | required | Replay JSONL: a file, folder or glob |
+| `targets` | required | Models to test, separated by spaces or newlines |
+| `anthropic-api-key` | required | Pass `${{ secrets.ANTHROPIC_API_KEY }}`, never a literal key |
+| `min-pass-rate` | `0.9` | Fail when a target's pass rate is below this |
+| `min-requests` | `20` | Graded requests a target needs; fewer is "too few tested", which fails the gate |
+| `judge-model` | triage's default | Grading model |
+| `no-judge` | `false` | Format checks only |
+| `realtime` | `false` | Messages API (minutes, standard price) instead of the Batch API |
+| `sample` | all requests | Replay a random subset of N (seed 0: the same subset every run) |
+| `volume` | 1,000 a month | Monthly requests per feature, one `FEATURE=N` per line |
+| `output-dir` | `triage-reports` | Where the reports go |
+| `artifact-name` | `triage-reports` | Artifact name; make it unique per job |
+| `python-version` | `3.12` | Python for triage |
+| `triage-version` | the action's own source | A triage git tag, branch or SHA to install instead |
+
+By default the action installs triage from its own checked-out source with the dependency
+versions in its `uv.lock`, so the action and the CLI are always the same version.
+
+**Exit behaviour.** The step exits 1 when any target's pass rate is under `min-pass-rate` or it
+has fewer than `min-requests` graded requests (after the reports are written), 1 when the run
+itself fails (for example a bad API key), and 2 for an invalid input. An empty key fails at
+once with a note that pull requests from forks get no secrets. The key reaches triage only as
+an environment variable and is never printed.
+
+## Guides
+
+Each guide is one task. Flags link to their entry in [Features and options](#features-and-options).
+
+- Audit: [read an audit report](#read-an-audit-report),
+  [add measured quality](#add-measured-quality-to-the-audit),
+  [name keys, workspaces and prompts](#name-keys-workspaces-and-prompts),
+  [audit a time window](#audit-a-time-window),
+  [fail a CI job on spend](#fail-a-ci-job-when-spend-crosses-a-limit),
+  [audit Claude Code usage](#audit-claude-code-usage),
+  [read many files at once](#read-many-files-at-once-folders-and-globs)
+- Simulate: [choose speed or cost](#choose-speed-or-cost---realtime-and---no-judge),
+  [read "What to do next"](#read-what-to-do-next),
+  [check how consistent your current model is](#check-how-consistent-your-current-model-is---noise-floor),
+  [gate CI on quality](#gate-ci-on-quality---min-pass-rate),
+  [gate pull requests in CI](#gate-pull-requests-in-ci-github-action),
+  [use the JSON output](#use-the-json-output),
+  [rebuild reports for free](#rebuild-reports-for-free-triage-report),
+  [send only some requests to the cheaper model](#send-only-some-requests-to-the-cheaper-model-triage-route)
+
+### Read an audit report
 
 The reports open with the top actions ranked by estimated savings. Each finding is grouped
 into a pattern (a prompt, or a feature and model) with when it happened, and the individual
 requests sit in a collapsed list below it. Spend is broken down by model family (pie chart),
-model, feature, API key and workspace, plus a chart of spend over time. Estimated savings
-cover uncached repeats and cliff crossings. `max_tokens` findings have no dollar figure; each
-setting comes with a suggested value: the largest output seen with it × `max_tokens_headroom`
-from `pricing.yaml`.
+model, feature, API key and workspace, plus a chart of spend over time. "Waste you can cut
+now" covers uncached repeats and cliff crossings. `max_tokens` findings have no dollar figure;
+each setting comes with a suggested value: the largest output seen with it ×
+`max_tokens_headroom` from `pricing.yaml`.
 
 **Cheaper model candidates.** The audit also prices each feature's tokens on the next model
 down (`audit.downgrade_targets` in `pricing.yaml`: Opus → Sonnet 5.5, Sonnet → Haiku 5.5,
@@ -114,28 +476,32 @@ cheaper model is good enough. `triage simulate` answers that on real requests. B
 switch and a caching fix can act on the same tokens, switch savings are shown separately and
 never added to the estimated savings total.
 
-**Add measured quality to the candidates.** Run `simulate` on the features you want to
-switch, then point the audit at its JSON output:
+### Add measured quality to the audit
+
+Run `simulate` on the features you want to switch, then point the audit at its JSON output
+with [`--with-simulation`](#audit-options):
 
 ```bash
 uv run triage simulate replay.jsonl -t claude-sonnet-5-5 -o sim/
 uv run triage audit logs/ --with-simulation sim/ --min-pass-rate 0.9 -o reports/
 ```
 
-`--with-simulation` takes `triage-simulate.json` or the folder that holds it. Each candidate
-then gets a **Quality** column with the simulated pass rate on its own target model, its
-Wilson 95% interval and the number of graded tasks (`95.0% (CI 83.5%–98.6%, n=40)`), or
-`untested` when the simulation has no rows for that feature on that target.
+Each candidate then gets a **Quality** column with the simulated pass rate on its own target
+model, its Wilson 95% interval and the number of graded tasks
+(`95.0% (CI 83.5%–98.6%, n=40)`), or `untested` when the simulation has no rows for that
+feature on that target.
 
 - **Matching.** Simulation rows for the same feature and target model are used, preferring
   slices whose logged production model is the candidate's model (or a mix of models). If
   none is, every slice for the feature on the target is used and the cell says
   `feature-only match`. Prompt versions are pooled: tasks and passes are summed and the
   interval is recomputed. Rows for other target models are ignored.
-- **Verdict.** With `--min-pass-rate` (0 to 1, only valid with `--with-simulation`), a
-  candidate **holds** when the interval's *lower bound* reaches the threshold and is **below
-  threshold** otherwise, so a high rate on a few tasks does not count as holding. Without it,
-  the verdict is `unrated` and only the interval is shown.
+- **Verdict.** With [`--min-pass-rate`](#audit-options), a candidate **holds** when its
+  measured pass rate reaches the threshold and is **below threshold** otherwise; the 95%
+  interval is shown beside it. With fewer graded requests than
+  [`--min-requests`](#audit-options) it is **too few tested (N of 20)**, never holds, and its
+  action says to test more requests. Without `--min-pass-rate`, the verdict is `unrated` and
+  only the interval is shown.
 - **Top actions.** A switch that holds loses its untested flag. A switch below threshold
   stays flagged and moves after every non-switch action.
 - **Feature labels must match exactly.** The audit compares the `feature` values in the
@@ -149,7 +515,8 @@ unchanged.
 ### Name keys, workspaces and prompts
 
 Reports shorten opaque IDs (`apikey_…N9DY`, `prompt cf1c8807`). To show readable names, pass
-a YAML file, individual flags, or both (flags win):
+a YAML file ([`--aliases`](#audit-options)), individual [`--alias`](#audit-options) flags, or
+both (flags win):
 
 ```yaml
 # names.yaml
@@ -167,10 +534,11 @@ uv run triage audit logs/ --aliases names.yaml --alias apikey_01t7PXEC2BQaWhxdwL
 
 IDs given the same name are combined into one row.
 
-### Audit a time window (`--since` / `--until`)
+### Audit a time window
 
 Audit last week, or only the traffic after a deploy, without editing the logs. Run the same
-window before and after a fix to check that it actually stopped the bleed:
+window before and after a fix to check that it actually stopped the bleed. The flags are
+[`--since` and `--until`](#inputs):
 
 ```bash
 uv run triage audit logs/ --since 7d -o reports/                          # the last 7 days
@@ -195,10 +563,11 @@ uv run triage ingest logs/ --since 24h                                     # pre
 The reports show `Window: … (UTC)` in their header, and `triage-audit.json` records
 `window`, `excluded_untimed` and `excluded_outside`. Without the flags, nothing changes.
 
-### CI gate (`--max-savings` / `--max-spend`)
+### Fail a CI job when spend crosses a limit
 
 Fail a nightly job when avoidable spend crosses a dollar limit. For example, a prompt change
-that broke caching shows up as uncached repeats the next morning:
+that broke caching shows up as uncached repeats the next morning. The flags are
+[`--max-savings`, `--max-spend` and `--max-switch-savings`](#audit-options):
 
 ```yaml
 # .github/workflows/spend.yml (excerpt)
@@ -210,12 +579,6 @@ that broke caching shows up as uncached repeats the next morning:
     name: triage-audit
     path: reports/
 ```
-
-| Option | Exits 1 when |
-| --- | --- |
-| `--max-savings USD` | Estimated savings (uncached repeats + cliff crossings) exceed `USD` |
-| `--max-spend USD` | Total spend in the audited rows exceeds `USD` |
-| `--max-switch-savings USD` | Model-switch savings (untested upper bound) exceed `USD` |
 
 - A breach means **strictly greater than**: savings of exactly `$50` pass `--max-savings 50`.
   Limits are parsed as exact decimals (`50`, `0.25`, `$1,000`), never floats, and must be
@@ -232,14 +595,10 @@ gate: avoidable spend $0.96 exceeds --max-savings $0.00; top contributor: sha256
 
 Without these flags, the exit code is unchanged.
 
-`triage ingest <path>` previews how a file, folder or glob will be parsed. `--format` overrides auto-detection
-(`console-csv`, `console-json`, `jsonl`, `claude-code`) and `--strict` fails on the first
-invalid row.
-
 ### Audit Claude Code usage
 
 Claude Code keeps a JSONL log of every session under `~/.claude/projects/`. Point `audit` at
-that folder to see what your own Claude Code sessions cost. 
+that folder to see what your own Claude Code sessions cost.
 
 ```bash
 uv run triage audit "~/.claude/projects" -o reports/
@@ -254,12 +613,13 @@ uv run triage audit "~/.claude/projects" -o reports/
   warning.
 - Only token usage is read; prompt and response text never goes into a record.
 
-Useful for tracking API/Bedrock spend by project, catching subagent or Opus quota burn, and checking whether a Pro/Max subscription beats pay-as-you-go.
+Useful for tracking API/Bedrock spend by project, catching subagent or Opus quota burn, and
+checking whether a Pro/Max subscription beats pay-as-you-go.
 
-### Folders and globs
+### Read many files at once (folders and globs)
 
-`ingest`, `audit` and `simulate` all take a single file, a folder (searched recursively for
-`.jsonl` and `.ndjson` files) or a glob pattern, including `**`:
+`ingest`, `audit` and `simulate` all take a single file, a folder or a glob
+([Inputs](#inputs)):
 
 ```bash
 uv run triage audit logs/                         # every JSONL file under logs/
@@ -267,78 +627,18 @@ uv run triage audit "logs/2026-11-*.jsonl"        # quote globs so the shell lea
 uv run triage simulate "replays/**/*.jsonl" -t haiku-5-5 --dry-run
 ```
 
-- Unreadable files are skipped with a warning, or stop the run with `--strict`.
+- Unreadable files are skipped with a warning, or stop the run with
+  [`--strict`](#inputs).
 - One run can't combine Console usage exports with per-request logs, because the same spend
   would be counted twice. Narrow the path, for example with a glob.
 - `simulate` skips Claude Code session logs with a warning: they are multi-turn sessions and
   can't be replayed.
 
-### Estimate a simulation (`--dry-run`, free)
-
-```bash
-uv run triage simulate examples/sample-replay.jsonl -t claude-haiku-5-5 -t claude-sonnet-5-5 --dry-run
-```
-
-```text
-                       Estimated Batch API spend
-┌─────────────────────┬───────────┬──────────┬──────────┬─────────────┐
-│ Model               │ Role      │ Requests │ Expected │ Upper bound │
-├─────────────────────┼───────────┼──────────┼──────────┼─────────────┤
-│ claude-haiku-5-5    │ candidate │       30 │   <$0.01 │      <$0.01 │
-│ claude-sonnet-5-5   │ candidate │       30 │    $0.01 │       $0.08 │
-│ claude-sonnet-5-5 * │ judge     │       60 │    $0.17 │       $1.28 │
-│ Total               │           │      120 │    $0.18 │       $1.36 │
-└─────────────────────┴───────────┴──────────┴──────────┴─────────────┘
-                  * token counts partly approximated
-Dry run: nothing was submitted.
-```
-
-`examples/sample-replay.jsonl` holds 30 synthetic tasks (support triage, ticket tagging and code
-review) matching the features in the sample usage log. A dry run needs no API key. The upper
-bound assumes every response runs to `max_tokens`; input token counts are still estimates.
-
-<details>
-<summary>Sample simulation report</summary>
-
-![triage simulation HTML report](docs/simulate-report.png)
-
-*Top of the HTML report for the [support-tickets workload](examples/workloads/support-tickets/):
-60 logged Opus 5.5 requests replayed on Haiku 5.5 and Sonnet 5.5 and graded by Opus, all real
-model answers (17 Dec 2026). Neither cheaper model held up, so the report says keep Opus, and
-points to the savings that don't touch quality: prompt caching and the Batch API.*
-
-</details>
-
-### Run it (paid)
-
-```bash
-export ANTHROPIC_API_KEY=...        # PowerShell: $env:ANTHROPIC_API_KEY = "..."
-uv run triage simulate replay.jsonl -t haiku-5-5 -t sonnet-5-5 -o reports/
-```
-
-`triage` prints the estimate and the expected time and, in an interactive terminal, asks
-before submitting. **Without a terminal (CI, pipes) it proceeds without asking**, so run
-`--dry-run` first.
-
-| Option | Effect |
-| --- | --- |
-| `--target`, `-t` | Candidate model; repeat to compare several |
-| `--judge-model` | Model that grades answers; never one of the tested models (default `claude-sonnet-5-5`, or `claude-opus-5-5` when Sonnet 5.5 is tested) |
-| `--realtime` | Send requests now over the Messages API: minutes instead of up to hours, at standard price (about 2× the Batch API). See [Speed vs cost](#speed-vs-cost---realtime-and---no-judge) |
-| `--no-judge` | Deterministic checks only: no grading model, so cheaper and faster, but no quality verdict |
-| `--volume FEATURE=N` | Requests a month for a feature (repeatable), for the monthly savings in "What to do next". Default 1,000 a month |
-| `--sample N`, `--seed S` | Replay a reproducible random subset |
-| `--yes`, `-y` | Skip the spend confirmation |
-| `--min-pass-rate P` | Exit 1 if any target's 95% lower bound is below `P` (0 to 1); also the report's "safe" bar (default 0.9) |
-| `--usage PATH` | Usage log or Console export: the report's headline savings become real dollars over its period |
-| `--output-dir`, `-o` | Where to write `triage-simulate.md`, `.html`, `.json` and `-outcomes.jsonl` |
-| `--no-json` | Skip `triage-simulate.json` |
-| `--no-outcomes` | Skip `triage-simulate-outcomes.jsonl`, the per-request results (see [Rebuild reports for free](#rebuild-reports-for-free-triage-report)) |
-
-### Speed vs cost (`--realtime` and `--no-judge`)
+### Choose speed or cost (`--realtime` and `--no-judge`)
 
 A full run is two jobs: the cheaper models answer every logged request, then a grading model
-(the judge) compares each answer with your original. Two flags trade price for speed:
+(the judge) compares each answer with your original. Two flags trade price for speed,
+[`--realtime`](#simulate-flags) and [`--no-judge`](#simulate-flags):
 
 | Command | Typical wait | Price | What you give up |
 | --- | --- | --- | --- |
@@ -377,17 +677,17 @@ When to use which:
 The time estimate uses each model family's typical output speed and the expected output
 tokens, so treat it as a range, not a promise.
 
-### What to do next
+### Read "What to do next"
 
-The simulate report opens with one plain-English step per feature:
+The simulate report opens with one plain-English step per feature, from its
+[verdict](#verdicts):
 
-- **Switch**: the cheaper model passed and even the low end of its likely range clears the bar.
-  The step says what it saves a month, gives the one-line change (`model="claude-haiku-5-5"`)
-  and a CI check that keeps the switch honest.
-- **Borderline**: most answers held, but the likely range dips under the bar. It says so, and
-  that you can switch if top quality isn't critical for that feature, or stay on the current
-  model with no savings. Testing more requests narrows the range.
-- **Keep**: the cheaper models didn't hold up. The step names the main way they failed and the
+- **Switch**: the cheaper model passed. The step says what it saves a month, and a numbered
+  **How to switch** follows: the exact one-line change (`model="claude-sonnet-5-5"` to
+  `model="claude-haiku-5-5"`) and re-testing after prompt changes.
+- **Test more requests**: no cheaper model passed, but one that would save money was too few
+  tested. The step says how many were graded and how many are needed.
+- **Keep**: no cheaper model reached the bar. The step names the main way they failed and the
   usual fix: structured outputs for formatting failures, worked examples in the prompt for
   quality failures.
 
@@ -398,20 +698,20 @@ as a condition, since only you know whether anyone waits on the answer), and a s
 OpenRouter or Portkey).
 
 Monthly figures are the saving per 1,000 requests times your monthly volume. Tell triage the
-volume per feature with `--volume "ticket-routing=40000"`; without it the report assumes 1,000
-requests a month and says so next to every figure. The terminal prints the step titles too.
+volume per feature with [`--volume`](#simulate-flags), for example
+`--volume "ticket-routing=40000"`; without it the report assumes 1,000 requests a month and
+says so next to every figure. The terminal prints the step titles too.
 
-### How consistent is your current model? (`--noise-floor`)
+### Check how consistent your current model is (`--noise-floor`)
 
-Models rarely give the same answer twice. `--noise-floor` asks your current (original) model
-the same logged requests again and grades the new answers exactly like the cheaper models',
-with the same judge. That pass rate is the **noise floor**: if the original only agrees with
-itself 85% of the time, no cheaper model can be expected to hit 100%.
+Models rarely give the same answer twice. [`--noise-floor`](#simulate-flags) asks your current
+(original) model the same logged requests again and grades the new answers exactly like the
+cheaper models', with the same judge. That pass rate is the **noise floor**: if the original
+only agrees with itself 85% of the time, no cheaper model can be expected to hit 100%.
 
 It costs one extra run of the original model, plus grading it; the estimate shows it on its own
 "noise floor" lines. It adds context without lowering the bar: it is never offered as a switch
-and the quality bar stays where it was. If the judge is the original model, the report flags
-that it graded its own model's answers.
+and the quality bar stays where it was.
 
 ```text
 $ triage simulate replay.jsonl -t haiku-5-5 --noise-floor
@@ -420,6 +720,9 @@ summarise: Opus 5.5 agrees with itself 88% of the time [likely 76–94%]. Haiku 
 ```
 
 ### Gate CI on quality (`--min-pass-rate`)
+
+[`--min-pass-rate`](#simulate-flags) makes `simulate` exit 1 when a cheaper model misses the
+bar, so a CI job fails:
 
 ```bash
 uv run triage simulate replay.jsonl -t haiku-5-5 --min-pass-rate 0.8 --yes -o reports/
@@ -436,22 +739,29 @@ client (not real model results):
 │ claude-haiku-5-5  │ 100.0% [43.8%–100.0%], n=3 │       1 │     $0.000020 │
 │ claude-sonnet-5-5 │ 100.0% [51.0%–100.0%], n=4 │       0 │     $0.000400 │
 └───────────────────┴────────────────────────────┴─────────┴───────────────┘
-below --min-pass-rate: claude-haiku-5-5 lower bound 0.438 < 0.8
-below --min-pass-rate: claude-sonnet-5-5 lower bound 0.510 < 0.8
+too few tested: claude-haiku-5-5 (3 of 20): grade at least 20 requests
+too few tested: claude-sonnet-5-5 (4 of 20): grade at least 20 requests
 ```
 
-The gate compares the **lower bound**, not the observed rate, so a perfect score on a handful
-of tasks still fails. With every task passing, clearing 0.8 takes at least 16 graded tasks, and
-clearing 0.95 takes at least 73. Reports are written before the command exits non-zero. A dry
-run never applies the gate. Errored requests are counted separately and excluded from the pass
-rate, so check that column too.
+The gate compares each target's **measured pass rate** with the bar. On a small sample that
+rate can move a lot, so a target also needs a minimum number of graded requests
+([`--min-requests`](#simulate-flags), 20 by default). With fewer, its verdict is
+**Too few tested (N of 20)** ([verdicts](#verdicts)), and it fails the gate, because a quality
+bar can't be met on a handful of requests; the line names the model and how many were graded.
+`triage audit --with-simulation` and `triage report` take the same flag. Above the minimum,
+still check the likely range in the report before trusting a pass.
+
+Reports are written before the command exits non-zero. A dry run never applies the gate.
+Errored requests are counted separately and excluded from the pass rate, so check that column
+too.
 
 ### Gate pull requests in CI (GitHub Action)
 
 The repository is also a GitHub Action. It installs triage, runs `triage simulate` with
-`--yes` and `--min-pass-rate`, fails the job when any target falls below the bar, and uploads
-the reports either way. It ships from `v1.3`; pin a release tag or a full commit SHA, never a
-branch, so the gate can't change under you.
+`--yes`, `--min-pass-rate` and `--min-requests`, fails the job when any target falls below the
+bar or was too few tested, and uploads the reports either way. It ships from `v1.3`; pin a
+release tag or a full commit SHA, never a branch, so the gate can't change under you. Every
+input is listed in [GitHub Action inputs](#github-action-inputs).
 
 **Every run spends Anthropic API money**, on every pull request that triggers it. The job log
 prints the estimate first, but nothing stops the run there: check the price locally with
@@ -504,7 +814,7 @@ judged run on the Batch API every Monday and on manual dispatch.
 - **Every pull request:** `realtime: true` and `no-judge: true` on a `sample`. It catches a
   broken format (invalid JSON, schema, tool calls) in a minute or two, for about twice the
   Batch API price per request but no judge. It is not a quality verdict, and a feature with no
-  format checks has nothing graded, so its lower bound is 0 and the gate fails: run the judge
+  format checks has nothing graded, so its pass rate is 0 and the gate fails: run the judge
   for those.
 - **On a schedule or before a release:** the full judged run on the Batch API (the default:
   half price). It usually finishes in under 2 hours, but it sends two batches one after the
@@ -520,45 +830,23 @@ longer, use a self-hosted runner (jobs can run for up to 5 days) with a higher
 `timeout-minutes`, or `realtime: true` with a `sample`, which finishes in minutes at standard
 price.
 
-The bar needs enough requests: with every answer passing, 0.9 takes at least 35 graded
-requests (0.8 takes 16, 0.95 takes 73), so a smaller `sample` fails however good the model is.
-
-| Input | Default | Meaning |
-| --- | --- | --- |
-| `replay` | required | Replay JSONL: a file, folder or glob |
-| `targets` | required | Models to test, separated by spaces or newlines |
-| `anthropic-api-key` | required | Pass `${{ secrets.ANTHROPIC_API_KEY }}`, never a literal key |
-| `min-pass-rate` | `0.9` | Fail when a target's 95% lower bound is below this |
-| `judge-model` | triage's default | Grading model |
-| `no-judge` | `false` | Format checks only |
-| `realtime` | `false` | Messages API (minutes, standard price) instead of the Batch API |
-| `sample` | all requests | Replay a random subset of N (seed 0: the same subset every run) |
-| `volume` | 1,000 a month | Monthly requests per feature, one `FEATURE=N` per line |
-| `output-dir` | `triage-reports` | Where the reports go |
-| `artifact-name` | `triage-reports` | Artifact name; make it unique per job |
-| `python-version` | `3.12` | Python for triage |
-| `triage-version` | the action's own source | A triage git tag, branch or SHA to install instead |
-
-By default the action installs triage from its own checked-out source with the dependency
-versions in its `uv.lock`, so the action and the CLI are always the same version.
-
-**Exit behaviour.** The step exits 1 when any target's lower bound is under `min-pass-rate`
-(after the reports are written), 1 when the run itself fails (for example a bad API key), and 2
-for an invalid input. An empty key fails at once with a note that pull requests from forks get
-no secrets. The key reaches triage only as an environment variable and is never printed.
+The gate needs enough requests: a target with fewer graded requests than `min-requests` (20 by
+default) is too few tested and fails however good its answers were, so keep `sample` at or
+above it. Errored requests don't count as graded.
 
 **Artifact and summary.** The output folder is uploaded even when the gate fails: the Markdown,
 HTML and JSON reports, `triage-simulate-outcomes.jsonl` and `triage-ci.log` (the run's
-terminal output). The job summary shows the verdict, the models below the bar, the report's
-"What to do next" steps and its summary table. The outcomes file holds the models' answers to
-your logged requests, and anyone who can read the repository can download its artifacts (in a
-public repository, anyone signed in to GitHub), so only replay requests you could publish there.
+terminal output). The job summary shows the verdict, the models below the bar or too few
+tested, the report's "What to do next" steps and its summary table. The outcomes file holds the
+models' answers to your logged requests, and anyone who can read the repository can download its
+artifacts (in a public repository, anyone signed in to GitHub), so only replay requests you
+could publish there.
 
-### JSON output
+### Use the JSON output
 
 Alongside the Markdown and HTML reports, `triage audit` writes `triage-audit.json` and a paid
-`triage simulate` run writes `triage-simulate.json` (a dry run writes no files). Pass
-`--no-json` to either command to skip it. Each file is a versioned envelope:
+`triage simulate` run writes `triage-simulate.json` (a dry run writes no files).
+[`--no-json`](#output-and-reports) skips it. Each file is a versioned envelope:
 
 | Field | Meaning |
 | --- | --- |
@@ -577,14 +865,14 @@ file or the folder holding it, validate the envelope and return the typed result
 A paid simulate run also writes **`triage-simulate-outcomes.jsonl`**: the raw data behind the
 summary, one line per (request, model). Line 1 is a header (`schema_version`, `kind`,
 `triage_version`, `judge_model`, `source`, `generated_at`, the number of lines that follow, and
-`settings`: the run's `--min-pass-rate`, `--volume`, `--usage` totals and the absolute path of
-the replay file). Each other line holds `task_id`, `feature`, `prompt_version`, `model`, `status`,
-`passed` (`true`, `false`, or `null` when nothing graded it), the format checks (`det`), the
-judge's verdict (`judge`: passed, score 1–5, rationale), `usage`, `sim_cost`,
-`projected_cost` and the model's answer (`response`). Noise-floor replays carry
-`"noise_floor": true`. `--no-json` does not skip it (it is the raw data); `--no-outcomes`
-does. `triage.report.outcomes_out.load_outcomes(path)` returns the
-lines as typed `CandidateOutcome` objects.
+`settings`: the run's `--min-pass-rate`, `--min-requests`, `--volume`, `--usage` totals and the
+absolute path of the replay file). Each other line holds `task_id`, `feature`,
+`prompt_version`, `model`, `status`, `passed` (`true`, `false`, or `null` when nothing graded
+it), the format checks (`det`), the judge's verdict (`judge`: passed, score 1–5, rationale),
+`usage`, `sim_cost`, `projected_cost` and the model's answer (`response`). Noise-floor replays
+carry `"noise_floor": true`. `--no-json` does not skip it (it is the raw data);
+[`--no-outcomes`](#simulate-flags) does. `triage.report.outcomes_out.load_outcomes(path)`
+returns the lines as typed `CandidateOutcome` objects.
 
 > **The outcomes file contains the models' answers to your real requests**, so treat it like
 > the logs it came from: keep it local and don't commit or share it.
@@ -600,20 +888,21 @@ uv run triage report reports/ --replay replay.jsonl --min-pass-rate 0.95 --volum
 
 It reads `triage-simulate.json` and `triage-simulate-outcomes.jsonl` from the folder and writes
 `triage-simulate.md` and `.html` there again (or into `-o OUT`). Use it to try a different
-quality bar (`--min-pass-rate`), monthly volumes (`--volume`) or real usage (`--usage`), or to
-get the newest report layout for an old run. Every flag you leave out falls back to what the
-run used, so `triage report reports/` on its own redraws the original report, and the command
-prints the bar and volumes it used. `--replay` is only needed if the replay file has moved:
-the run's own path is tried first, and without the file the failure examples show no request
-text (a warning says so). It refuses an outcomes file that came from a different run than the
-JSON next to it, for example when a later run into the same folder used `--no-json` or
-`--no-outcomes`.
+quality bar, minimum graded requests, monthly volumes or real usage
+([Report options](#report-options)), or to get the newest report layout for an old run.
+Every flag you leave out falls back to what the run used, so `triage report reports/` on its
+own redraws the original report, and the command prints the bar, minimum and volumes it used.
+`--replay` is only needed if the replay file has moved: the run's own path is tried first, and
+without the file the failure examples show no request text (a warning says so). It refuses an
+outcomes file that came from a different run than the JSON next to it, for example when a
+later run into the same folder used `--no-json` or `--no-outcomes`.
 
-### Route requests, not features (`triage route`)
+### Send only some requests to the cheaper model (`triage route`)
 
 A feature rarely fails evenly. Haiku might handle 90% of your invoice requests perfectly and
 get the handwritten scans wrong. `triage route` learns, from a saved simulate run, **which
-individual requests** the cheaper model handles, so your app can send only those to it:
+individual requests** the cheaper model handles, so your app can send only those to it
+([Route options](#route-options)):
 
 ```bash
 uv sync --extra route   # scikit-learn: an optional extra, core triage doesn't need it
@@ -676,7 +965,8 @@ and the report says there is no learned signal and keeps everything on the origi
 
 **Limits:** it is only valid for traffic like the logs it learned from. Retrain it when your
 prompts, request mix or models change. It sees only the last user message, not the system
-prompt, tools or earlier turns. It also writes `triage-route.md` and `.html` next to `route.json`.
+prompt, tools or earlier turns. It also writes `triage-route.md` and `.html` next to
+`route.json`.
 
 ## Input format
 

@@ -32,6 +32,7 @@ from triage.simulate.models import (
 )
 from triage.simulate.replay_load import load_replays
 from triage.simulate.result import summarise_run
+from triage.simulate.stats import DEFAULT_MIN_REQUESTS, too_few
 
 # (kind, batch_id), with kind "replay" or "judge"; called as soon as a batch is submitted.
 OnSubmit = Callable[[str, str], None]
@@ -232,6 +233,22 @@ def execute(
     return SimulationRun(outcomes=outcomes, result=result, judge_error=judge_error)
 
 
-def below_pass_rate(result: SimulationResult, minimum: float) -> list[CandidateSummary]:
-    """Targets whose 95% Wilson lower bound falls short of `minimum`."""
-    return [row for row in result.overall if minimum > row.pass_rate.low]
+def below_pass_rate(
+    result: SimulationResult, minimum: float, min_requests: int = DEFAULT_MIN_REQUESTS
+) -> list[CandidateSummary]:
+    """Targets with enough graded requests whose measured pass rate falls short of `minimum`.
+
+    Targets with fewer than `min_requests` graded are left to `too_few_tested`.
+    """
+    return [
+        row
+        for row in result.overall
+        if not too_few(row.n, min_requests) and minimum > (row.pass_rate.p_hat or 0.0)
+    ]
+
+
+def too_few_tested(
+    result: SimulationResult, min_requests: int = DEFAULT_MIN_REQUESTS
+) -> list[CandidateSummary]:
+    """Targets with fewer than `min_requests` graded requests: not a pass, not a fail."""
+    return [row for row in result.overall if too_few(row.n, min_requests)]

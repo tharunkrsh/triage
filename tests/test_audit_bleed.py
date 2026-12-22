@@ -82,6 +82,12 @@ def test_uncached_repeat_savings_flat_model(m3_table):
     assert finding.requests == 3
     assert finding.cacheable_tokens == 10_000
     assert usd(finding.estimated_savings, 0.033)
+    # The requests cost more than their repeated prompt (they have output too); the top action
+    # shows that full price.
+    assert finding.request_cost > finding.current_cost
+    assert usd(finding.request_cost, 0.0603)
+    (action,) = [a for a in result.top_actions if a.detector == "uncached_repeat"]
+    assert action.current_cost == finding.request_cost
 
 
 def test_uncached_repeat_uses_default_read_multiplier(m3_table):
@@ -369,7 +375,7 @@ def test_top_actions_sorted_by_savings(m3_table):
     records = load(AUDIT_FIXTURES / "bleed.jsonl").records
     actions = run_audit(records, m3_table).top_actions
     assert [(a.detector, a.subject) for a in actions[:2]] == [
-        ("uncached_repeat", "sha256:repeat-a"),
+        ("uncached_repeat", "summarise instructions"),
         ("haiku_cliff", "classify"),  # cliff actions name the feature, not a request id
     ]
     assert "summarise" in actions[0].detail
@@ -382,7 +388,7 @@ def test_top_n_read_from_pricing(tmp_path):
     t = table_with(tmp_path, "top_n: 5", "top_n: 1")
     records = load(AUDIT_FIXTURES / "bleed.jsonl").records
     actions = run_audit(records, t).top_actions
-    assert [a.subject for a in actions] == ["sha256:repeat-a"]
+    assert [a.subject for a in actions] == ["summarise instructions"]
 
 
 # ================================================================ empty / clean
@@ -473,3 +479,28 @@ def test_empty_window_gives_empty_result(m3_table):
     assert result.finding_count == 0 and result.top_actions == []
     assert result.spend_over_time == []
     assert result.excluded_untimed + result.excluded_outside == len(records)
+
+
+# ================================================================ flagged requests
+
+
+def test_flagged_requests_counts_each_request_once(m3_table):
+    """An uncached prompt is one finding covering many requests; a request that is also
+    oversized is still one flagged request. Clean requests aren't counted."""
+    uncached = repeats(3, max_tokens=50_000)  # 3 uncached repeats, every one also oversized
+    oversized_only = [rec(input_tokens=10, output_tokens=10, max_tokens=50_000)]
+    clean = [rec(input_tokens=10, output_tokens=10, max_tokens=20)]
+
+    result = run_audit(uncached + oversized_only + clean, m3_table)
+
+    assert len(result.uncached_repeats) == 1 and len(result.bloated_max_tokens) == 4
+    assert result.finding_count == 5  # findings, in mixed units
+    assert result.flagged_requests == 4  # requests, each once; the clean one isn't flagged
+
+
+def test_an_unaliased_prompt_is_named_after_the_features_that_send_it(m3_table):
+    result = run_audit(repeats(3, feature="summarise"), m3_table)
+    (found,) = result.uncached_repeats
+    assert found.label == "summarise instructions" and found.system_prompt_hash == "sha256:p"
+    named = run_audit(repeats(3, feature="summarise"), m3_table, {"sha256:p": "Router prompt"})
+    assert named.uncached_repeats[0].label == "Router prompt"  # an alias still wins

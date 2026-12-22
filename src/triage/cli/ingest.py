@@ -1,6 +1,6 @@
 """`triage ingest`: parse usage logs and preview what triage sees in them."""
 
-from triage.cli._app import app
+from triage.cli._app import HelpCommand, app
 from triage.cli._common import (
     FormatOption,
     SinceOption,
@@ -17,8 +17,16 @@ from triage.cli.tables import ingest_table
 from triage.ingest import load
 from triage.pricing import PricingTable
 
+INGEST_EPILOG = """\
+[bold]Examples[/bold]
+  # What does triage see in this folder?
+  triage ingest logs/
+  # Only the last 24 hours, read as Console CSV, stopping at the first bad row
+  triage ingest usage.csv --format console-csv --strict --since 24h
+Docs: https://github.com/tharunkrsh/triage#common-options"""
 
-@app.command()
+
+@app.command(cls=HelpCommand, epilog=INGEST_EPILOG)
 def ingest(
     path: UsagePath,
     fmt: FormatOption = None,
@@ -26,7 +34,10 @@ def ingest(
     since: SinceOption = None,
     until: UntilOption = None,
 ) -> None:
-    """Parse usage logs and preview what triage sees in them."""
+    """Preview how triage reads a log: format, rows, time range, models, issues. Free.
+
+    Check a file, folder or glob before an audit. Offline; writes nothing.
+    """
     time_window = window(since, until)
     try:
         result = load(path, fmt=fmt, strict=strict, pricing=PricingTable.load())

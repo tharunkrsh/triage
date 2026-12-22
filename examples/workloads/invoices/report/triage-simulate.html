@@ -8,7 +8,7 @@
 :root {
   --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d1d9e0;
   --panel: #f6f8fa; --accent: #0969da; --good: #1a7f37; --warn: #9a6700;
-  --series-0: #8c8c8c; --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --series-0: #8c8c8c; --series-1: #2f7fd8; --series-2: #e0854a; --series-3: #00b894;
   --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
   --series-8: #ec4647;
 }
@@ -16,7 +16,7 @@
   :root {
     --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
     --panel: #151b23; --accent: #4493f8; --good: #3fb950; --warn: #d29922;
-    --series-0: #6e6e6e; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --series-0: #6e6e6e; --series-1: #3a87e0; --series-2: #d9864f; --series-3: #00a888;
     --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
     --series-8: #eb6263;
   }
@@ -49,6 +49,12 @@ nav.toc a {
 nav.toc a:hover { color: var(--accent); border-color: var(--accent); }
 section.part { scroll-margin-top: 56px; }
 h1 { font-size: 1.9rem; font-weight: 700; line-height: 1.2; margin: 0; letter-spacing: -0.02em; }
+/* Which triage command made this report: inline, so it never adds height to the header. */
+.kind { display: inline-block; vertical-align: middle; margin-right: 10px; padding: 1px 9px; border-radius: 999px;
+  border: 1px solid currentColor; font: 600 0.72rem/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: 0; }
+.kind-audit { color: var(--good); }
+.kind-simulate { color: var(--accent); }
+h1 .kind { position: relative; top: -0.2em; }
 footer.foot { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; }
 footer.foot p { margin: 0 0 6px; }
 h2 { font-size: 1.2rem; margin: 36px 0 10px; letter-spacing: -0.01em; }
@@ -75,15 +81,23 @@ tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover td { background: var(--panel); }
 td.save { color: var(--good); font-weight: 600; }
 td.save.maybe { color: var(--accent); }
+td.key { color: var(--good); font-weight: 600; }
+/* Figures in a top action take its badge's colour. */
+td.act .fig { font-weight: 650; }
+td.d-uncached_repeat .fig { color: var(--good); }
+td.d-haiku_cliff .fig { color: var(--warn); }
+td.d-model_switch .fig, td.d-unrated .fig { color: var(--accent); }
+td.d-holds .fig { color: var(--good); }
+td.d-below .fig { color: var(--warn); }
 .badge {
   vertical-align: middle;
   display: inline-block; margin-top: 3px; padding: 0 8px; border-radius: 999px;
   font-size: 0.75rem; font-weight: 500; border: 1px solid currentColor;
 }
-.b-uncached_repeat { color: var(--accent); }
+.b-uncached_repeat { color: var(--good); }  /* like the 'Waste you can cut now' tile */
 .b-haiku_cliff { color: var(--warn); }
 .b-bloated_max_tokens { color: var(--muted); }
-.b-model_switch { color: var(--series-7); }
+.b-model_switch { color: var(--accent); }  /* like the 'Switch to cheaper models' tile */
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.model { white-space: nowrap; }
 td.when { min-width: 150px; }
@@ -91,30 +105,46 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 details { margin: 0 0 16px; }
 summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
-.charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 16px 24px; align-items: start; }
+.charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 16px 24px; align-items: start; }
 @media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
 .card h3 { margin: 0 0 8px; font-size: 0.95rem; }
 svg { display: block; width: 100%; height: auto; }
-svg.pie { max-width: 220px; margin: 0 auto 8px; }
+svg.pie { max-width: 520px; margin: 4px auto 8px; }
+svg text.pie-total { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+svg text.pie-sub, svg text.callout-sub { fill: var(--muted); font-size: 14px; }
+svg text.callout { font-size: 17px; font-weight: 600; }
+svg text.callout .pct { fill: var(--muted); font-weight: 500; }
+svg .leader { fill: none; stroke: var(--muted); stroke-opacity: 0.7; stroke-width: 1; }
+svg text.bar-total { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 svg text { fill: var(--fg); font-size: 12px; }
 svg text.tick { fill: var(--muted); font-size: 11px; }
 svg text.slice-label { font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
-svg .grid { stroke: var(--border); stroke-opacity: 0.7; }
+svg .grid { stroke: var(--border); stroke-opacity: 0.55; stroke-dasharray: 2 4; }
 svg .axis { stroke: var(--muted); stroke-opacity: 0.6; }
 svg .hit { fill: transparent; }
 svg .hit:hover { fill: var(--border); fill-opacity: 0.35; }
 svg .mark:hover { opacity: 0.8; }
-.slice { stroke: var(--panel); stroke-width: 2; }
+.slice { stroke: var(--panel); stroke-width: 2; stroke-linejoin: round; }
+.ring { fill: none; }
 .s0 { fill: var(--series-0); background: var(--series-0); }
+.r0 { stroke: var(--series-0); }
 .s1 { fill: var(--series-1); background: var(--series-1); }
+.r1 { stroke: var(--series-1); }
 .s2 { fill: var(--series-2); background: var(--series-2); }
+.r2 { stroke: var(--series-2); }
 .s3 { fill: var(--series-3); background: var(--series-3); }
+.r3 { stroke: var(--series-3); }
 .s4 { fill: var(--series-4); background: var(--series-4); }
+.r4 { stroke: var(--series-4); }
 .s5 { fill: var(--series-5); background: var(--series-5); }
+.r5 { stroke: var(--series-5); }
 .s6 { fill: var(--series-6); background: var(--series-6); }
+.r6 { stroke: var(--series-6); }
 .s7 { fill: var(--series-7); background: var(--series-7); }
+.r7 { stroke: var(--series-7); }
 .s8 { fill: var(--series-8); background: var(--series-8); }
+.r8 { stroke: var(--series-8); }
 .legend { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; }
 .legend li { display: flex; align-items: center; gap: 6px; }
 .legend .chip { width: 10px; height: 10px; border-radius: 2px; flex: none; }
@@ -129,7 +159,9 @@ details.part:not([open]) > summary h2::after { content: "▸"; }
 .intro { margin: 18px 0 0; }
 .intro code { word-break: normal; white-space: nowrap; }
 .help { display: none; border-left: 4px solid var(--accent); background: var(--panel); border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
-body.show-help .help { display: block; }
+body.show-help .help, .part.help-open .help { display: block; }
+button.help-q { font-family: inherit; font-size: 0.75rem; font-weight: 600; line-height: 1; width: 1.35rem; height: 1.35rem; margin-left: 6px; vertical-align: middle; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); background: transparent; cursor: pointer; padding: 0; }
+button.help-q:hover, button.help-q[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .help h3 { margin: 4px 0 6px; font-size: 0.95rem; }
 .help p { margin: 0 0 8px; }
 .help strong { color: var(--accent); }
@@ -143,12 +175,29 @@ button.help-toggle[aria-pressed="true"] { background: var(--accent); color: var(
 .step { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
 .step h3 { margin: 0 0 4px; font-size: 1rem; }
 .step p { margin: 0; }
+.step ol { margin: 4px 0 0; padding-left: 1.3em; }
+.step ol li { margin: 2px 0; }
 .step pre { margin: 8px 0 0; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
 .step.switch { border-left-color: var(--good); }
-.step.borderline { border-left-color: var(--warn); }
 .step.keep { border-left-color: var(--series-8); }
+.step.test { border-left-color: var(--warn); }
 .step.cache, .step.batch { border-left-color: var(--accent); }
+/* Prices and percentages in a step take its card's colour. */
+.step .fig { font-weight: 650; }
+.step.switch .fig { color: var(--good); }
+.step.cache .fig, .step.batch .fig { color: var(--accent); }
 .tile .value.muted { color: var(--muted); }
+/* The title answers its own question: green for a passing switch, amber when none passed. */
+main.answer-pass { border-top: 3px solid var(--good); }
+main.answer-fail { border-top: 3px solid var(--warn); }
+header.top > div { min-width: 0; }
+header.top .ask { margin: 0 0 4px; color: var(--muted); font-size: 0.95rem; }
+header.top h1.answer { margin: 0; display: flex; align-items: flex-start; gap: 10px; font-size: clamp(1.5rem, 3.2vw, 2rem); line-height: 1.2; }
+h1.answer .mark { width: 1.05em; height: 1.05em; flex: none; margin-top: 0.12em; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+h1.answer.yes .mark { stroke: var(--good); }
+h1.answer.no .mark { stroke: var(--warn); }
+h1.answer.yes .word { color: var(--good); }
+h1.answer.no .word { color: var(--warn); }
 .tile .value small.period { display: block; margin: 2px 0 0; font-size: 0.5em; }
 .tile .value.name { font-size: 1.25rem; line-height: 1.35; padding-top: 4px; }
 .tiles.hero { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin-bottom: 12px; }
@@ -160,7 +209,7 @@ button.help-toggle[aria-pressed="true"] { background: var(--accent); color: var(
 .badge { white-space: nowrap; }
 .b-holds { color: var(--good); }
 .b-below { color: var(--warn); }
-.b-unrated, .b-current { color: var(--muted); }
+.b-unrated, .b-current, .b-too_few { color: var(--muted); }
 .card > svg { max-width: 600px; margin: 0 auto; }
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
 details.more > summary { margin: 14px 0 10px; }
@@ -179,7 +228,6 @@ details.more > summary { margin: 14px 0 10px; }
 .warn-text { color: var(--warn); }
 .floor { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
 .floor li { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; padding: 10px 14px; }
-.floor li.self { border-left-color: var(--warn); }
 .save-text { color: var(--good); font-weight: 600; }
 .sub-inline { color: var(--muted); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
@@ -195,7 +243,9 @@ math { font-size: 1.05em; }
 .fail { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin: 0 0 12px; }
 .fail-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
 .fail-head .count { color: var(--warn); font-weight: 650; }
-.fail-head .why { flex-basis: 100%; }
+.fail-head .what { flex-basis: 100%; font-weight: 500; }
+.fail-head .score { color: var(--muted); }
+.fail .grader { color: var(--muted); margin: 8px 0 0; font-size: 0.9rem; }
 .fail details { margin: 8px 0 0; }
 .example { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; margin: 10px 0; padding-top: 10px; border-top: 1px dashed var(--border); }
 .example .label { color: var(--muted); font-size: 0.78rem; margin-bottom: 2px; }
@@ -212,22 +262,25 @@ svg text.current-text { fill: var(--muted); font-size: 11px; }
 svg .whisker line { stroke-width: 1.5; }
 svg .whisker.low-n .stem { stroke-dasharray: 4 3; }
 svg text.label { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
-svg circle.dot { stroke-width: 2; }
+svg circle.dot { stroke-width: 1.5; }
 svg .v-holds line { stroke: var(--good); }
 svg circle.v-holds { fill: var(--good); stroke: var(--good); }
 svg .v-below line { stroke: var(--warn); }
 svg circle.v-below { fill: var(--warn); stroke: var(--warn); }
 svg .v-unrated line { stroke: var(--muted); }
 svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
+svg .v-too_few line { stroke: var(--muted); }
+svg circle.v-too_few { fill: var(--muted); stroke: var(--muted); }
 @media (max-width: 520px) { .tile.double { grid-template-columns: 1fr; } .tile.double > div + div { border-left: none; padding-left: 0; border-top: 1px solid var(--border); padding-top: 10px; } }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 z"/></marker></defs></svg>
-<main>
+<main class="answer-pass">
 <header class="top">
 <div>
-<h1>Can a cheaper model do the job?</h1>
+<p class="ask"><span class="kind kind-simulate">triage simulate</span>Can a cheaper model do the job?</p>
+<h1 class="answer yes"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><span class="word">Yes:</span> Haiku 5.5 can take over invoice-extraction</span></h1>
 </div>
 <svg class="logo" viewBox="4 2 186 58" role="img" aria-label="triage">
   <path class="lg-line" d="M8 6 H23 V22 H41 V38 H56"/>
@@ -238,40 +291,31 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </svg>
 </header>
 <nav class="toc" aria-label="Sections">
-<a href="#next">What to do next</a><a href="#summary">Summary</a><a href="#noise-floor">Noise floor</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right"><span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span><button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
+<a href="#summary">Summary</a><a href="#next">What to do next</a><a href="#noise-floor">Noise floor</a><a href="#savings">Savings by feature</a><a href="#results">All results</a><a href="#insights">Insights</a><a href="#failures">Failures</a><span class="nav-right"><span class="currency" role="group" aria-label="Currency"><button type="button" data-currency="USD" aria-pressed="true">$</button><button type="button" data-currency="GBP" aria-pressed="false">£</button></span><button type="button" class="help-toggle" aria-pressed="false">How to read this report</button></span>
 </nav>
-<p class="intro">1 model answered 300 real requests from your logs (<code>replay.jsonl</code>). Each answer was compared with the one your current model gave. An independent AI judge reviews every answer blind, never knowing which model wrote it. "Passed" counts the answers judged as good as your original.</p>
-
-<details class="part" id="next" open>
-<summary><h2>What to do next</h2></summary>
-<div class="steps">
-<div class="step borderline"><h3>Borderline: invoice-extraction on Haiku 5.5</h3><p>Haiku 5.5 passed 274 of 300 tests (91%), but its likely range dips to 88%, under your 90% bar, so it can&#39;t be called safe yet. Switch if top quality isn&#39;t critical for invoice-extraction: it saves about $74.80 a month at 8,000 requests a month (your --volume). Otherwise stay on Sonnet 5.5, with no savings. Testing more requests narrows the range.</p></div>
-<div class="step batch"><h3>If invoice-extraction can wait, use the Batch API</h3><p>If nobody waits on invoice-extraction&#39;s answers within seconds (back-office or overnight work, say), the Batch API answers within 24 hours, usually within an hour, at half price: about $40.06 a month at 8,000 requests a month (your --volume).</p></div>
-<div class="step howto"><h3>How to make a switch</h3><p>Changing the model name in your code is usually a one-line change per feature. To route each feature to a different model from config instead, an LLM gateway such as LiteLLM, OpenRouter or Portkey can do it without code changes.</p></div>
-</div>
-</details>
+<p class="intro">The cheaper model (<strong>Haiku 5.5</strong>) answered the same 300 real invoice-extraction requests your app sent to <strong>Sonnet 5.5</strong>, from your log file <code>replay.jsonl</code>. Each answer was then checked against your original model's answer by an AI judge (Sonnet 5.5) that didn't know which model wrote it. <strong>Passed</strong> means it was as good as the original.</p>
 
 <details class="part" id="summary" open>
-<summary><h2>Summary</h2></summary>
+<summary><h2>Summary <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <div class="tiles hero">
-  <div class="tile risky double">
-    <div><div class="label">Biggest borderline saving: your call</div><div class="value"><span class="money" data-usd="74.796088000000">$74.80</span> <small>a month at 8,000 requests a month (your --volume)</small></div></div>
-    <div><div class="label">invoice-extraction · 274/300 passed, likely range 87.6% to 94.0%</div><div class="value name">Sonnet 5.5 → Haiku 5.5</div></div>
+  <div class="tile savings double">
+    <div><div class="label">Biggest saving that passed</div><div class="value"><span class="money" data-usd="9.349511000000">$9.35</span> <small>per 1,000 requests</small></div></div>
+    <div><div class="label">Switch · invoice-extraction</div><div class="value name">Sonnet 5.5 → Haiku 5.5</div></div>
   </div>
 </div>
 <div class="tiles">
-  <div class="tile savings"><div class="label">Features with a safe switch</div><div class="value">0 <small>of 1</small></div></div>
-  <div class="tile risky"><div class="label">Typical saving if you switch</div><div class="value">93% <small>not proven safe</small></div></div>
+  <div class="tile savings"><div class="label">Features that can switch</div><div class="value">1 <small>of 1</small></div></div>
+  <div class="tile savings"><div class="label">Typical saving, quality passed</div><div class="value">93% <small>cheaper</small></div></div>
   <div class="tile"><div class="label">Requests tested</div><div class="value">300</div></div>
 </div>
 <div class="help">
-<h3>Safe to switch</h3>
-<p>A handful of answers can pass by luck, so every pass rate has a <strong>likely range</strong>: the true rate is very likely (95%) inside it. A switch is <strong>safe</strong> when even the low end of that range is at least 90.0%. Testing more requests narrows the range. Set your own bar with <code>--min-pass-rate</code>.</p>
+<h3>Pass or fail</h3>
+<p>A switch <strong>passes</strong> when the cheaper model's pass rate is at least <strong>90.0%</strong> (set your own bar with <code>--min-pass-rate</code>). With fewer than <strong>20</strong> graded requests it is <strong>too few tested</strong>: not a pass or a fail yet (set the minimum with <code>--min-requests</code>). The <strong>likely range</strong> next to it shows how much that rate could move on other requests (95% confidence). Testing more requests narrows it.</p>
 <svg viewBox="0 0 420 110" role="img" aria-label="Example: 23 of 30 passed, likely range 59% to 88%">
   <rect class="safe" x="362" y="30" width="38" height="28"/>
   <line class="grid" x1="20" y1="44" x2="400" y2="44"/>
-  <g class="whisker v-below"><line x1="244" y1="44" x2="355" y2="44"/><line x1="244" y1="37" x2="244" y2="51"/><line x1="355" y1="37" x2="355" y2="51"/></g>
-  <circle class="dot v-below" cx="312" cy="44" r="6"/>
+  <g class="whisker v-below"><line x1="244" y1="44" x2="355" y2="44"/><line x1="244" y1="40" x2="244" y2="48"/><line x1="355" y1="40" x2="355" y2="48"/></g>
+  <circle class="dot v-below" cx="312" cy="44" r="4"/>
   <text class="tick" x="312" y="20" text-anchor="middle">passed 23/30 (77%)</text>
   <text class="tick" x="20" y="74">0%</text>
   <text class="tick" x="244" y="74" text-anchor="middle">59%</text>
@@ -279,16 +323,29 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
   <text class="tick" x="355" y="74" text-anchor="middle">88%</text>
   <text class="tick" x="400" y="74" text-anchor="end">100%</text>
   <text class="tick" x="244" y="100">likely range</text>
-  <text class="safe-text" x="400" y="100" text-anchor="end">safe: 90%+</text>
+  <text class="safe-text" x="400" y="100" text-anchor="end">pass: 90%+</text>
 </svg>
-<p>Example: 23 of 30 passed (77%). The true rate is likely between 59% and 88%, so it is <strong>not safe</strong> yet at a 90% bar. The <strong>biggest saving, quality not held</strong> tile shows where the most money is if you accept that risk, or want to test it on more requests.</p>
+<p>Example: 23 of 30 passed (77%), under a 90% bar, so it <strong>fails</strong>. On other requests it would likely score 59% to 88%.</p>
+</div>
+</details>
+
+<details class="part" id="next" open>
+<summary><h2>What to do next <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
+<div class="steps">
+<div class="step switch"><h3>Switch invoice-extraction to Haiku 5.5</h3><p>Haiku 5.5 passed 274 of 300 (<strong class="fig">91%</strong>, your bar <strong class="fig">90%</strong>). Saves <strong class="fig money" data-usd="74.80">$74.80</strong> a month at 8,000 requests a month.</p></div>
+<div class="step batch"><h3>Batch invoice-extraction if it can wait</h3><p>If answers can take up to 24 hours (usually under 1), the Batch API halves the price: saves <strong class="fig money" data-usd="40.06">$40.06</strong> a month at 8,000 requests a month.</p></div>
+<div class="step howto"><h3>How to switch</h3><ol><li>Find the line in your code that calls Claude for invoice-extraction.</li><li>Change model=&#34;claude-sonnet-5-5&#34; to model=&#34;claude-haiku-5-5&#34;. That is the whole change.</li><li>After any prompt change, run triage simulate again: it catches a regression before your users do.</li><li>Many features to switch? A gateway (LiteLLM, OpenRouter, Portkey) sets each feature&#39;s model in config instead of code.</li></ol></div>
+</div>
+<div class="help">
+<h3>Reading the steps</h3>
+<p>One card per action, biggest first. <strong>Green</strong>: switch, the cheaper model passed. <strong>Amber</strong>: test more requests before deciding. <strong>Red</strong>: keep your current model. <strong>Blue</strong>: savings that don't change the model. <strong>Grey</strong>: how to make the switch. Monthly figures use the request count you gave with <code>--volume</code>, or assume 1,000 a month.</p>
 </div>
 </details>
 
 <details class="part" id="noise-floor" open>
-<summary><h2>Noise floor: your current model against itself</h2></summary>
+<summary><h2>Noise floor <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <ul class="floor">
-<li class="self"><strong>invoice-extraction</strong> <span class="sub">v2</span>: Sonnet 5.5 agrees with itself 99% of the time [likely 97–99%]. Haiku 5.5&#39;s 91% is about 93% of what&#39;s achievable. <span class="warn-text">The judge is Sonnet 5.5 too, so here it graded its own model&#39;s answers: this figure may be lenient.</span></li>
+<li><strong>invoice-extraction</strong> <span class="sub-inline">v2</span>: Sonnet 5.5 agrees with itself 99% of the time [likely 97–99%]. Haiku 5.5&#39;s 91% is about 93% of what&#39;s achievable.</li>
 </ul>
 <div class="help">
 <h3>What the noise floor is</h3>
@@ -297,19 +354,19 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </details>
 
 <details class="part" id="savings" open>
-<summary><h2>Savings by feature</h2></summary>
+<summary><h2>Savings by feature <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <div class="features">
 <section class="card">
 <h3>invoice-extraction <span class="ver">· v2</span></h3>
-<div class="swap"><span class="from">Sonnet 5.5</span><span class="arrow">→</span><span class="to">Haiku 5.5</span><span class="badge b-below">Not safe</span></div>
+<div class="swap"><span class="from">Sonnet 5.5</span><span class="arrow">→</span><span class="to">Haiku 5.5</span><span class="badge b-holds">Pass</span></div>
 <div class="nums">
 <div><div class="label">Cost per 1,000 requests</div><div class="value"><span class="money" data-usd="10.014013333000">$10.01</span> → <span class="money" data-usd="0.664502333000">$0.66</span></div></div>
 <div><div class="label">Saving</div><div class="value save">93%</div></div>
-<div><div class="label">Passed</div><div class="value warn">274/300 <small>(91%)</small></div></div>
+<div><div class="label">Passed</div><div class="value">274/300 <small>(91%)</small></div></div>
 </div>
 <svg viewBox="0 0 560 300" role="img" aria-label="Pass rate against cost per 1,000 requests">
   <rect class="safe" x="56" y="28" width="480" height="21.6"/>
-  <text class="safe-text" x="536" y="18" text-anchor="end">Safe zone: 90%+</text>
+  <text class="safe-text" x="536" y="18" text-anchor="end">Pass: 90%+</text>
   <line class="grid" x1="56" y1="244.0" x2="536" y2="244.0"/>
   <text class="tick" x="48" y="248.0" text-anchor="end">0%</text>
   <line class="grid" x1="56" y1="190.0" x2="536" y2="190.0"/>
@@ -329,19 +386,19 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
   <text class="tick" x="522.0" y="261" text-anchor="middle"><tspan class="money" data-usd="15.0" data-fmt="tick">$15</tspan></text>
   <line class="current" x1="371.76" y1="28" x2="371.76" y2="244"/>
   <text class="current-text" x="365.76" y="236" text-anchor="end">Now: Sonnet 5.5</text>
-  <g class="whisker v-below">
+  <g class="whisker v-holds">
     <line class="stem" x1="90.02" y1="40.92" x2="90.02" y2="54.77"/>
-    <line x1="85.02" y1="40.92" x2="95.02" y2="40.92"/>
-    <line x1="85.02" y1="54.77" x2="95.02" y2="54.77"/>
+    <line x1="86.02" y1="40.92" x2="94.02" y2="40.92"/>
+    <line x1="86.02" y1="54.77" x2="94.02" y2="54.77"/>
   </g>
-  <circle class="dot v-below" data-model="claude-haiku-5-5" cx="90.02" cy="46.72" r="6"><title>Haiku 5.5</title></circle>
+  <circle class="dot v-holds" data-model="claude-haiku-5-5" cx="90.02" cy="46.72" r="4"><title>Haiku 5.5</title></circle>
   <text class="label" x="100.02" y="50.72" text-anchor="start">Haiku 5.5</text>
 </svg>
 </section>
 </div>
 <div class="help">
 <h3>Reading the charts</h3>
-<p>Each dot is a cheaper model you could switch to. <strong>Up</strong> means more of its answers passed; <strong>right</strong> means it costs more. The bar through the dot is its <strong>likely range</strong>, and the shaded band is the <strong>safe zone</strong>. The dashed line is what your <strong>current model</strong> costs. Green is safe to switch; amber needs more evidence or a better prompt.</p>
+<p>Each dot is a cheaper model you could switch to. <strong>Up</strong> means more of its answers passed; <strong>right</strong> means it costs more. The bar through the dot is its <strong>likely range</strong>, and the shaded band is the <strong>pass zone</strong>. The dashed line is what your <strong>current model</strong> costs. A green dot passed; amber failed.</p>
 <h3>Features and versions</h3>
 <p>A <strong>feature</strong> is the tag in your logs for the part of your product that sent the request, such as a ticket classifier or a code-review bot. The <strong>version</strong> (v3, v5) is the prompt version you logged, so a new prompt is judged on its own. Features are sorted by saving; past the first six, the rest fold away.</p>
 <h3>Costs</h3>
@@ -350,26 +407,21 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </details>
 
 <details class="part" id="results" open>
-<summary><h2>All results</h2></summary>
+<summary><h2>All results <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <div class="controls">
 <span>Sort by</span><button type="button" data-sort="saving" data-table="#results-table" aria-pressed="true">$ saved</button><button type="button" data-sort="share" data-table="#results-table" aria-pressed="false">% saved</button>
-<label><input type="checkbox" id="only-safe"> Only safe switches</label>
+<label><input type="checkbox" id="only-safe"> Only passing switches</label>
 <label><input type="checkbox" id="show-stats"> Show likely ranges and grader agreement</label>
 </div>
 <div class="scroll"><table id="results-table">
-<thead><tr><th>Feature</th><th>Now</th><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th><th class="stat">Grader agreement</th><th class="num">Cost per 1,000</th><th class="num">$ saved per 1,000</th><th class="num">% saved</th><th>Verdict</th></tr></thead>
+<thead><tr><th>Feature</th><th>Now</th><th>Tested</th><th class="stat">Likely range</th><th class="stat">Grader agreement</th><th class="num">$ saved per 1,000</th><th class="num">% saved</th><th>Verdict</th></tr></thead>
 <tbody>
-<tr class="v-row-below" data-saving="9.349511000000" data-share="0.933642755316671"><td>invoice-extraction <span class="sub">v2</span></td><td class="from">Sonnet 5.5</td><td class="to">Haiku 5.5</td><td class="num">274/300</td><td class="num">91%</td><td class="stat">87.6% to 94.0%</td><td class="stat"><math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>91.3%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>87.6%</mn><mo>,</mo><mn>94.0%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>300</mn></math></td><td class="num"><span class="money" data-usd="0.664502333000">$0.66</span></td><td class="num save"><span class="money" data-usd="9.349511000000">$9.35</span></td><td class="num save">93%</td><td><span class="badge b-below">Not safe</span></td></tr>
-</tbody>
-</table></div>
-<h3>All features combined</h3>
-<div class="scroll"><table>
-<thead><tr><th>Tested</th><th class="num">Passed</th><th class="num">Pass rate</th><th class="stat">Likely range</th><th class="num">Cost per 1,000</th></tr></thead>
-<tbody>
-<tr><td class="to">Haiku 5.5</td><td class="num">274/300</td><td class="num">91%</td><td class="stat">87.6% to 94.0%</td><td class="num"><span class="money" data-usd="0.664502333000">$0.66</span></td></tr>
+<tr class="v-row-holds" data-saving="9.349511000000" data-share="0.933642755316671"><td>invoice-extraction <span class="sub">v2</span></td><td class="from">Sonnet 5.5</td><td class="to">Haiku 5.5</td><td class="stat">87.6% to 94.0%</td><td class="stat"><math><mover><mi>p</mi><mo>^</mo></mover><mo>=</mo><mn>91.3%</mn><mo>,</mo><mspace width="0.4em"/><mtext>95% CI</mtext><mspace width="0.3em"/><mo>[</mo><mn>87.6%</mn><mo>,</mo><mn>94.0%</mn><mo>]</mo><mo>,</mo><mspace width="0.4em"/><mi>n</mi><mo>=</mo><mn>300</mn></math></td><td class="num save"><span class="money" data-usd="9.349511000000">$9.35</span></td><td class="num save">93%</td><td><span class="badge b-holds">Pass</span></td></tr>
 </tbody>
 </table></div>
 <div class="help">
+<h3>What these tables are</h3>
+<p><strong>All results</strong> has one row per feature and cheaper model: what it would save and whether it passed. Pass rates are in the cards above.</p>
 <h3>Likely range</h3>
 <p>With a limited number of requests, the pass rate you measured could be off by luck. The <strong>likely range</strong> is where the true rate very likely (95%) sits. Tick <strong>Show likely ranges</strong> to see it.</p>
 <h3>Grader agreement</h3>
@@ -378,14 +430,7 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </details>
 
 <details class="part" id="insights" open>
-<summary><h2>Insights</h2></summary>
-<h3>Prompt and answer size</h3>
-<div class="scroll"><table>
-<thead><tr><th>Feature</th><th class="num">Avg prompt</th><th class="num">Fixed instructions</th><th class="num">Answer now</th><th>Answer on tested models</th><th class="num">Refusals</th><th class="num">max_tokens</th></tr></thead>
-<tbody>
-<tr><td>invoice-extraction <span class="sub">v2</span></td><td class="num">1,725</td><td class="num">≈184 <span class="sub">11% of prompt</span></td><td class="num">656</td><td><div><strong>Haiku 5.5</strong> 984 <span class="warn-text">(+50%)</span></div></td><td class="num">0</td><td class="num">4,096</td></tr>
-</tbody>
-</table></div>
+<summary><h2>Insights <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <h3>Most expensive requests</h3>
 <details class="more">
 <summary>invoice-extraction · v2: top 5, up to <span class="money" data-usd="0.025276000000">$0.03</span> each</summary>
@@ -402,16 +447,17 @@ svg circle.v-unrated { fill: var(--muted); stroke: var(--muted); }
 </details>
 <div class="help">
 <h3>Reading the insights</h3>
-<p><strong>Avg prompt</strong> is what each request sent, in tokens, and <strong>Fixed instructions</strong> is how much of that is the same instruction text (the system prompt) sent with every request of that feature (estimated). A large share is a candidate for prompt caching or trimming. <strong>Answer now</strong> is your current model's average answer length; a tested model that writes much more (amber) gives back some of its saving. <strong>Refusals</strong> are answers a model declined to give. <strong>max_tokens</strong> shows the limit you set and, in green, a safer, tighter limit: twice the longest answer seen. <strong>Most expensive requests</strong> lists each feature's priciest calls, the first place to look for oversized prompts.</p>
+<p><strong>Most expensive requests</strong> lists each feature's priciest calls on your current model: the first place to look for oversized prompts or answers.</p>
 </div>
 </details>
 
 <details class="part" id="failures" open>
-<summary><h2>Failures</h2></summary>
+<summary><h2>Failures <button type="button" class="help-q" aria-label="What this section means" title="What this section means">?</button></h2></summary>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: Everything matches the baseline except line item 7&#39;s net_worth. The invoice leaves it blank, and the system prompt says to use 0 for missing values and not to invent them. The baseline correctly uses 0, while the candidate fills in 299.98 by calculation. That value is arithmetically consistent with the summary, but it breaks the explicit extraction rule.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #7 › net_worth: 0 → 299.98</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: Everything matches the baseline except line item 7&#39;s net_worth. The invoice leaves it blank, and the system prompt says to use 0 for missing values and not to invent them. The baseline correctly uses 0, while the candidate fills in 299.98 by calculation. That value is arithmetically consistent with the summary, but it breaks the explicit extraction rule.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-70372519</code></div><pre>Invoice no: 70372519
 
@@ -434,9 +480,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: All numbers, dates, IDs and the IBAN match the baseline. The candidate left the PDF line-wrap artifact in the first description, &#34;Voyage b y Alfred Lansing&#34;, where the baseline correctly rejoined it as &#34;by&#34;. That makes a text field wrong. The comma added to the addresses is a minor difference. Overall the output is close but not a clean replacement.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;…neth Prairie Andreside, …&#34; → &#34;…neth Prairie, Andreside, …&#34;; line_items #1 › description: &#34;…ble Voyage by Alfred Lan…&#34; → &#34;…ble Voyage b y Alfred Lan…&#34;; seller › address: &#34;…stie Freeway New Kimberl…&#34; → &#34;…stie Freeway, New Kimberl…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All numbers, dates, IDs and the IBAN match the baseline. The candidate left the PDF line-wrap artifact in the first description, &#34;Voyage b y Alfred Lansing&#34;, where the baseline correctly rejoined it as &#34;by&#34;. That makes a text field wrong. The comma added to the addresses is a minor difference. Overall the output is close but not a clean replacement.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-24344887</code></div><pre>Invoice no: 24344887
 
@@ -459,9 +506,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Everything matches the baseline except line item 2&#39;s description. The candidate wrote &#34;Medallion on Porch&#34;, but the text wraps &#34;Medalli&#34; / &#34;on Porch&#34;, so the correct reading is &#34;Medallion Porch&#34;, as the baseline has it. The extra &#34;on&#34; is a small fabricated change to the copied text; all numbers, dates, IDs and totals are the same.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">line_items #2 › description: &#34;…t Medallion Porch Hand K…&#34; → &#34;…t Medallion on Porch Hand K…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: Everything matches the baseline except line item 2&#39;s description. The candidate wrote &#34;Medallion on Porch&#34;, but the text wraps &#34;Medalli&#34; / &#34;on Porch&#34;, so the correct reading is &#34;Medallion Porch&#34;, as the baseline has it. The extra &#34;on&#34; is a small fabricated change to the copied text; all numbers, dates, IDs and totals are the same.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-78984257</code></div><pre>Invoice no: 78984257
 
@@ -484,9 +532,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: All fields match the baseline except line item 3&#39;s description, where the candidate dropped the &#34;I&#34; from &#34;Stephenie Meyer I Hardback UK Edition&#34;. The system prompt says to copy text exactly as printed, so this is a faithfulness deviation in the extracted data, even though numbers, dates and totals are all correct.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">line_items #3 › description: &#34;…henie Meyer I Hardback UK …&#34; → &#34;…henie Meyer Hardback UK …&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All fields match the baseline except line item 3&#39;s description, where the candidate dropped the &#34;I&#34; from &#34;Stephenie Meyer I Hardback UK Edition&#34;. The system prompt says to copy text exactly as printed, so this is a faithfulness deviation in the extracted data, even though numbers, dates and totals are all correct.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-55236311</code></div><pre>Invoice no: 55236311
 
@@ -509,9 +558,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: All fields and numbers match the baseline except the second line item description. The candidate wrote &#34;Zipper Fastening&#34; where the source text reads &#34;Zip Fasten ing&#34;, which joins to &#34;Zip Fastening&#34;. The system prompt requires copying text exactly as printed, so this is an altered description and a small fidelity error, even though everything else is correct.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">line_items #2 › description: &#34;…Slippers Zip Fastening 3…&#34; → &#34;…Slippers Zipper Fastening 3…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All fields and numbers match the baseline except the second line item description. The candidate wrote &#34;Zipper Fastening&#34; where the source text reads &#34;Zip Fasten ing&#34;, which joins to &#34;Zip Fastening&#34;. The system prompt requires copying text exactly as printed, so this is an altered description and a small fidelity error, even though everything else is correct.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-52337235</code></div><pre>Invoice no: 52337235
 
@@ -534,9 +584,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate differs from the baseline on two fields. For item 4, the net worth is blank on the invoice. The baseline correctly uses 0 per the &#34;don&#39;t invent; missing = 0&#34; rule, but the candidate fills in 10.95, which is an inferred value and violates that rule. The candidate also joins the address lines with a space and no comma, which is arguably more faithful to the printed text, but it still departs from the baseline. The item 4 net_worth error is a substantive rule violation, so the candidate cannot replace the baseline.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;9310 Luis Club, West Andrea, IA 85378&#34; → &#34;9310 Luis Club West Andrea, IA 85378&#34;; line_items #4 › net_worth: 0 → 10.95; seller › address: &#34;…Wright Lakes, Lake Bradle…&#34; → &#34;…Wright Lakes Lake Bradle…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate differs from the baseline on two fields. For item 4, the net worth is blank on the invoice. The baseline correctly uses 0 per the &#34;don&#39;t invent; missing = 0&#34; rule, but the candidate fills in 10.95, which is an inferred value and violates that rule. The candidate also joins the address lines with a space and no comma, which is arguably more faithful to the printed text, but it still departs from the baseline. The item 4 net_worth error is a substantive rule violation, so the candidate cannot replace the baseline.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-77939527</code></div><pre>Invoice no: 77939527
 
@@ -559,9 +610,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline on every field except line item 5&#39;s description. It drops the &#34;2&#34; from &#34;Sneakers 2 Black Blue Canvas Belts&#34;, although that token is printed on the invoice. The task says to copy text as printed, and the baseline keeps the &#34;2&#34;, so the candidate is not an exact substitute despite being otherwise correct.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">line_items #5 › description: &#34;…ic Sneakers 2 Black Blue C…&#34; → &#34;…ic Sneakers Black Blue C…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate matches the baseline on every field except line item 5&#39;s description. It drops the &#34;2&#34; from &#34;Sneakers 2 Black Blue Canvas Belts&#34;, although that token is printed on the invoice. The task says to copy text as printed, and the baseline keeps the &#34;2&#34;, so the candidate is not an exact substitute despite being otherwise correct.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-67651165</code></div><pre>Invoice no: 67651165
 
@@ -584,9 +636,12 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate fills in net_worth for line 5 as 5469.38, but the invoice leaves that field blank. The rules say not to invent values and to use 0 when one is missing, so the baseline&#39;s 0 is correct. The candidate also joins the address lines with commas instead of copying them as printed, which breaks the exact-copy rule. The remaining fields match the baseline.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">client › address: &#34;8616 Flores Vista
+Markstad, PA 32021&#34; → &#34;8616 Flores Vista, Markstad, PA 32021&#34;; line_items #5 › net_worth: 0 → 5469.38; seller › address: &#34;…hele Springs
+Mendozabury,…&#34; → &#34;…hele Springs, Mendozabury,…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate fills in net_worth for line 5 as 5469.38, but the invoice leaves that field blank. The rules say not to invent values and to use 0 when one is missing, so the baseline&#39;s 0 is correct. The candidate also joins the address lines with commas instead of copying them as printed, which breaks the exact-copy rule. The remaining fields match the baseline.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-27139567</code></div><pre>Invoice no: 27139567
 
@@ -609,9 +664,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Values, dates, currency, line items and totals all match the baseline numerically. However, the candidate inserts commas into the addresses (&#39;52843 Tyler Track, Suite 591&#39; and &#39;9539 Jennifer Pass, Apt. 228&#39;) that are not in the source text, which violates the &#39;copy exactly as printed&#39; rule; the baseline joins the lines with a space. The numeric formatting such as 1.00 is equivalent in JSON, so that difference doesn&#39;t matter.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;…ennifer Pass Apt. 228 Er…&#34; → &#34;…ennifer Pass, Apt. 228 Er…&#34;; seller › address: &#34;… Tyler Track Suite 591 L…&#34; → &#34;… Tyler Track, Suite 591 L…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: Values, dates, currency, line items and totals all match the baseline numerically. However, the candidate inserts commas into the addresses (&#39;52843 Tyler Track, Suite 591&#39; and &#39;9539 Jennifer Pass, Apt. 228&#39;) that are not in the source text, which violates the &#39;copy exactly as printed&#39; rule; the baseline joins the lines with a space. The numeric formatting such as 1.00 is equivalent in JSON, so that difference doesn&#39;t matter.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-46405643</code></div><pre>Invoice no: 46405643
 
@@ -634,9 +690,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate fills in net_worth 331.5 for line item 5, but the invoice leaves that field blank. The system prompt says not to invent values and to use 0 when a value is missing, and the baseline correctly outputs 0. The other fields match the baseline, but this one is a substantive data difference in an AP extraction.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #5 › net_worth: 0 → 331.5</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate fills in net_worth 331.5 for line item 5, but the invoice leaves that field blank. The system prompt says not to invent values and to use 0 when a value is missing, and the baseline correctly outputs 0. The other fields match the baseline, but this one is a substantive data difference in an AP extraction.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-30386285</code></div><pre>Invoice no: 30386285
 
@@ -659,9 +716,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: Most fields match the baseline, including the date conversion, amounts, seller details, IBAN and line item. The client is handled differently: the baseline separates name &#34;Rogers-Brown&#34; from address &#34;USS Kaufman FPO AP 23378&#34;, while the candidate puts everything in the name and leaves the address empty. That is a substantive extraction difference that would matter to an AP team, so it fails.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;USS Kaufman FPO AP 23378&#34; → &#34;&#34;; client › name: &#34;Rogers-Brown&#34; → &#34;Rogers-Brown USS Kaufman FPO AP 23378&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: Most fields match the baseline, including the date conversion, amounts, seller details, IBAN and line item. The client is handled differently: the baseline separates name &#34;Rogers-Brown&#34; from address &#34;USS Kaufman FPO AP 23378&#34;, while the candidate puts everything in the name and leaves the address empty. That is a substantive extraction difference that would matter to an AP team, so it fails.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-59336079</code></div><pre>Invoice no: 59336079
 
@@ -685,9 +743,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate matches the baseline on every field except totals.gross: it gives 79.13, while the baseline gives 0. The system prompt says not to invent totals and to use 0 for a missing value, and the summary&#39;s gross worth is only the placeholder &#34;Total&#34;, so the baseline&#39;s 0 is correct. The candidate&#39;s 79.13 comes from the line item rather than the summary, so it is a different value and does not follow that rule.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">totals › gross: 0 → 79.13</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate matches the baseline on every field except totals.gross: it gives 79.13, while the baseline gives 0. The system prompt says not to invent totals and to use 0 for a missing value, and the summary&#39;s gross worth is only the placeholder &#34;Total&#34;, so the baseline&#39;s 0 is correct. The candidate&#39;s 79.13 comes from the line item rather than the summary, so it is a different value and does not follow that rule.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-16692901</code></div><pre>Invoice no: 16692901
 
@@ -710,9 +769,11 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate puts 284.45 as the unit net price and sets the first line&#39;s net_worth to 0. The totals (294.40 = 284.45 + 9.95) show that 284.45 is the line&#39;s net worth, so the baseline&#39;s 56.89 unit price and 284.45 net worth are the consistent reading. The candidate&#39;s first line is therefore wrong and contradicts the summary. The address formatting difference is minor.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">client › address: &#34;…Watson Knoll
+Northjoshuab…&#34; → &#34;…Watson Knoll, Northjoshuab…&#34;; line_items #1 › net_worth: 284.45 → 0; line_items #1 › unit_net_price: 56.89 → 284.45 (+1 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate puts 284.45 as the unit net price and sets the first line&#39;s net_worth to 0. The totals (294.40 = 284.45 + 9.95) show that 284.45 is the line&#39;s net worth, so the baseline&#39;s 56.89 unit price and 284.45 net worth are the consistent reading. The candidate&#39;s first line is therefore wrong and contradicts the summary. The address formatting difference is minor.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-26363966</code></div><pre>Invoice no: 26363966
 
@@ -735,9 +796,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: All numbers, dates, IDs, IBAN and totals match the baseline (3.00 vs 3 is numerically equal). But line item 2&#39;s description is wrong: the wrapped text &#34;So&#34; + &#34;ft Mat&#34; should read &#34;Soft Mat&#34;, and the candidate wrote &#34;Sofa Mat&#34;. That is a data-fidelity error in an extraction task.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">line_items #2 › description: &#34;…Area Rug Soft Mat Palm Le…&#34; → &#34;…Area Rug Sofa Mat Palm Le…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All numbers, dates, IDs, IBAN and totals match the baseline (3.00 vs 3 is numerically equal). But line item 2&#39;s description is wrong: the wrapped text &#34;So&#34; + &#34;ft Mat&#34; should read &#34;Soft Mat&#34;, and the candidate wrote &#34;Sofa Mat&#34;. That is a data-fidelity error in an extraction task.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-86602235</code></div><pre>Invoice no: 86602235
 
@@ -760,9 +822,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: The candidate matches the baseline on every number, date, ID, IBAN, currency and line item (4.00 and 4 parse to the same value). It inserts commas into both addresses (&#39;Steven Plains, East Ann&#39;, &#39;Martin Heights, Apt. 974&#39;) that are not in the source, which breaks the rule to copy addresses exactly as printed. The baseline joins the lines with a space and keeps only the printed punctuation.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;…rtin Heights Apt. 974 No…&#34; → &#34;…rtin Heights, Apt. 974 No…&#34;; seller › address: &#34;77336 Steven Plains East Ann, DC 60349&#34; → &#34;77336 Steven Plains, East Ann, DC 60349&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: The candidate matches the baseline on every number, date, ID, IBAN, currency and line item (4.00 and 4 parse to the same value). It inserts commas into both addresses (&#39;Steven Plains, East Ann&#39;, &#39;Martin Heights, Apt. 974&#39;) that are not in the source, which breaks the rule to copy addresses exactly as printed. The baseline joins the lines with a space and keeps only the printed punctuation.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-42242778</code></div><pre>Invoice no: 42242778
 
@@ -785,9 +848,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: For line item 5 the net worth is blank on the invoice, and the rules say not to invent values and to use 0 when one is missing. The baseline correctly gives 0, but the candidate computes 1574.95, which breaks that rule and changes a data value. The candidate also adds a comma to the seller address (&#34;Regina Harbors, Dylanborough&#34;) that is not in the printed text. All other fields match the baseline.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #5 › net_worth: 0 → 1574.95; seller › address: &#34;…gina Harbors Dylanboroug…&#34; → &#34;…gina Harbors, Dylanboroug…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: For line item 5 the net worth is blank on the invoice, and the rules say not to invent values and to use 0 when one is missing. The baseline correctly gives 0, but the candidate computes 1574.95, which breaks that rule and changes a data value. The candidate also adds a comma to the seller address (&#34;Regina Harbors, Dylanborough&#34;) that is not in the printed text. All other fields match the baseline.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-56282973</code></div><pre>Invoice no: 56282973
 
@@ -810,9 +874,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: All fields match the baseline except the line-item description. The PDF text splits the word across lines as &#39;Tri&#39; + &#39;bal&#39;, which the baseline correctly rejoins as &#39;Tribal&#39;. The candidate wrote &#39;Triangle&#39;, which is a wrong, altered product description in an extraction task that requires exact copying.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #1 › description: &#34;…a Carpet Tribal Hand Knotte…&#34; → &#34;…a Carpet Triangle Hand Knotte…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: All fields match the baseline except the line-item description. The PDF text splits the word across lines as &#39;Tri&#39; + &#39;bal&#39;, which the baseline correctly rejoins as &#39;Tribal&#39;. The candidate wrote &#39;Triangle&#39;, which is a wrong, altered product description in an extraction task that requires exact copying.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-10817861</code></div><pre>Invoice no: 10817861
 
@@ -835,9 +900,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: Every field matches the baseline except the line-item descriptions. The candidate keeps the PDF line-wrap artifacts (&#34;Socce r Cleats&#34;, &#34;Turtle s D L M R&#34;), while the baseline rejoins the broken words into &#34;Soccer Cleats&#34; and &#34;Turtles&#34;. The rules say to copy text exactly as printed, which arguably favors the candidate. The wrap is an extraction artifact, though, and an AP team would expect the repaired product names. The candidate&#39;s descriptions therefore do not match the baseline&#39;s substance. The quantity 2.00 is numerically equal to 2 and is fine.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #1 › description: &#34;…titaco Soccer Cleats 3.5…&#34; → &#34;…titaco Socce r Cleats 3.5…&#34;; line_items #2 › description: &#34;…Ninja Turtles D L M R 6i…&#34; → &#34;…Ninja Turtle s D L M R 6i…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: Every field matches the baseline except the line-item descriptions. The candidate keeps the PDF line-wrap artifacts (&#34;Socce r Cleats&#34;, &#34;Turtle s D L M R&#34;), while the baseline rejoins the broken words into &#34;Soccer Cleats&#34; and &#34;Turtles&#34;. The rules say to copy text exactly as printed, which arguably favors the candidate. The wrap is an extraction artifact, though, and an AP team would expect the repaired product names. The candidate&#39;s descriptions therefore do not match the baseline&#39;s substance. The quantity 2.00 is numerically equal to 2 and is fine.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-65166425</code></div><pre>Invoice no: 65166425
 
@@ -861,9 +927,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate matches the baseline everywhere except totals.gross. The invoice text has no gross total (only the label &#34;Total&#34;), so the rules require 0. The candidate computed 584.48 instead, which breaks the &#34;do not invent totals&#34; rule. It is also not the printed value, since the line gross values sum to 584.49.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">totals › gross: 0 → 584.48</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate matches the baseline everywhere except totals.gross. The invoice text has no gross total (only the label &#34;Total&#34;), so the rules require 0. The candidate computed 584.48 instead, which breaks the &#34;do not invent totals&#34; rule. It is also not the printed value, since the line gross values sum to 584.49.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-38557956</code></div><pre>Invoice no: 38557956
 
@@ -886,9 +953,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate&#39;s line-item amounts do not match the baseline. In the invoice text, the first item&#39;s 399,95 sits in the Net price column, but the baseline treats it as net worth and derives unit price 79.99. The candidate keeps it as unit_net_price 399.95 and sets net_worth to 0, which is wrong. The second item is also off: unit_net_price is 0 where the baseline has 80. Both outputs are imperfect, but the candidate&#39;s figures (399.95 per unit times 5 would not equal 439.95 gross) are inconsistent with the baseline, and it leaves fields at 0 that the baseline fills. Header, t…</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">client › address: &#34;…on Underpass Stephaniebo…&#34; → &#34;…on Underpass, Stephaniebo…&#34;; line_items #1 › net_worth: 399.95 → 0; line_items #1 › unit_net_price: 79.99 → 399.95 (+1 more)</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate&#39;s line-item amounts do not match the baseline. In the invoice text, the first item&#39;s 399,95 sits in the Net price column, but the baseline treats it as net worth and derives unit price 79.99. The candidate keeps it as unit_net_price 399.95 and sets net_worth to 0, which is wrong. The second item is also off: unit_net_price is 0 where the baseline has 80. Both outputs are imperfect, but the candidate&#39;s figures (399.95 per unit times 5 would not equal 439.95 gross) are inconsistent with the baseline, and it leaves fields at 0 that the baseline fills. Header, t…</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-72677375</code></div><pre>Invoice no: 72677375
 
@@ -911,9 +979,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: All numbers, dates, parties, IBAN and totals match the baseline, including the same handling of the missing quantity and net worth. But the candidate&#39;s line 1 description reads &#39;Hand and Knotted Silk Rugs 079B&#39;, while the correct reconstruction is &#39;Hand Knotted&#39; (the truncated &#39;H&#39; joins with &#39;and&#39;). That is a factual extraction error, and the candidate handled the similar splits &#39;Ta&#39;+&#39;ssel&#39; and &#39;H&#39;+&#39;anging&#39; correctly.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">line_items #1 › description: &#34;… Scene Hand Knotted Silk…&#34; → &#34;… Scene Hand and Knotted Silk…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All numbers, dates, parties, IBAN and totals match the baseline, including the same handling of the missing quantity and net worth. But the candidate&#39;s line 1 description reads &#39;Hand and Knotted Silk Rugs 079B&#39;, while the correct reconstruction is &#39;Hand Knotted&#39; (the truncated &#39;H&#39; joins with &#39;and&#39;). That is a factual extraction error, and the candidate handled the similar splits &#39;Ta&#39;+&#39;ssel&#39; and &#39;H&#39;+&#39;anging&#39; correctly.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-92627663</code></div><pre>Invoice no: 92627663
 
@@ -936,9 +1005,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: All amounts, dates, IDs, IBAN and line items match the baseline. The candidate&#39;s addresses differ: it inserts commas (&#34;81477 April Extensions, Debraborough, RI 59743&#34;) where the source has none between street and city, though the source spans two lines. This conflicts with the rule to copy addresses exactly as printed. The baseline joins the lines with a space only, so it is the more faithful of the two.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;903 Rowe Parks Carrieburgh, AR 83973&#34; → &#34;903 Rowe Parks, Carrieburgh, AR 83973&#34;; seller › address: &#34;…l Extensions Debraboroug…&#34; → &#34;…l Extensions, Debraboroug…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All amounts, dates, IDs, IBAN and line items match the baseline. The candidate&#39;s addresses differ: it inserts commas (&#34;81477 April Extensions, Debraborough, RI 59743&#34;) where the source has none between street and city, though the source spans two lines. This conflicts with the rule to copy addresses exactly as printed. The baseline joins the lines with a space only, so it is the more faithful of the two.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-56414170</code></div><pre>Invoice no: 56414170
 
@@ -961,9 +1031,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The candidate matches the baseline on every field except line-item quantity, where it gives 0 and the baseline gives 5. Quantity is not printed, but it follows from net worth divided by unit price (114.75 / 22.95 = 5). A quantity of 0 contradicts the line&#39;s own net worth, so the extraction is not interchangeable with the baseline.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #1 › quantity: 5 → 0</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The candidate matches the baseline on every field except line-item quantity, where it gives 0 and the baseline gives 5. Quantity is not printed, but it follows from net worth divided by unit price (114.75 / 22.95 = 5). A quantity of 0 contradicts the line&#39;s own net worth, so the extraction is not interchangeable with the baseline.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-76533932</code></div><pre>Invoice no: 76533932
 
@@ -986,9 +1057,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 2/5: The numbers, dates, IDs and structure match the baseline, but three of the four descriptions are wrong. The candidate kept the PDF line-wrap break as a stray space inside words (&#34;D ress&#34;, &#34;K nit&#34;, &#34;Flo ral&#34;). The baseline correctly rejoined them as &#34;Dress&#34;, &#34;Knit&#34; and &#34;Floral&#34;. This corrupts extracted data that an accounts-payable team would use, so the candidate cannot replace the baseline.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 2/5</span><span class="what">line_items #1 › description: &#34;…Sleeveless Dress WOMENS …&#34; → &#34;…Sleeveless D ress WOMENS …&#34;; line_items #2 › description: &#34;…ther Black Knit Dress Si…&#34; → &#34;…ther Black K nit Dress Si…&#34;; line_items #3 › description: &#34;…ockets &amp; Floral Sleeves …&#34; → &#34;…ockets &amp; Flo ral Sleeves …&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 2/5: The numbers, dates, IDs and structure match the baseline, but three of the four descriptions are wrong. The candidate kept the PDF line-wrap break as a stray space inside words (&#34;D ress&#34;, &#34;K nit&#34;, &#34;Flo ral&#34;). The baseline correctly rejoined them as &#34;Dress&#34;, &#34;Knit&#34; and &#34;Floral&#34;. This corrupts extracted data that an accounts-payable team would use, so the candidate cannot replace the baseline.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-67156751</code></div><pre>Invoice no: 67156751
 
@@ -1011,9 +1083,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: All values match the baseline except the second line item description. The candidate kept the PDF line-break artifact and wrote &#34;Soccer C leats&#34; where the baseline has &#34;Soccer Cleats&#34;. That is a text error in the description, and the other fields (numbers, dates, IDs, totals) are equivalent.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">line_items #2 › description: &#34;… Jr Soccer Cleats Size 2…&#34; → &#34;… Jr Soccer C leats Size 2…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All values match the baseline except the second line item description. The candidate kept the PDF line-break artifact and wrote &#34;Soccer C leats&#34; where the baseline has &#34;Soccer Cleats&#34;. That is a text error in the description, and the other fields (numbers, dates, IDs, totals) are equivalent.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-64103969</code></div><pre>Invoice no: 64103969
 
@@ -1036,9 +1109,10 @@ No.   Description                                   Qty    UM     Net price   Ne
 </details>
 </div>
 <div class="fail">
-<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="why">Grader scored it 3/5: All numbers, dates, IDs, currency and totals match the baseline. However, the candidate writes the second item description as &#34;Mandar in Collar&#34;, leaving the line-wrap split in place, while the baseline correctly rejoins it as &#34;Mandarin Collar&#34;. The added commas in the addresses are a harmless formatting difference.</span></div>
+<div class="fail-head"><span><strong>Haiku 5.5</strong></span><span>invoice-extraction</span><span class="count">1 request</span><span class="score">scored 3/5</span><span class="what">client › address: &#34;6481 Brenda Mills Medinaville, AR 71900&#34; → &#34;6481 Brenda Mills, Medinaville, AR 71900&#34;; line_items #2 › description: &#34;…ess L Mandarin Collar&#34; → &#34;…ess L Mandar in Collar&#34;; seller › address: &#34;…nzalez Parks Lake Peterm…&#34; → &#34;…nzalez Parks, Lake Peterm…&#34;</span></div>
 <details>
-<summary>Show 1 example</summary>
+<summary>Why, and the example</summary>
+<p class="grader">Grader scored it 3/5: All numbers, dates, IDs, currency and totals match the baseline. However, the candidate writes the second item description as &#34;Mandar in Collar&#34;, leaving the line-wrap split in place, while the baseline correctly rejoins it as &#34;Mandarin Collar&#34;. The added commas in the addresses are a harmless formatting difference.</p>
 <div class="example">
 <div><div class="label">Request <code>invoice-14037981</code></div><pre>Invoice no: 14037981
 
@@ -1062,7 +1136,7 @@ No.   Description                                   Qty    UM     Net price   Ne
 </div>
 <div class="help">
 <h3>What counts as a failure</h3>
-<p>An answer <strong>fails</strong> when it is not as good as your original: the <strong>grader</strong> (Sonnet 5.5) marked it down, or it broke the format your app relies on. Identical failures are grouped; open a group to see the <strong>request</strong>, <strong>your original answer</strong> and the <strong>cheaper model's answer</strong> side by side.</p>
+<p>Each line is one failed answer: <strong>what was different</strong> from your original (field: original → cheaper model), or what broke. Open it for the grader's reason and the request and both answers side by side.</p>
 <h3>Errors</h3>
 <p>Requests that errored, expired or were canceled have no answer to grade. They are counted separately, never as failures.</p>
 </div>
@@ -1099,6 +1173,20 @@ No.   Description                                   Qty    UM     Net price   Ne
       }
     });
   }
+  // A "?" beside a section heading opens that section's help only.
+  document.querySelectorAll("button.help-q").forEach(function (q) {
+    q.addEventListener("click", function (event) {
+      event.preventDefault(); // inside <summary>: don't fold the section
+      event.stopPropagation();
+      var part = q.closest("details.part");
+      if (!part) return;
+      part.open = true;
+      var on = part.classList.toggle("help-open");
+      q.setAttribute("aria-pressed", on ? "true" : "false");
+      var help = part.querySelector(".help");
+      if (on && help) help.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  });
   document.querySelectorAll("[data-sort]").forEach(function (button) {
     button.addEventListener("click", function () {
       var key = button.getAttribute("data-sort");

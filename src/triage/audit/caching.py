@@ -31,6 +31,7 @@ WITH eligible AS (
 ), priced AS (
     SELECT
         prompt_hash, model, n, cacheable,
+        cost AS request_cost,
         cacheable * input_rate AS current_cost,
         cacheable * input_rate
             * CASE WHEN rn = 1 OR ts - prev_ts > $ttl THEN $write_mult ELSE read_mult END
@@ -52,6 +53,7 @@ SELECT
     histogram(CAST(floor(ts / 3600) AS BIGINT) % 24) AS hours,
     any_value(n)                        AS requests,
     any_value(cacheable)                AS cacheable_tokens,
+    sum(request_cost)                   AS request_cost,
     sum(current_cost)                   AS current_cost,
     sum(cached_cost)                    AS cached_cost,
     sum(current_cost) - sum(cached_cost) AS savings
@@ -75,13 +77,17 @@ def find(db: UsageDb, thresholds: AuditThresholds, write_mult: Decimal) -> list[
     return [
         UncachedRepeat(
             system_prompt_hash=r["prompt_hash"],
-            label=r["label"],
+            # Without an alias, name the prompt after what sends it, not its hash.
+            label=r["label"]
+            if r["label"] != r["prompt_hash"]
+            else f"{', '.join(r['features'])} instructions",
             features=r["features"],
             api_keys=r["api_keys"],
             seen=db.seen(r),
             model=r["model"],
             requests=r["requests"],
             cacheable_tokens=r["cacheable_tokens"],
+            request_cost=db.usd(r["request_cost"] or 0),
             current_cost=db.usd(r["current_cost"]),
             cached_cost=db.usd(r["cached_cost"]),
             estimated_savings=db.usd(r["savings"]),

@@ -9,7 +9,7 @@ from triage.ci import args
 from triage.ci.args import ActionInputs, InputError, build_argv
 
 BASE = ["simulate", "replay.jsonl", "--target", "claude-haiku-5-5"]
-GATE = ["--yes", "--min-pass-rate", "0.9", "--output-dir", "triage-reports"]
+GATE = ["--yes", "--min-pass-rate", "0.9", "--min-requests", "20", "--output-dir", "triage-reports"]
 
 
 def env(**values: str) -> dict[str, str]:
@@ -63,6 +63,18 @@ def test_min_pass_rate_is_passed_through(raw, expected):
     assert built[built.index("--min-pass-rate") + 1] == expected
 
 
+@pytest.mark.parametrize(("raw", "expected"), [("", "20"), ("50", "50"), (" 1 ", "1")])
+def test_min_requests_is_passed_through_with_a_default_of_20(raw, expected):
+    built = argv(MIN_REQUESTS=raw)
+    assert built[built.index("--min-requests") + 1] == expected
+
+
+def test_the_action_default_matches_the_cli_default():
+    from triage.simulate.stats import DEFAULT_MIN_REQUESTS
+
+    assert args.DEFAULT_MIN_REQUESTS == DEFAULT_MIN_REQUESTS
+
+
 @pytest.mark.parametrize(
     "targets",
     [
@@ -93,6 +105,9 @@ def test_replay_glob_and_output_dir_are_single_arguments():
         ({"SAMPLE": "0"}, "sample:"),
         ({"MIN_PASS_RATE": "high"}, "min-pass-rate must be a number"),
         ({"MIN_PASS_RATE": "1.5"}, "min-pass-rate:"),
+        ({"MIN_REQUESTS": "many"}, "min-requests must be a whole number"),
+        ({"MIN_REQUESTS": "0"}, "min-requests:"),
+        ({"MIN_REQUESTS": "2.5"}, "min-requests must be a whole number"),
         ({"VOLUME": "ticket-routing"}, "volume lines must be FEATURE=N"),
         ({"VOLUME": "=40"}, "volume lines must be FEATURE=N"),
         ({"NO_JUDGE": "true", "JUDGE_MODEL": "claude-opus-5-5"}, "not both"),

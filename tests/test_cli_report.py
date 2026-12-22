@@ -111,7 +111,10 @@ def test_no_outcomes_skips_them(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize(
     "flags",
-    [[], ["--min-pass-rate", "0.04", "--volume", "summarise=40,000"]],
+    [
+        [],
+        ["--min-pass-rate", "0.04", "--min-requests", "1", "--volume", "summarise=40,000"],
+    ],
     ids=["defaults", "bar-and-volume"],
 )
 def test_report_rebuilds_the_same_reports_without_a_client(monkeypatch, tmp_path, flags):
@@ -147,9 +150,14 @@ def test_report_without_replay_still_renders_in_place(monkeypatch, tmp_path):
 def test_report_in_place_with_no_flags_redraws_the_original(monkeypatch, tmp_path):
     """The run's bar, volumes and replay file are saved, so nothing is silently lost."""
     run_dir = tmp_path / "run"
-    _paid_run(monkeypatch, run_dir, "--min-pass-rate", "0.04", "--volume", "summarise=40,000")
+    _paid_run(
+        monkeypatch,
+        run_dir,
+        *("--min-pass-rate", "0.04", "--min-requests", "1", "--volume", "summarise=40,000"),
+    )
     md, html = _read(run_dir / MD), _read(run_dir / HTML)
     assert "40,000" in md
+    assert "Too few (" not in md
     forbid_client(monkeypatch)
 
     result = _report(str(run_dir))
@@ -159,6 +167,7 @@ def test_report_in_place_with_no_flags_redraws_the_original(monkeypatch, tmp_pat
     assert _read(run_dir / HTML) == html
     said = " ".join(result.output.split())
     assert "Quality bar 4.0%" in said
+    assert "at least 1 graded requests to pass" in said
     assert "summarise=40,000" in said
 
 
@@ -188,6 +197,22 @@ def test_report_changes_the_bar(monkeypatch, tmp_path):
     assert result.exit_code == 0, result.output
     assert _read(tmp_path / "low" / HTML) != _read(run_dir / HTML)
     assert "25%" in _read(tmp_path / "low" / MD)
+
+
+def test_report_changes_the_minimum_requests(monkeypatch, tmp_path):
+    run_dir = tmp_path / "run"
+    _paid_run(monkeypatch, run_dir)
+    forbid_client(monkeypatch)
+    # The fixture grades a handful of requests per feature: too few for the default 20.
+    assert "Too few (" in _read(run_dir / MD)
+
+    result = _report(str(run_dir), "--min-requests", "1", "-o", str(tmp_path / "one"))
+
+    assert result.exit_code == 0, result.output
+    assert "Too few (" not in _read(tmp_path / "one" / MD)
+    assert "at least 1 graded requests to pass" in " ".join(result.output.split())
+    said = " ".join(_report(str(run_dir), "-o", str(tmp_path / "again")).output.split())
+    assert "at least 20 (default) graded requests to pass" in said
 
 
 def test_report_accepts_the_json_file_itself(monkeypatch, tmp_path):

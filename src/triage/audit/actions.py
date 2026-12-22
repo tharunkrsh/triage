@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from triage.audit.models import Action, CliffGroup, SwitchCandidate, UncachedRepeat
+from triage.model_names import display_name
 
 
 def switch_detail(s: SwitchCandidate) -> str:
@@ -12,23 +13,31 @@ def switch_detail(s: SwitchCandidate) -> str:
     share = f"{s.saving_share:.0%}"
     fast = " (and without fast mode, which it lacks)" if s.fast_dropped else ""
     verdict = None if s.evidence is None else s.evidence.verdict
+    model, target = display_name(s.model), display_name(s.target)
     if verdict == "holds":
         return (
-            f"Switch to {s.target}: tested on your requests, quality holds "
+            f"Switch to {target}: tested on your requests, quality holds "
             f"and it costs {share} less{fast}"
         )
     if verdict == "below":
         return (
-            f"Keep {s.model} for now: {s.target} costs {share} less{fast} "
+            f"Keep {model} for now: {target} costs {share} less{fast} "
             "but fell below your quality bar when tested"
+        )
+    if verdict == "too_few" and s.evidence is not None:
+        ev = s.evidence
+        return (
+            f"Test {target} on more requests: only {ev.n:,} of the {ev.min_requests:,} needed "
+            f"{'was' if ev.n == 1 else 'were'} graded, so it is not a pass or a fail yet. "
+            f"It costs {share} less{fast}"
         )
     if verdict == "unrated":
         return (
-            f"{s.target} was tested on your requests and costs {share} less{fast}; "
+            f"{target} was tested on your requests and costs {share} less{fast}; "
             "add --min-pass-rate to judge whether its quality holds"
         )
     return (
-        f"Test {s.target} with triage simulate: the same tokens would cost {share} less "
+        f"Test {target} with triage simulate: the same tokens would cost {share} less "
         f"if quality holds{fast}"
     )
 
@@ -56,6 +65,7 @@ def rank(
                     f"(used by {', '.join(f.features)})"
                 ),
                 estimated_savings=f.estimated_savings,
+                current_cost=f.request_cost,
             )
             for f in uncached
         ]
@@ -70,6 +80,7 @@ def rank(
                     f"(these averaged {g.avg_prompt_tokens:,}), or route them to another model"
                 ),
                 estimated_savings=g.estimated_savings,
+                current_cost=g.actual_cost,
             )
             for g in cliffs
         ]
@@ -81,6 +92,7 @@ def rank(
                 requests=s.requests,
                 detail=switch_detail(s),
                 estimated_savings=s.estimated_savings,
+                current_cost=s.current_cost,
                 untested=True,
             )
             for s in switches

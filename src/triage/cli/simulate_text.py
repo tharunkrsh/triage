@@ -51,8 +51,7 @@ def print_noise_floor(view: SimulationView) -> None:
         return
     console.print("[bold]Noise floor[/bold] (your current model against itself; the bar stays):")
     for nf in view.noise_floor:
-        flag = f" [yellow]{escape(nf.flag)}[/yellow]" if nf.flag else ""
-        console.print(f"  - {escape(nf.feature)}: {escape(nf.text)}{flag}")
+        console.print(f"  - {escape(nf.feature)}: {escape(nf.text)}")
 
 
 def noise_floor_line(sim_plan: SimulationPlan) -> str | None:

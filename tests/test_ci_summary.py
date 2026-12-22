@@ -10,8 +10,8 @@ REPORT = (
 ).read_text(encoding="utf-8")
 FAILED_LOG = (
     "Simulation results\n"
-    "\x1b[31mbelow --min-pass-rate:\x1b[0m claude-haiku-5-5 lower bound 0.575 < 0.9\n"
-    "below --min-pass-rate: claude-sonnet-5-5 lower bound 0.474 < 0.9\n"
+    "\x1b[31mbelow --min-pass-rate:\x1b[0m claude-haiku-5-5 pass rate 0.607 < 0.9\n"
+    "below --min-pass-rate: claude-sonnet-5-5 pass rate 0.647 < 0.9\n"
 )
 
 
@@ -27,7 +27,7 @@ def test_passed_gate_leads_with_the_verdict_then_next_steps_and_summary():
     assert lines[0] == "### triage simulate gate"
     assert lines[2].startswith("**Gate passed.**")
     assert text.index("#### What to do next") < text.index("#### Summary")
-    assert "- **Keep ticket-routing on Opus 5.5.** The cheaper models didn't hold up:" in text
+    assert "- **Keep ticket-routing on Opus 5.5.** No cheaper model reached your 90% bar:" in text
     assert "| Requests tested | 300 |" in text
     assert "`triage-pr-check` artifact" in text
 
@@ -42,9 +42,43 @@ def test_summary_is_short():
 def test_failed_gate_lists_each_model_below_the_bar_without_colour_codes():
     text = build(outcome="failure", log=FAILED_LOG)
     assert "**Gate failed.** Below the 0.9 bar" in text
-    assert "- `claude-haiku-5-5 lower bound 0.575 < 0.9`" in text
-    assert "- `claude-sonnet-5-5 lower bound 0.474 < 0.9`" in text
+    assert "- `claude-haiku-5-5 pass rate 0.607 < 0.9`" in text
+    assert "- `claude-sonnet-5-5 pass rate 0.647 < 0.9`" in text
     assert "\x1b" not in text
+
+
+def test_too_few_tested_fails_the_gate_with_how_many_are_needed():
+    log = (
+        "\x1b[31mtoo few tested:\x1b[0m claude-haiku-5-5 (2 of 20): grade at least 20 requests\n"
+        + FAILED_LOG.splitlines()[2]
+        + "\n"
+    )
+    text = summary.build_summary(
+        outcome="failure", bar="0.9", report=None, log=log, artifact="a", least="20"
+    )
+    assert "**Gate failed.**" in text
+    assert "Too few tested (it needs at least 20 graded requests):" in text
+    assert "- `claude-haiku-5-5 (2 of 20): grade at least 20 requests`" in text
+    assert "Below the 0.9 bar:" in text
+    assert "- `claude-sonnet-5-5 pass rate 0.647 < 0.9`" in text
+    assert "\x1b" not in text
+
+
+def test_passed_gate_names_the_minimum_requests():
+    text = summary.build_summary(
+        outcome="success", bar="0.9", report=None, log="", artifact="a", least="50"
+    )
+    assert "on at least 50 graded requests" in text
+
+
+def test_main_reads_the_minimum_from_the_action_input(tmp_path, capsysbinary):
+    env = {
+        "TRIAGE_ACTION_OUTCOME": "success",
+        "TRIAGE_ACTION_MIN_REQUESTS": "30",
+        "TRIAGE_ACTION_OUTPUT_DIR": str(tmp_path / "missing"),
+    }
+    assert summary.main(env) == 0
+    assert b"on at least 30 graded requests" in capsysbinary.readouterr().out
 
 
 def test_a_failure_without_gate_lines_is_an_error_not_a_gate_verdict():
@@ -83,7 +117,7 @@ def test_main_appends_to_the_step_summary(tmp_path):
     assert code == 0
     text = target.read_text(encoding="utf-8")
     assert text.startswith("earlier step\n### triage simulate gate")
-    assert "claude-haiku-5-5 lower bound 0.575" in text
+    assert "claude-haiku-5-5 pass rate 0.607" in text
     assert "`triage-reports` artifact" in text  # the default artifact name
 
 

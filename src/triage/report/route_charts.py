@@ -26,8 +26,8 @@ from triage.report.simulate_charts import (
 from triage.route.models import RouteMetrics
 from triage.simulate.models import WilsonInterval
 
-RADIUS = 6
-CAP = 5
+RADIUS = 4
+CAP = 4
 X_SHARES = (0.0, 0.25, 0.5, 0.75, 1.0)
 
 Role = Literal["router", "oracle", "all", "none"]

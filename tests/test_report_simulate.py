@@ -381,17 +381,18 @@ def test_savings_compare_with_the_logged_model_per_1000_requests():
         assert "Opus 5.5" in report and "Haiku 5.5" in report
         assert "$10.00 → $1.00" in report  # per 1,000 requests
         assert "90%" in report  # cheaper
-    assert "Biggest safe saving · summarise" in html
+    assert "Switch · summarise" in html
     assert "Opus 5.5 → Haiku 5.5" in html
-    assert "Biggest safe saving, quality held" in html
+    assert "Biggest saving that passed" in html
     assert "$9.00 per 1,000 requests" in _visible(html)
 
 
 @pytest.mark.parametrize(
     ("passes", "bar", "verdict"),
-    [(60, None, "Safe"), (55, None, "Not safe"), (55, 0.8, "Safe")],
+    # 55/60 = 92% passes a 90% bar even though its likely range dips under it
+    [(60, None, "Pass"), (55, None, "Pass"), (53, None, "Fail"), (53, 0.85, "Pass")],
 )
-def test_safe_means_the_low_end_reaches_the_bar(passes, bar, verdict):
+def test_pass_means_the_measured_rate_reaches_the_bar(passes, bar, verdict):
     result, outcomes = _feature(passes, 60)
 
     html = sim_report.render_html(result, outcomes, min_pass_rate=bar)
@@ -401,14 +402,14 @@ def test_safe_means_the_low_end_reaches_the_bar(passes, bar, verdict):
     assert f"| {verdict} |" in markdown
 
 
-def test_no_safe_switch_says_so():
-    result, outcomes = _feature(3, 10)
+def test_no_passing_switch_says_so():
+    result, outcomes = _feature(6, 20)
 
     html = sim_report.render_html(result, outcomes)
 
-    assert "Keep the current model" in html  # 3/10 isn't even borderline
-    assert "Biggest safe saving:" not in html
-    assert "Typical saving if you switch" in html  # a number, labelled not proven safe
+    assert "Keep the current model" in html
+    assert "Biggest saving that passed" not in html
+    assert "Typical saving if you switch anyway" in html  # a number, labelled as failing
 
 
 def test_likely_range_and_agreement_are_hidden_until_asked_for():
@@ -540,7 +541,8 @@ def test_write_simulation_reports_writes_markdown_html_and_json(tmp_path):
     assert written.json == tmp_path / "triage-simulate.json"
     markdown, html = (path.read_text(encoding="utf-8") for path in (written.md, written.html))
     assert markdown == sim_report.render_markdown(result, outcomes)
-    assert "<h1>Can a cheaper model do the job?</h1>" in html
+    title = '<span class="kind kind-simulate">triage simulate</span>Can a cheaper model'
+    assert f"<h1>{title} do the job?</h1>" in html
     assert load_simulation(written.json) == result
 
 
@@ -572,12 +574,11 @@ def test_biggest_unproven_saving_gets_its_own_tile():
 
     html, markdown = _render_both(result, outcomes)
 
-    assert "Biggest saving, quality not held" in html
+    assert "Biggest saving, but quality fell short" in html
     assert "summarise · 30/60 passed" in html
-    assert "Your call" not in html
     safe = "$6.00 per 1,000 requests: summarise: Opus 5.5 → Sonnet 5.5"
-    assert f"| Biggest safe saving, quality held | {safe} |" in markdown
-    assert "| Biggest saving, quality not held | $9.00 per 1,000 requests" in markdown
+    assert f"| Biggest saving that passed | {safe} |" in markdown
+    assert "| Biggest saving, but quality fell short | $9.00 per 1,000 requests" in markdown
 
 
 def test_no_unproven_tile_when_the_biggest_saving_is_safe():
@@ -614,9 +615,10 @@ def test_how_to_read_is_hidden_help_under_each_section():
     html = sim_report.render_html(result, outcomes)
 
     assert 'class="help-toggle"' in html
-    assert html.count('<div class="help">') == 5  # summary, savings, results, insights, failures
-    # + "What to do next", which has no help box: it is the plain-language part already
+    # summary, what to do next, savings, results, insights, failures: each with its own "?"
+    assert html.count('<div class="help">') == 6
     assert html.count('<details class="part"') == 6
+    assert html.count('class="help-q"') == 6
     assert '<p class="intro">' in html
 
 
@@ -650,7 +652,8 @@ def test_intro_is_plain_language():
     result = summarize_simulation(outcomes, targets=[HAIKU], judge_model=SONNET)
 
     for report in _render_both(result, outcomes):
-        assert "compared with the one your current model gave" in report
-        assert "An independent AI judge reviews every answer blind" in report
-        assert "Sonnet 5.5" not in report.split("##")[0].split("<details")[0]  # no model named
-        assert "valid JSON" not in report.split("##")[0]
+        intro = report.split("##")[0].split("<details")[0]
+        assert "The cheaper model" in intro and "Haiku 5.5" in intro  # who answered
+        assert "your current model" in intro  # no logged model to name here
+        assert "by an AI judge (Sonnet 5.5) that didn't know which model wrote it" in intro
+        assert "valid JSON" not in intro
