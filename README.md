@@ -5,14 +5,16 @@
   </picture>
 </h1>
 
-**Cut your Claude API bill, and know before you switch models whether quality holds.**
+**Cut your Claude API bill, and test a cheaper model on your real requests before you switch.**
 
 ## The problem
 
 Most apps on the Claude API send every request to one model, picked early and never
-revisited. They also pay for waste nobody sees: the same long instructions resent without
-prompt caching, `max_tokens` set far above what answers use, requests that cross a
-long-context price tier.
+revisited. They also pay for waste nobody sees:
+
+- the same long instructions resent with every request, without prompt caching
+- `max_tokens` set far above what answers actually use
+- requests that cross a long-context price tier
 
 A smaller model is far cheaper (Haiku 5.5 costs a fortieth of Opus 5.5 per token), but
 switching is a gamble. If answers get worse, you usually find out from your users.
