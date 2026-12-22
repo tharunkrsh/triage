@@ -13,9 +13,22 @@ from typing import Annotated
 import typer
 from rich.markup import escape
 
-from triage.cli._app import app
-from triage.cli._common import console, echo_written, fail, print_issues
-from triage.cli.simulate import parse_volumes, print_next_steps, print_noise_floor
+from triage.cli._app import HelpCommand, app
+from triage.cli._common import (
+    INPUT_PANEL,
+    OUTPUT_PANEL,
+    console,
+    echo_written,
+    fail,
+    print_issues,
+)
+from triage.cli.simulate import (
+    BAR_PANEL,
+    MONTHLY_PANEL,
+    parse_volumes,
+    print_next_steps,
+    print_noise_floor,
+)
 from triage.ingest import load
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import pct
@@ -53,7 +66,18 @@ def _print_settings(
     )
 
 
-@app.command()
+REPORT_EPILOG = """\
+[bold]Examples[/bold]
+  # Redraw the run's own report, in the newest layout
+  triage report reports/
+  # Try a stricter bar and real monthly volumes
+  triage report reports/ --min-pass-rate 0.95 --volume ticket-routing=40000
+  # The replay file has moved since the run
+  triage report reports/ --replay replays/tickets.jsonl
+Docs: https://github.com/tharunkrsh/triage#report-options"""
+
+
+@app.command(cls=HelpCommand, epilog=REPORT_EPILOG)
 def report(
     folder: Annotated[
         Path,
@@ -67,8 +91,32 @@ def report(
         typer.Option(
             "--replay",
             metavar="FILE_OR_GLOB",
-            help="The replay file the run used: adds request text to failure examples "
-            "and the caching / Batch API tips. Default: the path the run read it from.",
+            rich_help_panel=INPUT_PANEL,
+            help="The replay file the run used: adds request text to the failure examples and "
+            "the caching and Batch API tips. Default: the path the run read it from.",
+        ),
+    ] = None,
+    min_pass_rate: Annotated[
+        float | None,
+        typer.Option(
+            "--min-pass-rate",
+            metavar="RATE",
+            min=0.0,
+            max=1.0,
+            rich_help_panel=BAR_PANEL,
+            help="The bar (0 to 1) a switch must reach. Default: the run's --min-pass-rate, "
+            "else 0.9.",
+        ),
+    ] = None,
+    min_requests: Annotated[
+        int | None,
+        typer.Option(
+            "--min-requests",
+            metavar="N",
+            min=1,
+            rich_help_panel=BAR_PANEL,
+            help="Graded requests a switch needs before it can pass; fewer is 'too few "
+            f"tested'. Default: the run's --min-requests, else {DEFAULT_MIN_REQUESTS}.",
         ),
     ] = None,
     volume: Annotated[
@@ -76,7 +124,8 @@ def report(
         typer.Option(
             "--volume",
             metavar="FEATURE=N",
-            help="Requests a month for a feature, for the monthly savings; repeat per "
+            rich_help_panel=MONTHLY_PANEL,
+            help="Requests a month for one feature, for the monthly savings. Repeat per "
             "feature. Default: the run's --volume, else 1,000 a month.",
         ),
     ] = None,
@@ -85,35 +134,27 @@ def report(
         typer.Option(
             "--usage",
             metavar="PATH",
-            help="Usage log or Console export: report savings in real dollars over its period. "
-            "Default: the run's --usage.",
-        ),
-    ] = None,
-    min_pass_rate: Annotated[
-        float | None,
-        typer.Option(
-            "--min-pass-rate",
-            min=0.0,
-            max=1.0,
-            help="Quality bar a switch must clear, as a proportion. Default: the run's "
-            "--min-pass-rate, else 0.9.",
-        ),
-    ] = None,
-    min_requests: Annotated[
-        int | None,
-        typer.Option(
-            "--min-requests",
-            min=1,
-            help="Graded requests a switch needs before it can pass; fewer is 'too few "
-            f"tested'. Default: the run's --min-requests, else {DEFAULT_MIN_REQUESTS}.",
+            rich_help_panel=MONTHLY_PANEL,
+            help="Usage log or Console export: the headline savings become real dollars over "
+            "its period. Default: the run's --usage.",
         ),
     ] = None,
     output_dir: Annotated[
         Path | None,
-        typer.Option("--output-dir", "-o", help="Where to write the reports (default: FOLDER)."),
+        typer.Option(
+            "--output-dir",
+            "-o",
+            metavar="DIR",
+            rich_help_panel=OUTPUT_PANEL,
+            help="Folder for the reports; created if missing. Default: FOLDER.",
+        ),
     ] = None,
 ) -> None:
-    """Rebuild the simulate reports from a saved run: no API key, no network, no cost."""
+    """Redraw a saved simulate run's reports, for example with another bar. Offline, free.
+
+    Reads FOLDER's saved results and writes triage-simulate.md and .html again. Needs no
+    API key and no network. Every flag left out falls back to what the run used.
+    """
     given_volumes = None if volume is None else parse_volumes(volume)
     try:
         run = open_run(folder)

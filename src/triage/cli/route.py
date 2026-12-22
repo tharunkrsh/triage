@@ -17,8 +17,8 @@ from typing import Annotated
 import typer
 from rich.markup import escape
 
-from triage.cli._app import app
-from triage.cli._common import console, echo_written, fail, print_issues
+from triage.cli._app import HelpCommand, app
+from triage.cli._common import OUTPUT_PANEL, console, echo_written, fail, print_issues
 from triage.pricing import PricingTable, UnknownModelError
 from triage.report.format import model_name
 from triage.report.json_out import SIMULATE_JSON
@@ -76,7 +76,21 @@ def _load(
     )
 
 
-@app.command()
+LEARN_PANEL = "What to learn"
+CHECK_PANEL = "Quality and validation"
+
+ROUTE_EPILOG = """\
+[bold]Examples[/bold]
+  # One-time setup in a clone: the optional scikit-learn extra
+  uv sync --extra route
+  # Learn which invoice requests Haiku 5.5 can take
+  triage route reports/ --candidate haiku-5-5 --feature invoice-extraction
+  # A stricter quality bar, written somewhere else
+  triage route reports/ --min-quality 0.95 -o router/
+Docs: https://github.com/tharunkrsh/triage#route-options"""
+
+
+@app.command(cls=HelpCommand, epilog=ROUTE_EPILOG)
 def route(
     folder: Annotated[
         Path,
@@ -85,52 +99,96 @@ def route(
             help=f"Folder a simulate run wrote: {SIMULATE_JSON} and {OUTCOMES_JSONL}.",
         ),
     ],
-    replay: Annotated[
-        str | None,
-        typer.Option(
-            "--replay",
-            metavar="FILE_OR_GLOB",
-            help="The replay file the run used, for the request text and logged costs. "
-            "Default: the path the run read it from.",
-        ),
-    ] = None,
     candidate: Annotated[
         str | None,
         typer.Option(
-            "--candidate", metavar="MODEL", help="The cheaper model to route to (if several)."
+            "--candidate",
+            metavar="MODEL",
+            rich_help_panel=LEARN_PANEL,
+            help="The cheaper model to route to. Needed only if the run tested several.",
         ),
     ] = None,
     feature: Annotated[
         str | None,
-        typer.Option("--feature", metavar="NAME", help="The feature to learn (if several)."),
+        typer.Option(
+            "--feature",
+            metavar="NAME",
+            rich_help_panel=LEARN_PANEL,
+            help="The feature to learn. Needed only if the run has several.",
+        ),
     ] = None,
     prompt_version: Annotated[
         str | None,
         typer.Option(
             "--prompt-version",
             metavar="VERSION",
-            help="The prompt version to learn (if the feature ran several; never pooled).",
+            rich_help_panel=LEARN_PANEL,
+            help="The prompt version to learn. Needed only if the feature ran several; they are "
+            "never pooled.",
+        ),
+    ] = None,
+    replay: Annotated[
+        str | None,
+        typer.Option(
+            "--replay",
+            metavar="FILE_OR_GLOB",
+            rich_help_panel=LEARN_PANEL,
+            help="The replay file the run used, for the request text and logged costs. "
+            "Default: the path the run read it from.",
         ),
     ] = None,
     min_quality: Annotated[
         float,
         typer.Option(
             "--min-quality",
+            metavar="RATE",
             min=0.0,
             max=1.0,
-            help="Quality the routed traffic must keep, as a proportion.",
+            show_default=False,
+            rich_help_panel=CHECK_PANEL,
+            help="Quality (0 to 1) the routed traffic must keep. Default: 0.9.",
         ),
     ] = 0.9,
     folds: Annotated[
-        int, typer.Option("--folds", min=2, max=20, help="Cross-validation folds.")
+        int,
+        typer.Option(
+            "--folds",
+            metavar="K",
+            min=2,
+            max=20,
+            show_default=False,
+            rich_help_panel=CHECK_PANEL,
+            help="Cross-validation folds: every figure is measured on held-out requests. "
+            "Default: 5.",
+        ),
     ] = 5,
-    seed: Annotated[int, typer.Option("--seed", help="Seed for the folds and the model.")] = 0,
+    seed: Annotated[
+        int,
+        typer.Option(
+            "--seed",
+            metavar="SEED",
+            show_default=False,
+            rich_help_panel=CHECK_PANEL,
+            help="Seed for the folds and the model. Default: 0.",
+        ),
+    ] = 0,
     output_dir: Annotated[
         Path | None,
-        typer.Option("--output-dir", "-o", help="Where to write the files (default: RUN_FOLDER)."),
+        typer.Option(
+            "--output-dir",
+            "-o",
+            metavar="DIR",
+            rich_help_panel=OUTPUT_PANEL,
+            help="Folder for route.json and the reports; created if missing. Default: RUN_FOLDER.",
+        ),
     ] = None,
 ) -> None:
-    """Learn which requests the cheaper model handles: free, offline, honest about the data."""
+    """Which requests can the cheaper model take? Learn it from a saved run. Offline, free.
+
+    Writes route.json (load it in your app to send only those requests to the cheaper model)
+    and triage-route.md and .html. Needs the route extra (scikit-learn). Exits 2 with fewer
+    than 100 labelled requests, or fewer than 20 that pass or 20 that fail.
+    """
     trainer = _trainer()
     try:
         pricing = PricingTable.load()

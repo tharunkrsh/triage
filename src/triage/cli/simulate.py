@@ -10,8 +10,9 @@ from typing import Annotated
 import typer
 from rich.markup import escape
 
-from triage.cli._app import app
+from triage.cli._app import HelpCommand, app
 from triage.cli._common import (
+    OUTPUT_PANEL,
     NoJsonOption,
     OutputDirOption,
     console,
@@ -58,75 +59,165 @@ def parse_volumes(values: list[str] | None) -> dict[str, int]:
     return volumes
 
 
-@app.command()
+TEST_PANEL = "What to test"
+COST_PANEL = "Cost and speed"
+BAR_PANEL = "Quality bar"
+MONTHLY_PANEL = "Monthly savings"
+
+SIMULATE_EPILOG = """\
+[bold]Examples[/bold]
+  # Price the test first. Free, no API key.
+  triage simulate replay.jsonl -t haiku-5-5 --dry-run
+  # Test two models on the Batch API (half price, usually under 2 hours)
+  triage simulate replay.jsonl -t haiku-5-5 -t sonnet-5-5 -o reports/
+  # Results in minutes, on 50 random requests
+  triage simulate replay.jsonl -t haiku-5-5 --realtime --sample 50 -o reports/
+  # CI gate: exit 1 below 90%, no prompt
+  triage simulate replay.jsonl -t haiku-5-5 --min-pass-rate 0.9 --yes -o reports/
+  # Monthly savings for 40,000 ticket-routing requests a month
+  triage simulate replay.jsonl -t haiku-5-5 --volume ticket-routing=40000 -o reports/
+Docs: https://github.com/tharunkrsh/triage#simulate-options"""
+
+
+@app.command(cls=HelpCommand, epilog=SIMULATE_EPILOG)
 def simulate(
     path: Annotated[
         str,
         typer.Argument(
             metavar="PATH",
-            help="Canonical JSONL with prompts and responses: a file, folder or glob.",
+            help="Replay JSONL: logged requests with the answers they got. A file, folder or glob.",
         ),
     ],
     target: Annotated[
         list[str],
-        typer.Option("--target", "-t", "-m", help="Candidate model; repeat to compare several."),
+        typer.Option(
+            "--target",
+            "-t",
+            "-m",
+            metavar="MODEL",
+            rich_help_panel=TEST_PANEL,
+            help="Cheaper model to test, such as claude-haiku-5-5 or haiku-5-5. Repeat to "
+            "compare several.",
+        ),
     ],
     judge_model: Annotated[
         str | None,
         typer.Option(
             "--judge-model",
-            help="Grading model (default: Sonnet 5.5; Opus 5.5 when Sonnet is tested).",
+            metavar="MODEL",
+            rich_help_panel=TEST_PANEL,
+            help="Model that grades the answers; never one under test. Default: Sonnet 5.5, or "
+            "Opus 5.5 when Sonnet 5.5 is tested.",
         ),
     ] = None,
     no_judge: Annotated[
-        bool, typer.Option("--no-judge", help="Deterministic checks only.")
+        bool,
+        typer.Option(
+            "--no-judge",
+            rich_help_panel=TEST_PANEL,
+            help="Run only the format checks (JSON, schema, tool calls): cheaper and faster, "
+            "but no quality verdict.",
+        ),
     ] = False,
+    sample: Annotated[
+        int | None,
+        typer.Option(
+            "--sample",
+            metavar="N",
+            min=1,
+            rich_help_panel=TEST_PANEL,
+            help="Replay a random subset of N requests. Default: all of them.",
+        ),
+    ] = None,
+    seed: Annotated[
+        int,
+        typer.Option(
+            "--seed",
+            metavar="SEED",
+            show_default=False,
+            rich_help_panel=TEST_PANEL,
+            help="Random seed for --sample: the same seed picks the same subset. Default: 0.",
+        ),
+    ] = 0,
     dry_run: Annotated[
         bool,
-        typer.Option("--dry-run", help="Estimate spend and time, then stop. Needs no API key."),
+        typer.Option(
+            "--dry-run",
+            rich_help_panel=COST_PANEL,
+            help="Print the estimated price and time, then stop. Free; needs no API key.",
+        ),
     ] = False,
     realtime: Annotated[
         bool,
         typer.Option(
             "--realtime",
-            help="Send requests now over the Messages API: results in minutes instead of up "
-            "to hours, at standard price (about 2x the Batch API). Asks to confirm.",
+            rich_help_panel=COST_PANEL,
+            help="Use the Messages API: minutes instead of hours, at standard price (about 2x "
+            "the Batch API). In a terminal it asks twice before spending.",
         ),
     ] = False,
-    noise_floor: Annotated[
+    yes: Annotated[
         bool,
         typer.Option(
-            "--noise-floor",
-            help="Also replay each feature's original model, graded by the same judge, to show "
-            "how often it agrees with itself. Context only: the bar does not move. Costs one "
-            "more run of the original model.",
+            "--yes",
+            "-y",
+            rich_help_panel=COST_PANEL,
+            help="Don't ask before spending. Without a terminal (CI, pipes) it never asks.",
         ),
-    ] = False,
-    sample: Annotated[
-        int | None, typer.Option("--sample", min=1, help="Replay a random subset of N tasks.")
-    ] = None,
-    seed: Annotated[int, typer.Option("--seed", help="Random seed for --sample.")] = 0,
-    yes: Annotated[
-        bool, typer.Option("--yes", "-y", help="Skip the interactive spend confirmation.")
     ] = False,
     min_pass_rate: Annotated[
         float | None,
         typer.Option(
             "--min-pass-rate",
+            metavar="RATE",
             min=0.0,
             max=1.0,
-            help="Exit 1 if any target's pass rate is below this proportion, or if it has "
-            "too few graded requests (see --min-requests).",
+            rich_help_panel=BAR_PANEL,
+            help="The bar (0 to 1) a switch must reach. Also a gate: exit 1 if any target's "
+            "measured pass rate is below it, or it was too few tested. Default: the report uses "
+            "0.9 and nothing is gated.",
         ),
     ] = None,
     min_requests: Annotated[
         int | None,
         typer.Option(
             "--min-requests",
+            metavar="N",
             min=1,
-            help="Graded requests a target needs before it can pass. Fewer is 'too few "
-            f"tested': not a pass or a fail, and it fails --min-pass-rate. Default: "
+            rich_help_panel=BAR_PANEL,
+            help="Graded requests a target needs before it can pass. Fewer is 'Too few tested "
+            "(N of 20)': not a pass or a fail, but it fails --min-pass-rate. Default: "
             f"{DEFAULT_MIN_REQUESTS}.",
+        ),
+    ] = None,
+    noise_floor: Annotated[
+        bool,
+        typer.Option(
+            "--noise-floor",
+            rich_help_panel=BAR_PANEL,
+            help="Also replay your original model and grade it the same way, to show how often "
+            "it agrees with itself. Context only: the bar doesn't move. Costs one more run of "
+            "the original model.",
+        ),
+    ] = False,
+    volume: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--volume",
+            metavar="FEATURE=N",
+            rich_help_panel=MONTHLY_PANEL,
+            help="Requests a month for one feature, such as ticket-routing=40000, for the "
+            "monthly savings. Repeat per feature. Default: 1,000 a month.",
+        ),
+    ] = None,
+    usage: Annotated[
+        str | None,
+        typer.Option(
+            "--usage",
+            metavar="PATH",
+            rich_help_panel=MONTHLY_PANEL,
+            help="Usage log or Console export: the headline savings become real dollars over "
+            "its period.",
         ),
     ] = None,
     output_dir: OutputDirOption = None,
@@ -135,31 +226,17 @@ def simulate(
         bool,
         typer.Option(
             "--no-outcomes",
-            help="Skip triage-simulate-outcomes.jsonl, the per-request results (with the "
-            "models' answers) that `triage report` rebuilds reports from.",
+            rich_help_panel=OUTPUT_PANEL,
+            help="Don't write triage-simulate-outcomes.jsonl, the per-request results (with the "
+            "models' answers) that triage report and triage route read.",
         ),
     ] = False,
-    volume: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--volume",
-            metavar="FEATURE=N",
-            help="Requests a month for a feature, for 'what to do next' monthly savings; "
-            "repeat per feature. Default: 1,000 a month.",
-        ),
-    ] = None,
-    usage: Annotated[
-        str | None,
-        typer.Option(
-            "--usage",
-            metavar="PATH",
-            help="Usage log or Console export: report savings in real dollars over its period.",
-        ),
-    ] = None,
 ) -> None:
-    """Replay logged requests against other models; compare cost and quality.
+    """Can a cheaper model do this job? Test it on your logged requests. Paid.
 
-    Runs on the Batch API (half price, usually under an hour) unless --realtime is given.
+    Runs on the Batch API at half price: usually under 2 hours with the judge (two batches),
+    under 1 hour without. Each batch can take up to 24 hours; --realtime takes minutes.
+    Prints the price and time first, and asks before spending when run in a terminal.
     """
     volumes = parse_volumes(volume)
     try:

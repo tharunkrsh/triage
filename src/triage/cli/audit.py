@@ -11,7 +11,7 @@ from triage.aliases import load_aliases
 from triage.audit import run_audit
 from triage.audit.evidence import attach_evidence
 from triage.audit.gate import GateLimits, audit_gate, parse_limit
-from triage.cli._app import app
+from triage.cli._app import HelpCommand, app
 from triage.cli._common import (
     FormatOption,
     NoJsonOption,
@@ -46,6 +46,11 @@ def _limit_callback(value: str | None) -> Decimal | None:
         raise typer.BadParameter(str(exc)) from exc
 
 
+GATE_PANEL = "CI gate"
+NAMES_PANEL = "Names in the report"
+QUALITY_PANEL = "Measured quality (from triage simulate)"
+
+
 # Typed str for Typer; the callback hands the command a Decimal (or None).
 _MaxSavingsOption = Annotated[
     str | None,
@@ -53,7 +58,8 @@ _MaxSavingsOption = Annotated[
         "--max-savings",
         metavar="USD",
         callback=_limit_callback,
-        help="Exit 1 after writing reports if estimated savings exceed USD.",
+        rich_help_panel=GATE_PANEL,
+        help="Exit 1, after writing the reports, if the waste you can cut now exceeds USD.",
     ),
 ]
 _MaxSpendOption = Annotated[
@@ -62,7 +68,8 @@ _MaxSpendOption = Annotated[
         "--max-spend",
         metavar="USD",
         callback=_limit_callback,
-        help="Exit 1 after writing reports if total spend exceeds USD.",
+        rich_help_panel=GATE_PANEL,
+        help="Exit 1, after writing the reports, if total spend exceeds USD.",
     ),
 ]
 _MaxSwitchOption = Annotated[
@@ -71,62 +78,95 @@ _MaxSwitchOption = Annotated[
         "--max-switch-savings",
         metavar="USD",
         callback=_limit_callback,
-        help="Exit 1 after writing reports if model-switch savings exceed USD.",
+        rich_help_panel=GATE_PANEL,
+        help="Exit 1, after writing the reports, if model-switch savings (untested) exceed USD.",
     ),
 ]
 
+AUDIT_EPILOG = """\
+[bold]Examples[/bold]
+  # Spend and waste in every JSONL file under logs/
+  triage audit logs/ -o reports/
+  # Your own Claude Code sessions
+  triage audit "~/.claude/projects" -o reports/
+  # Only the last 7 days
+  triage audit logs/ --since 7d -o reports/
+  # Nightly CI job: exit 1 if avoidable spend tops $50
+  triage audit logs/ --since 24h --max-savings 50 -o reports/
+  # Add measured pass rates from a simulate run
+  triage audit logs/ --with-simulation sim/ --min-pass-rate 0.9 -o reports/
+Docs: https://github.com/tharunkrsh/triage#audit-options"""
 
-@app.command()
+
+@app.command(cls=HelpCommand, epilog=AUDIT_EPILOG)
 def audit(
     path: UsagePath,
-    output_dir: OutputDirOption = None,
     fmt: FormatOption = None,
     strict: StrictOption = False,
+    since: SinceOption = None,
+    until: UntilOption = None,
     aliases_file: Annotated[
         Path | None,
         typer.Option(
             "--aliases",
-            help="YAML file naming API keys, workspaces and system prompts in the report.",
+            metavar="FILE",
+            rich_help_panel=NAMES_PANEL,
+            help="YAML file of readable names for API keys, workspaces and system prompts.",
         ),
     ] = None,
     alias: Annotated[
         list[str] | None,
-        typer.Option("--alias", help="Name one ID as ID=NAME; repeatable, overrides --aliases."),
+        typer.Option(
+            "--alias",
+            metavar="ID=NAME",
+            rich_help_panel=NAMES_PANEL,
+            help="Name one ID. Repeatable; wins over --aliases.",
+        ),
     ] = None,
     with_simulation: Annotated[
         list[Path] | None,
         typer.Option(
             "--with-simulation",
-            help="triage-simulate.json (or its folder): show pass rates on switch candidates. "
-            "Repeat for runs that tested different features.",
+            metavar="FILE",
+            rich_help_panel=QUALITY_PANEL,
+            help="A simulate run's triage-simulate.json, or its folder: adds measured pass "
+            "rates to the switch candidates. Repeat for runs that tested different features.",
         ),
     ] = None,
     min_pass_rate: Annotated[
         float | None,
         typer.Option(
             "--min-pass-rate",
+            metavar="RATE",
             min=0.0,
             max=1.0,
-            help="With --with-simulation: a switch holds if its pass rate reaches this.",
+            rich_help_panel=QUALITY_PANEL,
+            help="Needs --with-simulation. A switch holds when its measured pass rate reaches "
+            "RATE (0 to 1). Default: no bar, so switches are unrated.",
         ),
     ] = None,
     min_requests: Annotated[
         int | None,
         typer.Option(
             "--min-requests",
+            metavar="N",
             min=1,
-            help="With --with-simulation: graded requests a switch needs before it can hold. "
-            f"Fewer is 'too few tested'. Default: {DEFAULT_MIN_REQUESTS}.",
+            rich_help_panel=QUALITY_PANEL,
+            help="Needs --with-simulation. Graded requests a switch needs before it can hold; "
+            f"fewer is 'too few tested'. Default: {DEFAULT_MIN_REQUESTS}.",
         ),
     ] = None,
-    since: SinceOption = None,
-    until: UntilOption = None,
-    no_json: NoJsonOption = False,
     max_savings: _MaxSavingsOption = None,
     max_spend: _MaxSpendOption = None,
     max_switch_savings: _MaxSwitchOption = None,
+    output_dir: OutputDirOption = None,
+    no_json: NoJsonOption = False,
 ) -> None:
-    """Detect spend bleed offline and write Markdown, HTML and JSON reports. No API calls."""
+    """Where does the money go? Find waste in usage logs and rank the fixes. Offline, free.
+
+    Reads usage logs, Anthropic Console exports or Claude Code session logs, and writes
+    triage-audit.md, .html and .json. Makes no API calls and never needs prompt text.
+    """
     if min_pass_rate is not None and with_simulation is None:
         raise fail("--min-pass-rate needs --with-simulation")
     if min_requests is not None and with_simulation is None:
