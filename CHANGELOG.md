@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Docs and `--help` only (no behaviour change).** `triage --help` describes what triage does
+  (it said "simulate model downgrades offline", but simulate calls the API), lists the commands
+  in the order you need them and ends with examples. Each command's `--help` groups its options
+  into panels ("What to test", "Cost and speed", "Quality bar", "Monthly savings", "Output"
+  for simulate), names values (`MODEL`, `N`, `RATE`) instead of Python types, states every
+  default and ends with examples; simulate's help no longer says a judged batch run usually
+  takes under an hour (it is two batches, usually under 2 hours). The README gains a quick
+  start per mode, a "Features and options" reference with every command and flag (common,
+  audit, then simulate, route and the GitHub Action), and task-titled guides that link to it.
+  New tests keep the two in step: every CLI option has a reference row and every row names a
+  real option, every `triage` command in the README parses, and every anchor resolves.
 - **A switch needs at least 20 graded requests before it can pass** (`--min-requests N` on
   `triage simulate`, `triage report` and `triage audit --with-simulation`; `min-requests` in the
   GitHub Action). With fewer, its verdict is "Too few tested (2 of 20)": not a pass and not a
