@@ -45,6 +45,8 @@ service, and no change to your code.
   individual requests the cheaper model handles, checks that on requests it hasn't seen, and
   writes a `route.json` your app loads in plain Python to send only those requests to it.
 
+  Works by using logistic regression on TF-IDF text features, built with scikit-learn.
+
 ## What it found on two example apps
 
 Both apps run on synthetic data with real Claude answers
