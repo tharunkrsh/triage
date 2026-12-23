@@ -9,7 +9,7 @@
 
 [![Watch the 3-minute triage demo](docs/demo/demo-thumbnail.jpg)](https://tharunkrsh.github.io/media/triage-demo.mp4)
 
-*Click to watch the 3-minute demo, with sound: both example apps below, start to finish.*
+*Click to watch the 2-minute demo*
 
 ## The problem
 
