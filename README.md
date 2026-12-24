@@ -118,7 +118,8 @@ uv run triage --help
   [test a cheaper model](#test-a-cheaper-model-paid)
 - [Features and options](#features-and-options): every command and flag, grouped as
   [common](#common-options), [audit](#audit-options) and [simulate](#simulate-options)
-- [Guides](#guides): one task each, from reading a report to gating CI
+- [Guides](#guides): one task each, from reading a report to gating CI and
+  [using triage with a gateway](#use-triage-with-a-gateway)
 - [Input format](#input-format), [how grading works](#how-grading-works),
   [architecture](#architecture)
 
@@ -402,6 +403,7 @@ cheaper model handles, and writes a `route.json` your app loads. It needs the op
 | `--min-quality RATE` | Quality (0 to 1) the routed traffic must keep | 0.9 |
 | `--folds K` | Cross-validation folds; every figure is measured on held-out requests | 5 |
 | `--seed SEED` | Seed for the folds and the model | 0 |
+| `--gateway-config` | Also print the TOML lines that list this route in an LLM gateway's config. See [Use triage with a gateway](#use-triage-with-a-gateway) | Not printed |
 
 **Exit codes.** 0 done, 1 error, 2 too few labelled requests (fewer than 100, or fewer than
 20 that pass or 20 that fail) or an invalid flag value.
@@ -457,6 +459,7 @@ Each guide is one task. Flags link to their entry in [Features and options](#fea
   [use the JSON output](#use-the-json-output),
   [rebuild reports for free](#rebuild-reports-for-free-triage-report),
   [send only some requests to the cheaper model](#send-only-some-requests-to-the-cheaper-model-triage-route)
+- Both: [use triage with a gateway](#use-triage-with-a-gateway)
 
 ### Read an audit report
 
@@ -967,6 +970,83 @@ and the report says there is no learned signal and keeps everything on the origi
 prompts, request mix or models change. It sees only the last user message, not the system
 prompt, tools or earlier turns. It also writes `triage-route.md` and `.html` next to
 `route.json`.
+
+### Use triage with a gateway
+
+If your requests already pass through an LLM gateway or proxy, it is a good place to collect
+the logs triage reads, and to apply the route triage writes, with no change to each app. triage
+itself stays offline: it has no proxy of its own, and the two sides only exchange files.
+
+The author's own LLM gateway does both. It isn't public yet and will be linked here when it is.
+Nothing below depends on it.
+
+**Collect logs at a gateway.** Anything that sees every request and its response can write
+triage's two JSONL formats ([Input format](#input-format)). For `audit`, write one line per
+request:
+
+```json
+{"request_id": "req_001", "timestamp": "2026-12-01T09:00:00Z", "workspace_id": "acme", "feature": "ticket-routing", "model": "claude-opus-5-5", "max_tokens": 400, "system_prompt_hash": "sha256:aaa", "usage": {"input_tokens": 133, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 371}, "metadata": {"instance": "gateway-1"}}
+```
+
+| Field | What to put in it |
+| --- | --- |
+| `workspace_id` | The customer. The audit breaks spend down by it |
+| `feature` | The job the request does. `audit`, `simulate` and `route` all work per feature, so use the same names in both logs |
+| `system_prompt_hash` | A hash of the system prompt, the same for the same prompt. Without it the audit can't find repeated prompts sent uncached |
+| `usage` | The `usage` object from the API response, as it came |
+| `model`, `max_tokens`, `timestamp` | The model that answered, the request's limit and when it was sent |
+| `metadata` | Anything else you want to keep. triage ignores it |
+
+The audit never needs request or answer text. Only `simulate` does: its replay format adds
+`messages` and `baseline_response`. That text is your customers' data, so log it separately,
+only for the customers and the share of requests you need.
+
+**Apply a route at a gateway.** [`triage route`](#send-only-some-requests-to-the-cheaper-model-triage-route)
+writes a `route.json` for one feature on one original model. The gateway loads it once, then
+asks it about each request that matches both:
+
+```python
+import json
+from pathlib import Path
+
+from triage.route import choose, load_route, request_text
+
+# once, at startup
+route = load_route("route.json")
+feature = json.loads(Path("route.json").read_text(encoding="utf-8"))["feature"]
+
+
+def pick_model(model, request_feature, messages):  # per request
+    if model != route.original_model or request_feature != feature:
+        return model  # the route learned nothing about this request: leave it alone
+    return choose(request_text(messages), route)
+```
+
+- `route.original_model` is the full model id. If your apps send an alias, resolve it before
+  you compare.
+- Use a route only for the customers whose logs it learned from, or whose traffic looks the
+  same. Its [limits](#send-only-some-requests-to-the-cheaper-model-triage-route) apply here too.
+- The gateway doesn't need triage installed: copy the one file `src/triage/route/runtime.py`,
+  which uses only the standard library.
+
+To list the route in a gateway's config, add [`--gateway-config`](#route-options). It prints the
+lines after the usual output:
+
+```bash
+uv run triage route reports/ --candidate haiku-5-5 --feature ticket-routing --gateway-config
+```
+
+```toml
+# Copy reports/route.json to routes/ticket-routing.json, next to the gateway's config file.
+# CUSTOMER is the customer whose logs this route learned from. If its table is already
+# there, add only the routes line; if it already has one, add this file to the list.
+[tenants.CUSTOMER]
+routes = ["routes/ticket-routing.json"]
+```
+
+This is the config format of the author's gateway. For another gateway, use it as a guide to
+what to configure. When the route recommends keeping every request on the original model, there
+is nothing to apply, and it says so instead.
 
 ## Input format
 

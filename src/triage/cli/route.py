@@ -26,6 +26,7 @@ from triage.report.outcomes_out import OUTCOMES_JSONL
 from triage.report.route import caution, headline, shipped_line, write_route_reports
 from triage.report.saved_run import open_run, run_tasks
 from triage.route.data import RouteData, build_route_data, too_few_labels
+from triage.route.gateway import gateway_config
 from triage.route.models import write_route_json
 
 EXIT_TOO_FEW = 2
@@ -182,6 +183,14 @@ def route(
             help="Folder for route.json and the reports; created if missing. Default: RUN_FOLDER.",
         ),
     ] = None,
+    show_gateway_config: Annotated[
+        bool,
+        typer.Option(
+            "--gateway-config",
+            rich_help_panel=OUTPUT_PANEL,
+            help="Also print the TOML lines that list this route in an LLM gateway's config.",
+        ),
+    ] = False,
 ) -> None:
     """Which requests can the cheaper model take? Learn it from a saved run. Offline, free.
 
@@ -219,3 +228,8 @@ def route(
         console.print(f"[yellow]caution:[/yellow] {escape(warning)}")
     console.print(f"{escape(shipped_line(envelope))}.")
     echo_written(json_path, written.md, written.html)
+    if show_gateway_config:
+        if envelope.threshold is None:
+            typer.echo("No gateway config: this route sends nothing to the cheaper model.")
+        else:
+            typer.echo(gateway_config(envelope.feature, json_path))

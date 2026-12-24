@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 
 import pytest
 from typer.testing import CliRunner
@@ -155,3 +156,30 @@ def test_several_prompt_versions_need_a_choice(tmp_path):
     envelope = load_route_file(run)
     assert envelope.prompt_version == "v2" and envelope.labels.labelled == 120
     assert "Prompt version: v2" in (run / "triage-route.md").read_text(encoding="utf-8")
+
+
+def test_gateway_config_only_adds_lines_after_the_usual_output(tmp_path):
+    run = tmp_path / "run"
+    write_run_folder(run, synthetic_requests(200, seed=2))
+    args = ["route", str(run), "--folds", "3"]
+    usual = runner.invoke(app, args)
+    result = runner.invoke(app, [*args, "--gateway-config"])
+    assert usual.exit_code == result.exit_code == 0, result.output
+    assert "routes = [" not in usual.output
+    assert result.output.startswith(usual.output)
+    added = result.output.removeprefix(usual.output)
+    assert tomllib.loads(added) == {
+        "tenants": {"CUSTOMER": {"routes": ["routes/invoice-extraction.json"]}}
+    }
+    assert str(run / "route.json") in added
+
+
+def test_gateway_config_has_nothing_to_add_when_the_route_sends_nothing(tmp_path):
+    run = tmp_path / "run"
+    # Failures at random: no signal to learn, so route.json ships no threshold.
+    write_run_folder(run, synthetic_requests(200, seed=1, hard_share=1.0, noise=0.5))
+    result = runner.invoke(app, ["route", str(run), "--folds", "3", "--gateway-config"])
+    assert result.exit_code == 0, result.output
+    assert load_route_file(run).threshold is None
+    assert "routes = [" not in result.output
+    assert "No gateway config" in result.output
