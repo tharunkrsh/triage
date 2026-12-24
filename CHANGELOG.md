@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **triage works with an LLM gateway, through files.** `triage route --gateway-config` also
+  prints the TOML lines that list the new `route.json` in a gateway's config, named after the
+  route's feature; without the flag the output is unchanged. A new README guide, "Use triage
+  with a gateway", covers both directions: which fields a gateway should log for `audit` and
+  `simulate`, and what it must do to apply a route. New tests hold what a gateway relies on: a
+  real gateway usage log ingests with no issues and groups by customer, and
+  `src/triage/route/runtime.py` imports only the standard library, so it can be copied as one
+  file. triage still has no proxy, SDK wrapper or hosted service.
 - **Docs and `--help` only (no behaviour change).** `triage --help` describes what triage does
   (it said "simulate model downgrades offline", but simulate calls the API), lists the commands
   in the order you need them and ends with examples. Each command's `--help` groups its options

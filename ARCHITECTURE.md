@@ -66,6 +66,7 @@ triage/
 │       ├── route/               # The learned router (`triage route`)
 │       │   ├── __init__.py      # Re-exports the runtime: load_route, choose, request_text, score
 │       │   ├── runtime.py       # Pure-Python scorer for route.json (stdlib only, vendorable)
+│       │   ├── gateway.py       # Config lines for `triage route --gateway-config`
 │       │   ├── data.py          # Labelled requests (one feature + prompt version); min-labels guard
 │       │   ├── policy.py        # Threshold choice, routed quality (Wilson), cost, curve; plain Python
 │       │   ├── signal.py        # No-skill baseline (random routing), signal test, AUC, decision

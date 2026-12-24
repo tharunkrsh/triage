@@ -4,14 +4,16 @@
   tables, and every flag in those tables exists on the commands the row names.
 - Examples: every `triage ...` command in a README code block parses against the CLI (parse
   only: nothing runs, no files or network needed).
+- Gateway guide: its log line ingests cleanly, its snippet runs and its TOML is what is printed.
 - Links: every `#anchor` in the README, and every README anchor in `--help`, names a heading.
 - Help: `--help` names values (`MODEL`, `N`) instead of Python types (`<bool>`, `<str>`).
 """
 
+import json
 import re
 import shlex
 import unicodedata
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 import yaml
@@ -19,6 +21,8 @@ from typer.main import get_command
 from typer.testing import CliRunner
 
 from triage.cli import app
+from triage.ingest import load
+from triage.route.gateway import gateway_config
 
 ROOT = Path(__file__).resolve().parents[1]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -152,6 +156,42 @@ def test_readme_example_parses(line):
 def test_parse_rejects_a_bad_example():
     with pytest.raises(Exception, match="--no-such-flag"):
         parse(["audit", "logs/", "--no-such-flag"])
+
+
+# ------------------------------------------------------------------------- the gateway guide
+
+
+def _gateway_block(lang: str) -> str:
+    guide = _section(README, "### Use triage with a gateway", "## Input format")
+    return next(block["body"] for block in FENCE.finditer(guide) if block["lang"] == lang)
+
+
+def test_gateway_guide_log_line_is_clean_to_ingest(tmp_path):
+    log = tmp_path / "log.jsonl"
+    log.write_text(_gateway_block("json"), encoding="utf-8")
+    result = load(log, strict=True)
+    assert result.issues == []
+    record = result.records[0]
+    assert record.workspace_id == "acme" and record.feature == "ticket-routing"
+
+
+def test_gateway_guide_shows_what_the_flag_prints():
+    printed = gateway_config("ticket-routing", PurePosixPath("reports/route.json"))
+    assert _gateway_block("toml") == printed + "\n"
+
+
+def test_gateway_guide_snippet_routes_only_matching_requests(tmp_path, monkeypatch):
+    shipped = ROOT / "examples/workloads/support-tickets/route-haiku-5-5/route.json"
+    route = {**json.loads(shipped.read_text(encoding="utf-8")), "threshold": 0.0}  # routes all
+    (tmp_path / "route.json").write_text(json.dumps(route), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    code: dict = {}
+    exec(_gateway_block("python"), code)
+    messages = [{"role": "user", "content": "Where is my order?"}]
+    pick = code["pick_model"]
+    assert pick("claude-opus-5-5", "ticket-routing", messages) == "claude-haiku-5-5"
+    assert pick("claude-opus-5-5", "another-feature", messages) == "claude-opus-5-5"
+    assert pick("claude-sonnet-5-5", "ticket-routing", messages) == "claude-sonnet-5-5"
 
 
 # ---------------------------------------------------------------------------------- links

@@ -1,8 +1,10 @@
 """The pure-Python runtime scores exactly like scikit-learn, and never imports it."""
 
+import ast
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -125,3 +127,16 @@ def test_runtime_imports_only_the_standard_library():
         [sys.executable, "-c", code, runtime.__file__], capture_output=True, text=True, check=True
     )
     assert out.stdout.strip() == ""
+
+
+def test_runtime_file_can_be_copied_on_its_own():
+    """Apps copy runtime.py as it is, so no import in it, lazy ones included, may need more."""
+    needs = set()
+    for node in ast.walk(ast.parse(Path(runtime.__file__).read_text(encoding="utf-8"))):
+        if isinstance(node, ast.ImportFrom):
+            assert node.level == 0, "a relative import breaks the copied file"
+            needs.add(node.module)
+        elif isinstance(node, ast.Import):
+            needs.update(alias.name for alias in node.names)
+    assert needs, "no imports found"
+    assert {name.split(".")[0] for name in needs} <= sys.stdlib_module_names
